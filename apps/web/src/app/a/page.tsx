@@ -11,7 +11,7 @@ import { Status } from "@/components/otto/status";
 import { pickLocale, type Locale } from "@/i18n/locales";
 import { translators, type Translators } from "@/i18n/server";
 import { ApiError, getApi, type AccountEntry, type Consent, type Settlement } from "@/lib/api";
-import { formatDay, karat } from "@/lib/format";
+import { formatDate, formatDay, karat } from "@/lib/format";
 import { riskTone, statusTone } from "@/lib/labels";
 import { load } from "@/lib/load";
 
@@ -190,8 +190,8 @@ function MyRecord({
             <li key={s.id} className="rounded-[20px] bg-surface p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate text-lg font-semibold">{s.viewer}</p>
-                  <p className="text-sm text-ink-2">{t("record.until", { date: formatDay(s.until, locale) })}</p>
+                  <p className="text-lg font-semibold break-words">{s.viewer}</p>
+                  <p className="text-sm text-ink-2">{t("record.until", { date: formatDate(s.until, locale) })}</p>
                 </div>
                 <Status tone="good">{t("record.status.active")}</Status>
               </div>
@@ -266,8 +266,8 @@ function MyRecord({
             {earlier.map((s) => (
               <li key={s.id} className="flex min-h-14 items-center justify-between gap-3 rounded-[14px] px-3 py-2">
                 <div className="min-w-0">
-                  <p className="truncate font-medium">{s.viewer}</p>
-                  <p className="text-sm text-ink-2">{t("record.until", { date: formatDay(s.until, locale) })}</p>
+                  <p className="font-medium break-words">{s.viewer}</p>
+                  <p className="text-sm text-ink-2">{t("record.until", { date: formatDate(s.until, locale) })}</p>
                 </div>
                 <Status tone="quiet">{t(`record.status.${s.status}`)}</Status>
               </li>

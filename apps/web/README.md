@@ -2,7 +2,7 @@
 
 The web side of Otto: the karigar's account and confirm link, the bench tablet, the owner's board, lot replay and Otto AI approvals, the lender view, the accuracy page and the sample workshop. Next.js 16 (App Router), TypeScript, Tailwind 4, shadcn/ui (Radix), next-intl.
 
-The spec is `docs/engineering/WEB-SPEC.md`; the API contract is `docs/engineering/API.md`. The web holds no rules: it shows what the API returns. `@otto/domain` is used only for display helpers (`formatRupees`) and for re-checking the hash chain in the browser (`eventHash`).
+The spec is `docs/engineering/WEB-SPEC.md`; the API contract is `docs/engineering/API.md`. The web holds no rules: it shows what the API returns. `@otto/domain` is used only for display helpers (`formatRupees`), for re-checking the hash chain in the browser (`eventHash`) and for the landing page's "Try the Checker" (`checkWeighing`).
 
 ## Run
 
@@ -66,7 +66,8 @@ Owner pages need a session in real mode (`/login`, or `/demo` which signs in thr
 ```
 src/
   app/
-    page.tsx                 landing, one screen in the deck style
+    page.tsx                 landing page: the promise, the live Checker, pricing (pieces in components/landing)
+    opengraph-image.tsx      share card (next/og); also twitter-image, sitemap.ts, robots.ts, icon.png
     (owner)/                 board, lots/[id], approvals, demo (shared top bar and demo strip)
     a/                       karigar account (?t=, ?lang=)
     c/[token]/               confirm one weighing
@@ -77,6 +78,7 @@ src/
     sample-photo/            drawn stand-in photos for fixtures
     actions.ts               server actions (forms work without JavaScript)
   components/
+    landing/                 landing sections and fragments; plain CSS with an lp- prefix (CSS modules do not run here)
     otto/                    Otto pieces: Grams, Money, Simulated, Replay, BenchPin, BoardView...
     ui/                      shadcn/ui
   i18n/                      locales, next-intl request config, translators

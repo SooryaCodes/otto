@@ -5,6 +5,7 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 ## [Unreleased]
 
 ### Added
+- Landing page (`/`): the promise beside a live confirm card, the four steps, a working **Try the Checker** built on `@otto/domain` (also without JavaScript), the three sides, Otto AI asking first, five languages, pricing and fair questions. Share image, sitemap, robots, owl icon, and credited Wikimedia Commons photographs (`public/landing/CREDITS.md`).
 - Web: the karigar's account has a My record section in five languages. He shares his record with a bank or a person for 1, 3 or 6 months, sends the link on WhatsApp, stops a share in one tap, sees earlier shares and downloads his data. The owner's lot page downloads the evidence file.
 - Evidence export for a lot (`GET /v1/lots/:id/evidence`): the lot, each weighing with its photo hash and confirmations, and its chained events, with the SHA-256 of the record and the head of the workshop chain. Anyone can recompute the hash; it gives the hash value and algorithm a section 63(4) certificate needs.
 - A receipt after every lock: the karigar gets a short message in his language with what was locked and the pure gold he now holds.
@@ -34,6 +35,7 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 - Patching one field of a person (`PATCH /parties/:id`) no longer resets their language to English, clears their WhatsApp number and puts their terms back to the defaults. Zod 4 applies defaults inside `partial()`, so the patch schema is now written out without defaults.
 
 ### Security
+- Web: security headers on every page, and `no-referrer` on pages opened from a signed link so the token never leaks to a linked site.
 - Every change to a person or their terms is a hash-chained `party.updated` event, and the person is told in their language. A WhatsApp number change is sent to both the old and the new number, so a number cannot be switched quietly to one someone else controls.
 - CI on every push: privacy check, rules and API tests against Postgres, web typecheck, lint and build, Android unit tests and a debug APK.
 - API: security headers (helmet), rate limits per client IP behind the proxy (300 a minute by default; 10 a minute for sign-in; 20 for bench PINs), request ids on every response and log line, a 1 MB JSON limit, CORS limited to the web origins, and production refuses to start with default or short secrets.

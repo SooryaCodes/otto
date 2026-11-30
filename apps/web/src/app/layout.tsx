@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Instrument_Serif, Noto_Sans_Bengali, Noto_Sans_Devanagari, Noto_Sans_Malayalam, Noto_Sans_Tamil } from "next/font/google";
+import { siteDescription, siteName, siteUrl } from "@/lib/site";
 import "./globals.css";
 
 const geist = Geist({ variable: "--font-geist", subsets: ["latin"] });
@@ -13,8 +14,12 @@ const notoTa = Noto_Sans_Tamil({ variable: "--font-noto-ta", subsets: ["tamil"],
 const fontVars = [geist, instrument, notoMl, notoBn, notoDv, notoTa].map((f) => f.variable).join(" ");
 
 export const metadata: Metadata = {
-  title: { default: "Otto", template: "%s · Otto" },
-  description: "Gold moves on trust. Otto makes it signed: every gram that changes hands, confirmed by both sides.",
+  metadataBase: siteUrl(),
+  title: { default: siteName, template: "%s · Otto" },
+  description: siteDescription,
+  applicationName: siteName,
+  creator: "Zevora Labs",
+  openGraph: { siteName, type: "website", locale: "en_IN" },
 };
 
 export const viewport: Viewport = {
