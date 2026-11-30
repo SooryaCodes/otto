@@ -1,6 +1,10 @@
 import type {
   Account,
   AgentAction,
+  AwayPeriod,
+  AwayResult,
+  HallmarkCentres,
+  HallmarkTrip,
   BenchWaiting,
   Board,
   ConfirmView,
@@ -86,6 +90,22 @@ export interface OttoApi {
   demoReset(): Promise<DemoResetResult>;
   demoSession(): Promise<DemoSession>;
   simulateReply(body: { weighingId: string; decision: Decision }): Promise<DecisionResult>;
+
+  // Planner: away days (karigar by link, owner by token) and hallmarking trips
+  listAway(t: string): Promise<AwayPeriod[]>;
+  setAway(t: string, body: { from: IsoDate; to: IsoDate }): Promise<AwayResult>;
+  confirmAway(t: string, id: string): Promise<AwayResult>;
+  cancelAway(t: string, id: string): Promise<{ away: AwayPeriod }>;
+  updateAccountSettings(t: string, body: { voiceReceipts?: boolean }): Promise<{ voiceReceipts: boolean }>;
+  listPartyAway(partyId: string): Promise<AwayPeriod[]>;
+  proposeAway(partyId: string, body: { from: IsoDate; to: IsoDate }): Promise<AwayResult>;
+  cancelPartyAway(partyId: string, awayId: string): Promise<{ away: AwayPeriod }>;
+  listHallmarkTrips(query?: { lotId?: string; centre?: string }): Promise<HallmarkTrip[]>;
+  /** multipart: `data` JSON { centre, lotId?, pieces?, sentAt?, receivedAt? } and an optional `photo` of the receipt. */
+  sendHallmarkTrip(form: FormData): Promise<HallmarkTrip>;
+  /** multipart: `data` JSON { receivedAt? } and an optional `photo` of the receipt. */
+  receiveHallmarkTrip(id: string, form: FormData): Promise<HallmarkTrip>;
+  hallmarkCentres(): Promise<HallmarkCentres>;
 }
 
 export class ApiError extends Error {
@@ -123,7 +143,8 @@ export function createHttpApi(options: { token?: string | null; baseUrl?: string
 
   async function call<T>(method: string, path: string, body?: unknown, query?: Query): Promise<T> {
     const headers: Record<string, string> = { accept: "application/json" };
-    if (body !== undefined) headers["content-type"] = "application/json";
+    const multipart = body instanceof FormData;
+    if (body !== undefined && !multipart) headers["content-type"] = "application/json";
     if (options.token) headers.authorization = `Bearer ${options.token}`;
 
     let res: Response;
@@ -131,7 +152,8 @@ export function createHttpApi(options: { token?: string | null; baseUrl?: string
       res = await fetch(`${baseUrl}${withQuery(path, query)}`, {
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        // FormData sets its own multipart boundary.
+        body: body === undefined ? undefined : multipart ? body : JSON.stringify(body),
         cache: "no-store",
       });
     } catch (cause) {
@@ -188,6 +210,19 @@ export function createHttpApi(options: { token?: string | null; baseUrl?: string
     demoReset: () => call("POST", "/demo/reset", {}),
     demoSession: () => call("POST", "/demo/session", {}),
     simulateReply: (body) => call("POST", "/demo/simulate-reply", body),
+
+    listAway: (t) => call("GET", "/account/away", undefined, { t }),
+    setAway: (t, body) => call("POST", "/account/away", body, { t }),
+    confirmAway: (t, id) => call("POST", `/account/away/${enc(id)}/confirm`, {}, { t }),
+    cancelAway: (t, id) => call("POST", `/account/away/${enc(id)}/cancel`, {}, { t }),
+    updateAccountSettings: (t, body) => call("PATCH", "/account/settings", body, { t }),
+    listPartyAway: (partyId) => call("GET", `/parties/${enc(partyId)}/away`),
+    proposeAway: (partyId, body) => call("POST", `/parties/${enc(partyId)}/away`, body),
+    cancelPartyAway: (partyId, awayId) => call("POST", `/parties/${enc(partyId)}/away/${enc(awayId)}/cancel`, {}),
+    listHallmarkTrips: (query) => call("GET", "/hallmarking/trips", undefined, query),
+    sendHallmarkTrip: (form) => call("POST", "/hallmarking/trips", form),
+    receiveHallmarkTrip: (id, form) => call("POST", `/hallmarking/trips/${enc(id)}/received`, form),
+    hallmarkCentres: () => call("GET", "/hallmarking/centres"),
   };
 }
 

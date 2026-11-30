@@ -4,6 +4,8 @@ import { confirmWeighing } from "@/app/actions";
 import { Dual, dualInline } from "@/components/otto/dual";
 import { Grams } from "@/components/otto/grams";
 import { LangSwitcher } from "@/components/otto/lang-switcher";
+import { HelpButton } from "@/components/otto/help-button";
+import { helpCopy } from "@/i18n/help";
 import { ScalePhoto } from "@/components/otto/scale-photo";
 import { pickLocale } from "@/i18n/locales";
 import { translators } from "@/i18n/server";
@@ -49,7 +51,10 @@ export default async function ConfirmPage({ params, searchParams }: PageProps<"/
         <p className="flex min-w-0 items-center gap-1.5 text-[13px] leading-tight text-ink-2">
           <Lock className="size-3.5 shrink-0" aria-hidden /> <span className="line-clamp-2">{c("secureLink")}</span>
         </p>
-        <LangSwitcher current={locale} path={`/c/${encodeURIComponent(token)}`} />
+        <div className="flex shrink-0 items-center gap-2">
+          <HelpButton copy={await helpCopy(locale, "confirm")} lang={locale} />
+          <LangSwitcher current={locale} path={`/c/${encodeURIComponent(token)}`} />
+        </div>
       </div>
 
       <h1 className="title mt-3">
