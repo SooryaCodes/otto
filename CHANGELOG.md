@@ -24,6 +24,7 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 - Docs: `OTTO-AI.md` (how the agent works, its limits, Lyzr set-up), `WHATSAPP.md` (template, webhook).
 
 ### Changed
+- Design system (`docs/engineering/DESIGN.md`): warm neutral surfaces separated by tone, no grid backgrounds or hairline rules, one big figure per screen in Instrument Serif with Geist for the interface, one dark primary button, status as a dot and a word, much less text.
 - A lot's loss is final and judged only once the lot is closed; confirming the returned scrap closes it (or `POST /lots/:id/close`). Open lots show what has come back so far.
 - The sample workshop hands out signed links to its karigar views (`GET /demo/links`); the web landing and demo pages use them.
 - Drafts say who made them (Otto AI on Lyzr, rules, or a template) and confidence only when a model gives one.

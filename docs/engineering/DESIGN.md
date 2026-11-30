@@ -1,0 +1,79 @@
+# Otto design system
+
+One look for the web, Android and later iOS. Written 30 Nov 2026 after a review that found the first build too wordy, too ruled and too gridded.
+
+## Principles
+1. **One question per screen, answered by the biggest thing on it.** The board answers "how much of our gold is out, and what needs me?"; a karigar's account answers "how much do I hold?"; a confirm page answers "is this weight right?".
+2. **Say less.** One title, one short sentence at most, then the content. Explanations go behind a "Why?" or "Details" disclosure. No paragraph longer than two lines on a phone.
+3. **Surfaces, not lines.** Separate things with space and a step in tone. No grid backgrounds, no hairline dividers, no outlined boxes, no rule under headings. Tables are aligned rows with generous spacing; the only line allowed is a faint one between table rows when there are more than five.
+4. **Colour means something.** One gold hue for the main data element (gold held, the chosen state). Status colours only for status. Everything else is ink on warm neutrals.
+5. **Big touch targets, big numbers.** Weights are the product: they get the largest type on every screen they appear on.
+
+## Tokens
+
+| Role | Value | Use |
+|---|---|---|
+| ground | `#F6F3EE` | page background |
+| surface | `#FFFFFF` | cards, sheets |
+| surface-2 | `#EFEAE2` | sidebar, secondary panels, inputs, pressed states |
+| surface-3 | `#E6DFD3` | selected rows, chips |
+| ink | `#1C140B` | text, primary button |
+| ink-2 | `#5F574D` | secondary text only (notes, dates) |
+| ink-3 | `#948B7F` | placeholders, disabled |
+| gold | `#A8812A` | the one data hue: gold held, progress, the active item's mark |
+| gold-deep | `#7A5A16` | gold text links on light grounds |
+| gold-wash | `#F3EAD6` | gold-tinted fields (the karigar's balance card) |
+| good | `#3E7A55` | confirmed, on track |
+| watch | `#B07A12` | due soon |
+| bad | `#B4412F` | late, blocked, over terms |
+
+Radius: 20px for cards and sheets, 14px for inputs and list rows, full round for buttons and avatars. No shadows at rest; a sheet or menu that floats gets one soft shadow (`0 12px 32px rgba(28,20,11,0.10)`).
+
+Spacing: 4px base. Cards pad 24px (20px on phones). Sections 48px apart on desktop, 32px on phones.
+
+## Type
+
+- **Figures and titles:** Instrument Serif (Google Fonts), regular. Used for the screen's big figure, page titles and a person's name at the top of their account. Never for body text or tables.
+- **Everything else:** Geist, with Noto Sans Malayalam, Bengali, Devanagari and Tamil as fallbacks for each script.
+- **Numbers in lists and tables:** Geist with tabular figures. No monospace anywhere.
+
+| Step | Size | Font | Use |
+|---|---|---|---|
+| figure | 56px desktop, 48px phone | Instrument Serif | the screen's one big number |
+| title | 36px desktop, 30px phone | Instrument Serif | page title, person's name |
+| heading | 18px, 600 | Geist | card and section headings |
+| body | 16px, 400 | Geist | everything readable |
+| note | 14px | Geist, ink-2 | dates, secondary notes |
+
+Weights always show three decimals and the unit with a thin space: `62.000 g`. The unit is ink-2 and smaller than the figure.
+
+## Components
+
+- **Primary button:** ink fill, ivory text, full round, 48px tall (52px on phones). One per screen.
+- **Secondary button:** surface-2 fill, ink text, full round. No outlines.
+- **Text button:** gold-deep text, no fill, for "See all", "Why?", "Edit".
+- **Status:** a 8px dot in the status colour followed by the word in ink ("Late", "Due Thu", "Confirmed"). No pill outlines.
+- **Person:** a round avatar with their initial on a pale tint of their own hue (stable per person), name in ink, role or language in ink-2.
+- **Weighing:** photo thumbnail (rounded 14px), the weight at heading size, what and when in ink-2, status on the right.
+- **Card:** surface, 20px radius, no border, no shadow. Its heading is 18px 600 with an optional text button on the right.
+- **List row:** 64px tall minimum, avatar or thumbnail on the left, one main line and one note line, a value or action on the right. Hover and press: surface-2.
+- **Disclosure:** "Why?" or "Details" as a text button that opens the explanation in place.
+- **Empty state:** one sentence of what will appear here, and the action that makes it appear.
+
+## Screens (what is biggest)
+
+| Screen | The question | Biggest thing | Then |
+|---|---|---|---|
+| Board (owner) | How much gold is out, and what needs me? | Pure gold out, with a bar split by karigar in gold tones | Needs you (up to 3, each with its action), then karigars as list rows |
+| Lot | Where is this gold and is it on time? | Issued and returned weights, and the status | The steps as a simple vertical sequence with photos; the chain check as one line ("All 14 steps verified"); the event list behind "Details" |
+| Otto AI | What do I need to approve? | The next draft, its title and its effect | Approve (primary), Edit, Reject; reason behind "Why?" |
+| Karigar account (phone) | How much do I hold? | Gold held, in a gold-wash card | Waiting for you (if any), open lots, recent entries, settlements |
+| Confirm (phone) | Is this weight right? | The weight, and the photo | OK (primary) and Problem (secondary), full width |
+| Bench (tablet) | Who am I, and what is waiting for me? | Name tiles, then a PIN pad | The weighings waiting, each with OK |
+| Record (lender) | Can I trust this karigar? | Gold handled and on-time share | Wastage against terms, disputes, consent end date |
+| Landing | What is Otto? | The promise and a live piece of the product | The four steps, one line each; one action |
+
+## Copy
+- Plain words, short sentences, sentence case. No em dashes, no double hyphens.
+- Name things the way the trade does: "Gold out", "Given", "Back", "Scrap", "Due", "Settled".
+- Numbers do not change with language. Non-English text is a draft until a native speaker checks it.
