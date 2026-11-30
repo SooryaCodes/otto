@@ -61,6 +61,8 @@ export const parties = pgTable(
     scaleGapMg: integer('scale_gap_mg').notNull().default(300),
     purityPpt: integer('purity_ppt').notNull().default(916),
     wastageIsWage: boolean('wastage_is_wage').notNull().default(false),
+    /** He asked for receipts as a voice note in his language too, not only as text. */
+    voiceReceipts: boolean('voice_receipts').notNull().default(false),
     createdAt: created(),
   },
   (t) => [index('parties_workshop_type').on(t.workshopId, t.type)],
@@ -102,6 +104,8 @@ export const lots = pgTable(
     /** Terms agreed when the lot was issued. A later change to the person's terms does not reach back. */
     wastageBp: integer('wastage_bp'),
     labourPaisePerGram: integer('labour_paise_per_gram'),
+    /** Working days he was given when the lot was issued (due date minus issue day). Away days are measured against it. */
+    workDays: integer('work_days'),
     status: text('status', { enum: ['open', 'closed'] }).notNull().default('open'),
     createdAt: created(),
     closedAt: timestamp('closed_at', { withTimezone: true }),
@@ -242,6 +246,8 @@ export const messages = pgTable('messages', {
   direction: text('direction', { enum: ['out', 'in'] }).notNull(),
   channel: text('channel', { enum: ['whatsapp', 'sms', 'simulated'] }).notNull(),
   body: text('body').notNull(),
+  /** text, or voice: a spoken note whose words are in body. */
+  kind: text('kind', { enum: ['text', 'voice'] }).notNull().default('text'),
   providerId: text('provider_id'),
   status: text('status').notNull().default('queued'),
   createdAt: created(),
@@ -276,3 +282,45 @@ export const settlements = pgTable('settlements', {
   sentAt: timestamp('sent_at', { withTimezone: true }),
   decidedAt: timestamp('decided_at', { withTimezone: true }),
 });
+
+/**
+ * Days a karigar is away (a home trip, a festival). He sets them himself, or the owner enters them and
+ * he confirms with a tap. There is no reason column on purpose: the workshop sees only "away" and the dates.
+ * The Planner counts only confirmed periods.
+ */
+export const awayPeriods = pgTable(
+  'away_periods',
+  {
+    id: text('id').primaryKey(),
+    workshopId: text('workshop_id').notNull().references(() => workshops.id),
+    partyId: text('party_id').notNull().references(() => parties.id),
+    fromDate: text('from_date').notNull(),
+    toDate: text('to_date').notNull(),
+    status: text('status', { enum: ['proposed', 'confirmed', 'cancelled'] }).notNull(),
+    setBy: text('set_by', { enum: ['karigar', 'owner'] }).notNull(),
+    createdBy: text('created_by'),
+    createdAt: created(),
+    confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+  },
+  (t) => [index('away_periods_party').on(t.workshopId, t.partyId)],
+);
+
+/** A trip to a hallmarking centre: what went, when it left, when it came back, and the centre's receipt. */
+export const hallmarkTrips = pgTable(
+  'hallmark_trips',
+  {
+    id: text('id').primaryKey(),
+    workshopId: text('workshop_id').notNull().references(() => workshops.id),
+    centre: text('centre').notNull(),
+    lotId: text('lot_id').references(() => lots.id),
+    pieces: integer('pieces'),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true }),
+    receiptPhotoKey: text('receipt_photo_key'),
+    receiptPhotoHash: text('receipt_photo_hash'),
+    createdBy: text('created_by'),
+    createdAt: created(),
+  },
+  (t) => [index('hallmark_trips_workshop').on(t.workshopId, t.sentAt), index('hallmark_trips_lot').on(t.lotId)],
+);

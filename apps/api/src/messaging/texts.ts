@@ -117,3 +117,47 @@ const termsChanged: Record<Lang, (ws: string, lines: string) => string> = {
 export function termsChangedText(lang: Lang, workshop: string, lines: string[]): string {
   return termsChanged[lang](workshop, lines.join('\n'));
 }
+
+/** A weight as people say it: "62.000" is "62", "61.470" is "61.47". Digits stay digits in every language. */
+export function spokenWeight(weight: string): string {
+  return weight.includes('.') ? weight.replace(/0+$/, '').replace(/\.$/, '') : weight;
+}
+
+const spokenReceipt: Record<Lang, (weight: string, item: string, held: string, workshop: string) => string> = {
+  en: (w, i, h, ws) => `Locked. ${w} grams, ${i}. Both sides have signed. You now hold ${h} grams of pure gold for ${ws}.`,
+  ml: (w, i, h, ws) => `ലോക്ക് ചെയ്തു. ${w} ഗ്രാം, ${i}. രണ്ടുപേരും ഉറപ്പിച്ചു. ${ws} ന്റെ ${h} ഗ്രാം ശുദ്ധ സ്വർണം ഇപ്പോൾ നിങ്ങളുടെ കയ്യിൽ ഉണ്ട്.`,
+  hi: (w, i, h, ws) => `लॉक हो गया। ${w} ग्राम, ${i}। दोनों तरफ़ से पक्का। अब आपके पास ${ws} का ${h} ग्राम शुद्ध सोना है।`,
+  bn: (w, i, h, ws) => `লক হলো। ${w} গ্রাম, ${i}। দুই পক্ষই নিশ্চিত করেছে। এখন আপনার কাছে ${ws} এর ${h} গ্রাম খাঁটি সোনা আছে।`,
+  ta: (w, i, h, ws) => `பூட்டப்பட்டது. ${w} கிராம், ${i}. இருவரும் உறுதி செய்தனர். இப்போது உங்களிடம் ${ws} இன் ${h} கிராம் சுத்த தங்கம் உள்ளது.`,
+};
+
+/** The receipt as a voice note says it: the same facts as receiptText, written to be read aloud. */
+export function spokenReceiptText(lang: Lang, weight: string, item: string, held: string, workshop: string): string {
+  return spokenReceipt[lang](spokenWeight(weight), item, spokenWeight(held), workshop);
+}
+
+const awayReplan: Record<Lang, (item: string, due: string, from: string, to: string) => string> = {
+  en: (i, d, f, t) => `You are away from ${f} to ${t}. New plan for ${i}: please finish by ${d}. Reply if this does not work for you.`,
+  ml: (i, d, f, t) => `${f} മുതൽ ${t} വരെ നിങ്ങൾ ഇവിടെ ഇല്ല. ${i} പുതിയ പ്ലാൻ: ${d} നുള്ളിൽ തീർക്കുക. പറ്റില്ലെങ്കിൽ മറുപടി അയക്കുക.`,
+  hi: (i, d, f, t) => `आप ${f} से ${t} तक बाहर हैं। ${i} की नई योजना: ${d} तक पूरा करें। न हो सके तो जवाब दें।`,
+  bn: (i, d, f, t) => `আপনি ${f} থেকে ${t} পর্যন্ত বাইরে। ${i} নতুন পরিকল্পনা: ${d} এর মধ্যে শেষ করুন। না হলে উত্তর দিন।`,
+  ta: (i, d, f, t) => `நீங்கள் ${f} முதல் ${t} வரை வெளியே இருக்கிறீர்கள். ${i} புதிய திட்டம்: ${d} க்குள் முடிக்கவும். முடியாவிட்டால் பதில் அனுப்பவும்.`,
+};
+
+/** A replan because of his away days. Says only the dates, which he set or confirmed himself. */
+export function awayReplanText(lang: Lang, item: string, due: string, from: string, to: string): string {
+  return awayReplan[lang](item, due, from, to);
+}
+
+const awayProposed: Record<Lang, (ws: string, from: string, to: string, link: string) => string> = {
+  en: (ws, f, t, l) => `${ws} noted that you are away from ${f} to ${t}. If this is right, tap Confirm on your page. If not, tap Not right.\n${l}`,
+  ml: (ws, f, t, l) => `${f} മുതൽ ${t} വരെ നിങ്ങൾ ഇല്ലെന്ന് ${ws} രേഖപ്പെടുത്തി. ശരിയാണെങ്കിൽ നിങ്ങളുടെ പേജിൽ Confirm അമർത്തുക. അല്ലെങ്കിൽ Not right.\n${l}`,
+  hi: (ws, f, t, l) => `${ws} ने लिखा है कि आप ${f} से ${t} तक बाहर हैं। सही है तो अपने पेज पर Confirm दबाएँ। नहीं तो Not right.\n${l}`,
+  bn: (ws, f, t, l) => `${ws} লিখেছে আপনি ${f} থেকে ${t} পর্যন্ত বাইরে। ঠিক হলে আপনার পাতায় Confirm টিপুন। না হলে Not right.\n${l}`,
+  ta: (ws, f, t, l) => `${f} முதல் ${t} வரை நீங்கள் இல்லை என்று ${ws} பதிவு செய்தது. சரி என்றால் உங்கள் பக்கத்தில் Confirm அழுத்தவும். இல்லையென்றால் Not right.\n${l}`,
+};
+
+/** The owner entered his away dates; he confirms them with a tap on his own page. */
+export function awayProposedText(lang: Lang, workshop: string, from: string, to: string, link: string): string {
+  return awayProposed[lang](workshop, from, to, link);
+}

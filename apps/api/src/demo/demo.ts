@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Body, Controller, Get, HttpStatus, Inject, Injectable, Logger, Module, Post } from '@nestjs/common';
-import { addDays, formatWeight, planBack } from '@otto/domain';
+import { addDays, daysBetween, formatWeight, planBack, tripMinutes } from '@otto/domain';
 import argon2 from 'argon2';
 import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
@@ -31,6 +31,23 @@ function samplePhoto(reading: string): Buffer {
   <text x="200" y="214" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="34" font-weight="700" fill="#1C140B">${reading}</text>
   <text x="276" y="192" text-anchor="end" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#1C140B">g</text>
   <text x="16" y="286" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#7A5A16">Sample photo</text>
+</svg>`);
+}
+
+/** A drawn hallmarking centre receipt, labelled as a sample. */
+function sampleReceipt(centre: string, pieces: number, sentAt: Date): Buffer {
+  const day = new Date(sentAt.getTime() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400" width="300" height="400">
+  <rect width="300" height="400" fill="#EFEAE2"/>
+  <rect x="30" y="24" width="240" height="352" rx="6" fill="#FFFFFF"/>
+  <text x="150" y="64" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="700" fill="#1C140B">${centre}</text>
+  <text x="150" y="84" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#5F574D">Receipt for articles</text>
+  <text x="50" y="128" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#1C140B">Date: ${day}</text>
+  <text x="50" y="152" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#1C140B">Articles: ${pieces}</text>
+  <rect x="50" y="176" width="200" height="8" rx="4" fill="#E6DFD3"/>
+  <rect x="50" y="196" width="160" height="8" rx="4" fill="#E6DFD3"/>
+  <rect x="50" y="216" width="180" height="8" rx="4" fill="#E6DFD3"/>
+  <text x="50" y="356" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#7A5A16">Sample receipt</text>
 </svg>`);
 }
 
@@ -74,6 +91,8 @@ export class DemoService {
     await tx.delete(s.settlements).where(eq(s.settlements.workshopId, w));
     const partyIds = (await tx.select({ id: s.parties.id }).from(s.parties).where(eq(s.parties.workshopId, w))).map((r) => r.id);
     if (partyIds.length) await tx.delete(s.consents).where(inArray(s.consents.partyId, partyIds));
+    await tx.delete(s.awayPeriods).where(eq(s.awayPeriods.workshopId, w));
+    await tx.delete(s.hallmarkTrips).where(eq(s.hallmarkTrips.workshopId, w));
     await tx.delete(s.lots).where(eq(s.lots.workshopId, w));
     const orderIds = (await tx.select({ id: s.orders.id }).from(s.orders).where(eq(s.orders.workshopId, w))).map((r) => r.id);
     if (orderIds.length) await tx.delete(s.orderLines).where(inArray(s.orderLines.orderId, orderIds));
@@ -115,7 +134,7 @@ export class DemoService {
     for (const l of lotsToMake) {
       const k = people.find((p) => p.id === l.karigarId)!;
       const terms = { wastageBp: k.wastageBp, labourPaisePerGram: k.labourPaisePerGram };
-      await tx.insert(s.lots).values({ ...l, ...terms, workshopId: w, metal: 'gold', purityPpt: 916 });
+      await tx.insert(s.lots).values({ ...l, ...terms, workDays: Math.max(0, daysBetween(today, l.dueDate)), workshopId: w, metal: 'gold', purityPpt: 916 });
       await this.events.append(tx, w, { type: 'lot.opened', lotId: l.id, data: { ref: l.ref, karigarId: l.karigarId, item: l.item, purityPpt: 916, dueDate: l.dueDate, terms, by: ownerId } });
     }
 
@@ -141,6 +160,49 @@ export class DemoService {
     await weigh('lot_demo_4', 'pty_demo_shafeeq', 'issue', 'piece', 4_000, 'pending', 6);
     await tx.update(s.lots).set({ status: 'closed', closedAt: new Date() }).where(eq(s.lots.id, 'lot_demo_3'));
     await this.events.append(tx, w, { type: 'lot.closed', lotId: 'lot_demo_3', data: { issued: '59.082', piece: '57.300', scrap: '1.420', loss: '0.362', lossBp: 61, by: 'otto' } });
+    await this.seedPlanner(tx, today, ownerId);
+  }
+
+  /**
+   * The Planner's sample facts. Hallmarking trips at two centres: the usual one has four trips back
+   * (about a day each, so it is measured at 2 days); the other has two (too few, so the fixed 3 days
+   * stays). And Biswajit's home trip: four days away in the middle of the bridal necklace, which pushes
+   * it past its due date. The measured 2 days at the centre is what still lets it fit before the fitting.
+   */
+  private async seedPlanner(tx: Tx, today: string, ownerId: string) {
+    const w = DEMO_WORKSHOP_ID;
+    const hour = 3_600_000;
+    const dayStart = Date.parse(`${today}T10:30:00+05:30`);
+    const trips = [
+      { centre: 'Sample Hallmarking Centre', daysAgo: 34, hours: 26, pieces: 12 },
+      { centre: 'Sample Hallmarking Centre', daysAgo: 27, hours: 30, pieces: 8 },
+      { centre: 'Sample Hallmarking Centre', daysAgo: 20, hours: 22, pieces: 15 },
+      { centre: 'Sample Hallmarking Centre', daysAgo: 13, hours: 28, pieces: 10 },
+      { centre: 'Town Assay Centre', daysAgo: 30, hours: 99, pieces: 20 },
+      { centre: 'Town Assay Centre', daysAgo: 16, hours: 120, pieces: 18 },
+      { centre: 'Town Assay Centre', daysAgo: 1, hours: null, pieces: 6 },
+    ];
+    let n = 0;
+    for (const t of trips) {
+      n += 1;
+      const id = `hmt_demo_${n}`;
+      const sentAt = new Date(dayStart - t.daysAgo * 24 * hour);
+      const receivedAt = t.hours == null ? null : new Date(sentAt.getTime() + t.hours * hour);
+      const receipt = sampleReceipt(t.centre, t.pieces, sentAt);
+      const key = `${w}/hallmarking/${id}.svg`;
+      await this.files.put(key, receipt, 'image/svg+xml');
+      const hash = createHash('sha256').update(receipt).digest('hex');
+      await tx.insert(s.hallmarkTrips).values({ id, workshopId: w, centre: t.centre, pieces: t.pieces, sentAt, receivedAt, receiptPhotoKey: key, receiptPhotoHash: hash, createdBy: ownerId });
+      await this.events.append(tx, w, { type: 'hallmark.sent', data: { tripId: id, centre: t.centre, pieces: t.pieces, sentAt: sentAt.toISOString(), receiptPhotoSha256: hash, by: ownerId } });
+      if (receivedAt) {
+        await this.events.append(tx, w, { type: 'hallmark.received', data: { tripId: id, centre: t.centre, receivedAt: receivedAt.toISOString(), turnaroundMinutes: tripMinutes(sentAt.toISOString(), receivedAt.toISOString()), by: ownerId } });
+      }
+    }
+    // He set these dates himself on his page. The workshop sees only "away" and the dates.
+    const from = addDays(today, 6);
+    const to = addDays(today, 9);
+    await tx.insert(s.awayPeriods).values({ id: 'awy_demo_biswajit', workshopId: w, partyId: 'pty_demo_biswajit', fromDate: from, toDate: to, status: 'confirmed', setBy: 'karigar', createdBy: 'pty_demo_biswajit', confirmedAt: new Date() });
+    await this.events.append(tx, w, { type: 'away.set', data: { awayId: 'awy_demo_biswajit', partyId: 'pty_demo_biswajit', from, to, by: 'karigar' } });
   }
 }
 
