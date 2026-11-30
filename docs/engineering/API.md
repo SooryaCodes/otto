@@ -49,6 +49,7 @@ Owner and staff send `Authorization: Bearer <token>`. Karigars never log in: the
 | GET | /lots/:id | | Lot with `weighings`, `loss`, `plan`, `risk` |
 | POST | /lots/:id/close | | Lot (loss becomes final) |
 | GET | /lots/:id/events | | `{ events: [{ seq, prevHash, hash, payload: { type, lotId, data, at }, type, lotId, createdAt }], verify: { ok, length } \| { ok: false, brokenAtSeq, reason } }`. The lot's events are a slice of the workshop chain (seq has gaps); `verify` covers the whole chain. |
+| GET | /lots/:id/evidence | | A downloadable file (`otto-evidence-<ref>.json`): `{ format, generatedAt, record: { lot, weighings (with photoSha256 and confirmations), events }, integrity: { algorithm: 'SHA-256', recordSha256, workshopChain: { length, headSeq, headHash, verify } }, producedFrom, certificate }`. `recordSha256` is SHA-256 of `record` as RFC 8785 canonical JSON, so anyone can recompute it. These are the facts a Bharatiya Sakshya Adhiniyam section 63(4) certificate asks for; the certificate itself is prepared by a lawyer. |
 | GET | /events/verify | | the whole workshop chain |
 
 `Lot = { id, ref, karigar: { id, name }, item, metal, purityPpt, occasionDate, dueDate, status: 'open'|'closed', issued: "62.000", returned: "61.470", loss: null | { issued, piece, scrap, loss: "0.530", lossBp: 85, verdict }, returnedSoFar: null | { piece, scrap }, risk: 'on_track'|'watch'|'late' }`

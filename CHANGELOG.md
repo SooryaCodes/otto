@@ -5,6 +5,7 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 ## [Unreleased]
 
 ### Added
+- Evidence export for a lot (`GET /v1/lots/:id/evidence`): the lot, each weighing with its photo hash and confirmations, and its chained events, with the SHA-256 of the record and the head of the workshop chain. Anyone can recompute the hash; it gives the hash value and algorithm a section 63(4) certificate needs.
 - A receipt after every lock: the karigar gets a short message in his language with what was locked and the pure gold he now holds.
 - `docs/research/IMPROVEMENTS.md`: what to build next, ranked by value for effort, with sources.
 - API: a karigar can list everyone he shared his record with, take a share back in one tap (`consent.revoked` event, the link stops at once) and download a copy of everything held about him (`GET /v1/account/export`).

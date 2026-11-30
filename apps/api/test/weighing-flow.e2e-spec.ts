@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { formatWeight, parseWeight } from '@otto/domain';
+import { canonicalJson, formatWeight, parseWeight } from '@otto/domain';
 import { LinksService } from '../src/links/links.js';
 import { cloud, createApp } from './app.js';
 
@@ -127,6 +127,22 @@ describe('weighing flow (e2e)', () => {
     expect((await http.get(`/v1/weighings/${res.body.id}`).set(auth)).body.status).toBe('pending');
     const alerts = (await http.get('/v1/agent/actions?status=pending').set(auth)).body.filter((a: { kind: string; title: string }) => a.kind === 'alert' && a.title.startsWith('Ravi replied'));
     expect(alerts[0].body).toContain('2 grams less');
+  });
+
+  it('exports a lot as evidence whose SHA-256 anyone can recompute', async () => {
+    const res = await http.get(`/v1/lots/${lotId}/evidence`).set(auth).expect(200);
+    expect(res.headers['content-disposition']).toMatch(/attachment; filename="otto-evidence-.+\.json"/);
+    const file = res.body;
+    expect(file.integrity.algorithm).toBe('SHA-256');
+    expect(file.integrity.workshopChain.verify.ok).toBe(true);
+    expect(file.record.events.length).toBeGreaterThan(0);
+    expect(file.record.weighings.every((w: { photoSha256: string }) => /^[0-9a-f]{64}$/.test(w.photoSha256))).toBe(true);
+    const { createHash } = await import('node:crypto');
+    expect(createHash('sha256').update(canonicalJson(file.record)).digest('hex')).toBe(file.integrity.recordSha256);
+    // Change one gram anywhere and the hash no longer matches.
+    const tampered = JSON.parse(JSON.stringify(file.record));
+    tampered.weighings[0].weight = '999.000';
+    expect(createHash('sha256').update(canonicalJson(tampered)).digest('hex')).not.toBe(file.integrity.recordSha256);
   });
 
   it('shows the lot with only locked weight counted, and a chain that verifies', async () => {
