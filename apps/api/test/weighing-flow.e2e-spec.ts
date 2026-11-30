@@ -227,6 +227,15 @@ describe('lot closing and sample links (e2e)', () => {
     expect(after).toMatchObject({ status: 'closed', loss: { loss: '0.010' } });
   });
 
+  it('names the workshop for the app shell, and serves sample photos as drawings', async () => {
+    const me = (await http.get('/v1/auth/me').set(auth).expect(200)).body;
+    expect(me.workshop).toMatchObject({ id: 'ws_demo', name: 'Sample Gold Works', isDemo: true });
+    const w = (await http.get('/v1/weighings/wgh_demo_1').set(auth).expect(200)).body;
+    const photo = await http.get(new URL(w.photoUrl).pathname).expect(200);
+    expect(photo.headers['content-type']).toContain('image/svg+xml');
+    expect(photo.headers['content-security-policy']).toContain("default-src 'none'");
+  });
+
   it('hands out signed sample links that work', async () => {
     const links = (await http.get('/v1/demo/links').expect(200)).body;
     expect(links.account).toMatch(/^\/a\?t=/);

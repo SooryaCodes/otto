@@ -15,7 +15,7 @@ Conventions:
 | Method | Path | Who | Body / query | Returns |
 |---|---|---|---|---|
 | POST | /auth/login | owner, staff | `{ phone, password }` | `{ accessToken, user: { id, name, role, workshopId, language } }` |
-| GET | /auth/me | signed in | | user |
+| GET | /auth/me | signed in | | user with `workshop: { id, name, isDemo }` |
 
 Owner and staff send `Authorization: Bearer <token>`. Karigars never log in: they use signed links (`?t=<token>`) sent on WhatsApp. Lyzr tools use `x-api-key`.
 

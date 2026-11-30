@@ -21,7 +21,7 @@ import { z } from 'zod';
 import { ENV, type Env } from '../config/env.js';
 import { AppError } from '../common/errors.js';
 import { DB, type Db } from '../db/db.module.js';
-import { users } from '../db/schema.js';
+import { users, workshops } from '../db/schema.js';
 
 export interface AuthUser {
   id: string;
@@ -101,6 +101,12 @@ export class AuthService {
     return { accessToken: this.jwt.sign({ ...authUser }, { expiresIn: '30d' }), user: authUser };
   }
 
+  /** The signed-in user with the workshop they belong to (its name shows in the app's shell). */
+  async me(user: AuthUser) {
+    const [w] = await this.db.select({ id: workshops.id, name: workshops.name, isDemo: workshops.isDemo }).from(workshops).where(eq(workshops.id, user.workshopId));
+    return { ...user, workshop: w ?? { id: user.workshopId, name: 'Your workshop', isDemo: false } };
+  }
+
   issueFor(user: AuthUser) {
     return this.jwt.sign({ ...user }, { expiresIn: '30d' });
   }
@@ -118,7 +124,7 @@ export class AuthController {
 
   @Get('me')
   me(@CurrentUser() user: AuthUser) {
-    return user;
+    return this.auth.me(user);
   }
 }
 

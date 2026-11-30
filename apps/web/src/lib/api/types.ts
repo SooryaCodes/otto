@@ -33,6 +33,8 @@ export interface User {
   role: Role;
   workshopId: string;
   language: Language;
+  /** Sent by GET /auth/me. */
+  workshop?: { id: string; name: string; isDemo?: boolean };
 }
 
 export interface LoginResult {

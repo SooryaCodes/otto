@@ -59,6 +59,7 @@ const OWNER: User = {
   role: "owner",
   workshopId: WORKSHOP.id,
   language: "en",
+  workshop: { ...WORKSHOP, isDemo: true },
 };
 
 interface LotSeed {

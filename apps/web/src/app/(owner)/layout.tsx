@@ -25,7 +25,7 @@ export default async function OwnerLayout({ children }: LayoutProps<"/">) {
   const token = await getSessionToken();
   const signedIn = !isFakeApi() && !!token;
   const { me, pending } = await shellData(token);
-  const workshop = demo ? "Sample workshop" : "Your workshop";
+  const workshop = me?.workshop?.name ?? (demo ? "Sample workshop" : "Your workshop");
 
   const signOut = signedIn ? (
     <form action={logout}>

@@ -44,8 +44,9 @@ export class RecordsService {
       delivered += 1;
       if (!l.dueDate || first <= l.dueDate) onTime += 1;
     }
-    const returned = new Set(locked.filter((w) => w.direction === 'return' && w.grossMg > 0).map((w) => w.lotId));
-    const loss = lotLoss(locked.filter((w) => returned.has(w.lotId)));
+    // Wastage is judged only on closed lots, where the loss is final.
+    const closed = new Set(lotRows.filter((l) => l.status === 'closed').map((l) => l.id));
+    const loss = lotLoss(locked.filter((w) => closed.has(w.lotId)));
     const disputeRows = await this.db
       .select({ stage: disputes.stage })
       .from(disputes)
