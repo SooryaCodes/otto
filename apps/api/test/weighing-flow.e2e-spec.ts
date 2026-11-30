@@ -38,6 +38,13 @@ describe('weighing flow (e2e)', () => {
     await http.get('/v1/board').expect(401);
   });
 
+  it('slows down repeated wrong logins', async () => {
+    const codes: number[] = [];
+    for (let i = 0; i < 12; i += 1) codes.push((await http.post('/v1/auth/login').send({ phone: '+911000000099', password: 'wrong-password' })).status);
+    expect(codes.slice(0, 10).every((c) => c === 401)).toBe(true);
+    expect(codes.slice(10)).toContain(429);
+  });
+
   it('accepts two agreeing readings and waits for the karigar', async () => {
     const res = await weigh({ lotId, direction: 'issue', phoneReading: '12.345 g', clientId: 'e2e-issue-1' }).expect(201);
     expect(res.body).toMatchObject({ status: 'pending', weight: '12.345', check: { ok: true, findings: [] } });

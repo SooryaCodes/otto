@@ -5,6 +5,7 @@ import { and, eq } from 'drizzle-orm';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { Public } from '../auth/auth.js';
+import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { ENV, type Env } from '../config/env.js';
 import { AppError, notFound } from '../common/errors.js';
 import { DB, type Db } from '../db/db.module.js';
@@ -73,6 +74,7 @@ export class ConfirmationsController {
 
   /** A worker at the workshop's bench tablet confirms with a PIN. */
   @Public()
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post('bench/confirm')
   async bench(@Body({ schema: benchSchema }) body: z.infer<typeof benchSchema>) {
     const { party } = await this.confirmations.counterparty(body.weighingId);
@@ -116,6 +118,7 @@ export class ConfirmationsController {
 
   /** Incoming WhatsApp messages: quick-reply taps (OK / Problem) and text replies. */
   @Public()
+  @SkipThrottle()
   @Post('webhooks/whatsapp')
   @HttpCode(200)
   async webhook(@Req() req: Request & { rawBody?: Buffer }) {

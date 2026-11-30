@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { randomUUID } from 'node:crypto';
+import { ThrottlerBehindProxyGuard } from './common/throttle.js';
 import { LoggerModule } from 'nestjs-pino';
 import { AgentModule } from './agent/agent.js';
 import { PapersModule } from './papers/papers.js';
@@ -40,9 +43,15 @@ const env = loadEnv();
         transport: env.NODE_ENV === 'development' ? { target: 'pino-pretty', options: { singleLine: true } } : undefined,
         redact: ['req.headers.authorization', 'req.headers["x-api-key"]'],
         customProps: () => ({ service: 'otto-api' }),
+        genReqId: (req, res) => {
+          const id = (req.headers['x-request-id'] as string | undefined) ?? randomUUID();
+          res.setHeader('x-request-id', id);
+          return id;
+        },
       },
     }),
     ScheduleModule.forRoot(),
+    ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: env.RATE_LIMIT_PER_MINUTE }]),
     EnvModule,
     DbModule,
     StorageModule,
@@ -70,6 +79,9 @@ const env = loadEnv();
     WorkshopModule,
     DemoModule,
   ],
-  providers: [{ provide: APP_FILTER, useClass: ErrorFilter }],
+  providers: [
+    { provide: APP_FILTER, useClass: ErrorFilter },
+    { provide: APP_GUARD, useClass: ThrottlerBehindProxyGuard },
+  ],
 })
 export class AppModule {}

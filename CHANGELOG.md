@@ -25,6 +25,9 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 - Deploy: API Dockerfile (with Chromium for PDFs) and Railway config; `DEVELOPMENT.md` for setup, tests and deployment.
 - Docs: `OTTO-AI.md` (how the agent works, its limits, Lyzr set-up), `WHATSAPP.md` (template, webhook).
 
+### Security
+- API: security headers (helmet), rate limits per client IP behind the proxy (300 a minute by default; 10 a minute for sign-in; 20 for bench PINs), request ids on every response and log line, a 1 MB JSON limit, CORS limited to the web origins, and production refuses to start with default or short secrets.
+
 ### Changed
 - `GET /auth/me` includes the workshop, so the app shell shows its name.
 - Sample workshop photos are drawn scale displays showing each weight, instead of blank placeholders; served files carry a no-scripts content policy.

@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import { APP_GUARD, Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
+import { Throttle } from '@nestjs/throttler';
 import argon2 from 'argon2';
 import { eq } from 'drizzle-orm';
 import type { Request } from 'express';
@@ -117,6 +118,7 @@ export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('login')
   login(@Body({ schema: loginSchema }) body: z.infer<typeof loginSchema>) {
     return this.auth.login(body.phone, body.password);

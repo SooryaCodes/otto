@@ -10,6 +10,12 @@ export const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().default(4000),
+    /** Express 'trust proxy': 'loopback' locally, 1 behind one proxy (Railway). */
+    TRUST_PROXY: z.string().default('loopback'),
+    /** Requests per minute per IP before 429. */
+    RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(10).default(300),
+    /** Extra web origins allowed by CORS, comma separated. */
+    CORS_ORIGINS: z.string().default(''),
     LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error']).default('debug'),
     DATABASE_URL: z.string().min(1),
     REDIS_URL: z.string().optional(),
@@ -66,6 +72,13 @@ export const envSchema = z
     );
     need(env.AGENT_DRIVER === 'lyzr', ['LYZR_API_KEY', 'LYZR_AGENT_ID'], 'AGENT_DRIVER=lyzr');
     need(env.SPEECH_DRIVER === 'sarvam', ['SARVAM_API_KEY'], 'SPEECH_DRIVER=sarvam');
+    if (env.NODE_ENV === 'production') {
+      for (const key of ['JWT_SECRET', 'LINK_SECRET', 'TOOLS_API_KEY'] as const) {
+        if (env[key].startsWith('change-me') || env[key].length < 32) {
+          ctx.addIssue({ code: 'custom', path: [key], message: `${key} must be a random value of 32 or more characters in production` });
+        }
+      }
+    }
   });
 
 export type Env = z.infer<typeof envSchema>;

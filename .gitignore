@@ -48,3 +48,6 @@ logs/
 
 # API local files
 apps/api/var/
+
+# Android release signing (never commit)
+apps/android/keystore.properties

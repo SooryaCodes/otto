@@ -38,6 +38,7 @@
     "@supabase/supabase-js": "^2.119.2",
     "argon2": "^0.45.2",
     "drizzle-orm": "^0.45.4",
+    "helmet": "^8.3.0",
     "multer": "^2.5.0",
     "nanoid": "^6.0.2",
     "nestjs-pino": "^5.3.2",

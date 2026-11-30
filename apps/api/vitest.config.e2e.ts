@@ -19,6 +19,7 @@ export default defineConfig({
       TOOLS_API_KEY: 'test-tools-key',
       STORAGE_DIR: './var/test-files',
       DEMO_ENABLED: 'true',
+      RATE_LIMIT_PER_MINUTE: '100000',
     },
   },
 });
