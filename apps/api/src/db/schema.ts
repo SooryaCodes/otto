@@ -1,0 +1,256 @@
+/**
+ * Otto's database. Weights are integer milligrams, money integer paise, rates basis points.
+ * IDs are text with a readable prefix (lot_..., wgh_...), made in the app.
+ */
+import { sql } from 'drizzle-orm';
+import {
+  bigint,
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
+
+const created = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
+
+export const workshops = pgTable('workshops', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  gstin: text('gstin'),
+  pan: text('pan'),
+  address: text('address'),
+  stateCode: text('state_code'),
+  invoicePrefix: text('invoice_prefix').notNull().default('OT'),
+  isDemo: boolean('is_demo').notNull().default(false),
+  createdAt: created(),
+});
+
+export const users = pgTable('users', {
+  id: text('id').primaryKey(),
+  workshopId: text('workshop_id').notNull().references(() => workshops.id),
+  name: text('name').notNull(),
+  phone: text('phone').notNull().unique(),
+  passwordHash: text('password_hash').notNull(),
+  role: text('role', { enum: ['owner', 'staff', 'delivery'] }).notNull(),
+  language: text('language').notNull().default('en'),
+  createdAt: created(),
+});
+
+export const parties = pgTable(
+  'parties',
+  {
+    id: text('id').primaryKey(),
+    workshopId: text('workshop_id').notNull().references(() => workshops.id),
+    name: text('name').notNull(),
+    type: text('type', { enum: ['karigar', 'shop', 'specialist'] }).notNull(),
+    language: text('language', { enum: ['en', 'ml', 'hi', 'bn', 'ta'] }).notNull().default('en'),
+    whatsapp: text('whatsapp'),
+    benchPinHash: text('bench_pin_hash'),
+    wastageBp: integer('wastage_bp').notNull().default(50),
+    labourPaisePerGram: integer('labour_paise_per_gram').notNull().default(0),
+    paymentDays: integer('payment_days').notNull().default(14),
+    whoHallmarks: text('who_hallmarks', { enum: ['shop', 'maker'] }).notNull().default('shop'),
+    scaleGapMg: integer('scale_gap_mg').notNull().default(300),
+    purityPpt: integer('purity_ppt').notNull().default(916),
+    createdAt: created(),
+  },
+  (t) => [index('parties_workshop_type').on(t.workshopId, t.type)],
+);
+
+export const orders = pgTable('orders', {
+  id: text('id').primaryKey(),
+  workshopId: text('workshop_id').notNull().references(() => workshops.id),
+  shopId: text('shop_id').notNull().references(() => parties.id),
+  ref: text('ref').notNull(),
+  occasionDate: text('occasion_date'),
+  status: text('status', { enum: ['open', 'closed'] }).notNull().default('open'),
+  createdAt: created(),
+});
+
+export const orderLines = pgTable('order_lines', {
+  id: text('id').primaryKey(),
+  orderId: text('order_id').notNull().references(() => orders.id),
+  item: text('item').notNull(),
+  qty: integer('qty').notNull().default(1),
+  unit: text('unit', { enum: ['piece', 'pair', 'set'] }).notNull().default('piece'),
+  targetWeightMg: integer('target_weight_mg'),
+});
+
+export const lots = pgTable(
+  'lots',
+  {
+    id: text('id').primaryKey(),
+    workshopId: text('workshop_id').notNull().references(() => workshops.id),
+    orderId: text('order_id').references(() => orders.id),
+    karigarId: text('karigar_id').notNull().references(() => parties.id),
+    ref: text('ref').notNull(),
+    item: text('item').notNull(),
+    metal: text('metal', { enum: ['gold', 'silver'] }).notNull().default('gold'),
+    purityPpt: integer('purity_ppt').notNull(),
+    occasionDate: text('occasion_date'),
+    dueDate: text('due_date'),
+    reportedDone: boolean('reported_done').notNull().default(false),
+    status: text('status', { enum: ['open', 'closed'] }).notNull().default('open'),
+    createdAt: created(),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+  },
+  (t) => [index('lots_workshop_status').on(t.workshopId, t.status), index('lots_karigar').on(t.karigarId)],
+);
+
+export const weighings = pgTable(
+  'weighings',
+  {
+    id: text('id').primaryKey(),
+    workshopId: text('workshop_id').notNull().references(() => workshops.id),
+    lotId: text('lot_id').notNull().references(() => lots.id),
+    clientId: text('client_id').notNull(),
+    direction: text('direction', { enum: ['issue', 'return', 'deliver', 'metal_in'] }).notNull(),
+    kind: text('kind', { enum: ['piece', 'scrap', 'metal'] }).notNull().default('piece'),
+    weightMg: integer('weight_mg'),
+    phoneReading: text('phone_reading'),
+    cloudReading: text('cloud_reading'),
+    photoKey: text('photo_key').notNull(),
+    photoHash: text('photo_hash').notNull(),
+    capturedAt: timestamp('captured_at', { withTimezone: true }).notNull(),
+    status: text('status', { enum: ['blocked', 'pending', 'locked', 'disputed'] }).notNull(),
+    findings: jsonb('findings').notNull().default(sql`'[]'::jsonb`),
+    createdBy: text('created_by'),
+    createdAt: created(),
+    lockedAt: timestamp('locked_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('weighings_client').on(t.workshopId, t.clientId),
+    index('weighings_photo_hash').on(t.photoHash),
+    index('weighings_lot').on(t.lotId),
+  ],
+);
+
+export const confirmations = pgTable('confirmations', {
+  id: text('id').primaryKey(),
+  weighingId: text('weighing_id').notNull().references(() => weighings.id),
+  partyId: text('party_id').references(() => parties.id),
+  userId: text('user_id').references(() => users.id),
+  side: text('side', { enum: ['giver', 'receiver'] }).notNull(),
+  via: text('via', { enum: ['app', 'whatsapp', 'link', 'bench', 'voice', 'demo'] }).notNull(),
+  decision: text('decision', { enum: ['ok', 'problem'] }).notNull(),
+  note: text('note'),
+  createdAt: created(),
+});
+
+/** One hash chain per workshop. seq is gapless; hash covers prevHash, seq and payload. */
+export const events = pgTable(
+  'events',
+  {
+    workshopId: text('workshop_id').notNull().references(() => workshops.id),
+    seq: integer('seq').notNull(),
+    type: text('type').notNull(),
+    lotId: text('lot_id'),
+    payload: jsonb('payload').notNull(),
+    prevHash: text('prev_hash').notNull(),
+    hash: text('hash').notNull(),
+    createdAt: created(),
+  },
+  (t) => [primaryKey({ columns: [t.workshopId, t.seq] }), index('events_lot').on(t.lotId)],
+);
+
+export const disputes = pgTable('disputes', {
+  id: text('id').primaryKey(),
+  workshopId: text('workshop_id').notNull().references(() => workshops.id),
+  weighingId: text('weighing_id').notNull().references(() => weighings.id),
+  openedBy: text('opened_by').notNull(),
+  reason: text('reason').notNull(),
+  stage: text('stage', { enum: ['scale_gap', 'third_scale', 'neutral_person', 'closed'] }).notNull().default('scale_gap'),
+  outcome: text('outcome'),
+  createdAt: created(),
+  closedAt: timestamp('closed_at', { withTimezone: true }),
+});
+
+export const agentActions = pgTable(
+  'agent_actions',
+  {
+    id: text('id').primaryKey(),
+    workshopId: text('workshop_id').notNull().references(() => workshops.id),
+    kind: text('kind', {
+      enum: ['reminder', 'replan', 'settlement', 'challan', 'labour_bill', 'sale_bill', 'payment_match', 'alert'],
+    }).notNull(),
+    lotId: text('lot_id'),
+    partyId: text('party_id'),
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    reason: text('reason'),
+    data: jsonb('data').notNull().default(sql`'{}'::jsonb`),
+    status: text('status', { enum: ['pending', 'approved', 'rejected', 'sent'] }).notNull().default('pending'),
+    source: text('source', { enum: ['lyzr', 'simulated', 'rule'] }).notNull(),
+    model: text('model'),
+    confidence: integer('confidence'),
+    createdAt: created(),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    decidedBy: text('decided_by'),
+  },
+  (t) => [index('agent_actions_status').on(t.workshopId, t.status)],
+);
+
+export const documents = pgTable('documents', {
+  id: text('id').primaryKey(),
+  workshopId: text('workshop_id').notNull().references(() => workshops.id),
+  lotId: text('lot_id'),
+  kind: text('kind', { enum: ['challan', 'labour_bill', 'sale_bill', 'statement'] }).notNull(),
+  number: text('number').notNull(),
+  data: jsonb('data').notNull(),
+  fileKey: text('file_key'),
+  status: text('status', { enum: ['draft', 'approved', 'sent'] }).notNull().default('draft'),
+  createdAt: created(),
+});
+
+export const payments = pgTable('payments', {
+  id: text('id').primaryKey(),
+  workshopId: text('workshop_id').notNull().references(() => workshops.id),
+  partyId: text('party_id'),
+  amountPaise: bigint('amount_paise', { mode: 'number' }).notNull(),
+  sourceText: text('source_text').notNull(),
+  matchedDocumentId: text('matched_document_id'),
+  simulated: boolean('simulated').notNull().default(true),
+  createdAt: created(),
+});
+
+export const consents = pgTable('consents', {
+  id: text('id').primaryKey(),
+  partyId: text('party_id').notNull().references(() => parties.id),
+  viewer: text('viewer').notNull(),
+  until: text('until').notNull(),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  createdAt: created(),
+});
+
+export const messages = pgTable('messages', {
+  id: text('id').primaryKey(),
+  workshopId: text('workshop_id').notNull().references(() => workshops.id),
+  partyId: text('party_id'),
+  weighingId: text('weighing_id'),
+  direction: text('direction', { enum: ['out', 'in'] }).notNull(),
+  channel: text('channel', { enum: ['whatsapp', 'sms', 'simulated'] }).notNull(),
+  body: text('body').notNull(),
+  providerId: text('provider_id'),
+  status: text('status').notNull().default('queued'),
+  createdAt: created(),
+});
+
+/** Every model call, for the audit trail and debugging. */
+export const aiCalls = pgTable('ai_calls', {
+  id: text('id').primaryKey(),
+  workshopId: text('workshop_id'),
+  purpose: text('purpose').notNull(),
+  provider: text('provider').notNull(),
+  model: text('model').notNull(),
+  input: jsonb('input').notNull(),
+  output: jsonb('output'),
+  latencyMs: integer('latency_ms'),
+  ok: boolean('ok').notNull(),
+  error: text('error'),
+  createdAt: created(),
+});

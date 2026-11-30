@@ -1,0 +1,159 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { Global, Inject, Injectable, Logger, Module } from '@nestjs/common';
+import { ENV, type Env } from '../config/env.js';
+import { newId } from '../common/ids.js';
+import { DB, type Db } from '../db/db.module.js';
+import { messages } from '../db/schema.js';
+import { type Lang, confirmText } from './texts.js';
+
+export interface ConfirmRequest {
+  workshopId: string;
+  party: { id: string; name: string; language: Lang; whatsapp: string | null };
+  weighingId: string;
+  direction: 'issue' | 'return';
+  weight: string;
+  item: string;
+  purity: string;
+  due: string | null;
+  link: string;
+}
+
+export interface SendResult {
+  messageId: string;
+  providerId: string | null;
+  simulated: boolean;
+}
+
+export interface Messenger {
+  sendConfirmRequest(req: ConfirmRequest): Promise<SendResult>;
+  sendText(workshopId: string, party: ConfirmRequest['party'], body: string): Promise<SendResult>;
+}
+
+export const MESSENGER = Symbol('MESSENGER');
+
+/** Quick-reply payloads carry the decision and the weighing: "ok:wgh_x" or "problem:wgh_x". */
+export function parseButtonPayload(payload: string): { decision: 'ok' | 'problem'; weighingId: string } | null {
+  const match = /^(ok|problem):(wgh_[a-z0-9]+)$/.exec(payload);
+  return match ? { decision: match[1] as 'ok' | 'problem', weighingId: match[2]! } : null;
+}
+
+/** Meta signs webhook bodies with the app secret (X-Hub-Signature-256: sha256=<hex>). */
+export function verifyMetaSignature(rawBody: Buffer, header: string | undefined, appSecret: string): boolean {
+  if (!header?.startsWith('sha256=')) return false;
+  const expected = createHmac('sha256', appSecret).update(rawBody).digest();
+  const given = Buffer.from(header.slice(7), 'hex');
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
+@Injectable()
+class MessageLog {
+  constructor(@Inject(DB) private readonly db: Db) {}
+
+  async out(workshopId: string, partyId: string, weighingId: string | null, channel: 'whatsapp' | 'simulated', body: string, providerId: string | null, status: string) {
+    const id = newId('msg');
+    await this.db.insert(messages).values({ id, workshopId, partyId, weighingId, direction: 'out', channel, body, providerId, status });
+    return id;
+  }
+}
+
+@Injectable()
+export class SimulatedMessenger implements Messenger {
+  private readonly log = new Logger('SimulatedMessenger');
+
+  constructor(private readonly messageLog: MessageLog) {}
+
+  async sendConfirmRequest(req: ConfirmRequest): Promise<SendResult> {
+    const body = confirmText(req.party.language, req.direction, req);
+    this.log.debug(`to ${req.party.name}: ${body.replace(/\n/g, ' | ')}`);
+    const messageId = await this.messageLog.out(req.workshopId, req.party.id, req.weighingId, 'simulated', body, null, 'simulated');
+    return { messageId, providerId: null, simulated: true };
+  }
+
+  async sendText(workshopId: string, party: ConfirmRequest['party'], body: string): Promise<SendResult> {
+    const messageId = await this.messageLog.out(workshopId, party.id, null, 'simulated', body, null, 'simulated');
+    return { messageId, providerId: null, simulated: true };
+  }
+}
+
+/**
+ * WhatsApp Cloud API. Confirmation requests use an approved utility template with two
+ * quick-reply buttons (OK, Problem); see docs/engineering/WHATSAPP.md for the template text.
+ */
+@Injectable()
+export class WhatsAppMessenger implements Messenger {
+  private readonly log = new Logger('WhatsApp');
+
+  constructor(
+    @Inject(ENV) private readonly env: Env,
+    private readonly messageLog: MessageLog,
+  ) {}
+
+  private endpoint() {
+    return `https://graph.facebook.com/${this.env.WHATSAPP_GRAPH_VERSION}/${this.env.WHATSAPP_PHONE_NUMBER_ID}/messages`;
+  }
+
+  private async post(payload: unknown): Promise<string | null> {
+    const res = await fetch(this.endpoint(), {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${this.env.WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = (await res.json()) as { messages?: { id: string }[]; error?: { message: string } };
+    if (!res.ok) throw new Error(`WhatsApp send failed (${res.status}): ${json.error?.message ?? 'unknown'}`);
+    return json.messages?.[0]?.id ?? null;
+  }
+
+  async sendConfirmRequest(req: ConfirmRequest): Promise<SendResult> {
+    if (!req.party.whatsapp) throw new Error(`${req.party.name} has no WhatsApp number`);
+    const to = req.party.whatsapp.replace(/[^0-9]/g, '');
+    const body = confirmText(req.party.language, req.direction, req);
+    const providerId = await this.post({
+      messaging_product: 'whatsapp',
+      to,
+      type: 'template',
+      template: {
+        name: this.env.WHATSAPP_TEMPLATE_CONFIRM,
+        language: { code: req.party.language },
+        components: [
+          {
+            type: 'body',
+            parameters: [
+              { type: 'text', text: req.weight },
+              { type: 'text', text: req.purity },
+              { type: 'text', text: req.item },
+              { type: 'text', text: req.due ?? '-' },
+            ],
+          },
+          { type: 'button', sub_type: 'quick_reply', index: '0', parameters: [{ type: 'payload', payload: `ok:${req.weighingId}` }] },
+          { type: 'button', sub_type: 'quick_reply', index: '1', parameters: [{ type: 'payload', payload: `problem:${req.weighingId}` }] },
+        ],
+      },
+    });
+    this.log.log(`confirm request ${req.weighingId} sent to ${req.party.id} (${providerId})`);
+    const messageId = await this.messageLog.out(req.workshopId, req.party.id, req.weighingId, 'whatsapp', body, providerId, 'sent');
+    return { messageId, providerId, simulated: false };
+  }
+
+  async sendText(workshopId: string, party: ConfirmRequest['party'], body: string): Promise<SendResult> {
+    if (!party.whatsapp) throw new Error(`${party.name} has no WhatsApp number`);
+    const providerId = await this.post({ messaging_product: 'whatsapp', to: party.whatsapp.replace(/[^0-9]/g, ''), type: 'text', text: { body } });
+    const messageId = await this.messageLog.out(workshopId, party.id, null, 'whatsapp', body, providerId, 'sent');
+    return { messageId, providerId, simulated: false };
+  }
+}
+
+@Global()
+@Module({
+  providers: [
+    MessageLog,
+    SimulatedMessenger,
+    {
+      provide: MESSENGER,
+      inject: [ENV, MessageLog, SimulatedMessenger],
+      useFactory: (env: Env, log: MessageLog, sim: SimulatedMessenger): Messenger =>
+        env.MESSAGING_DRIVER === 'whatsapp' ? new WhatsAppMessenger(env, log) : sim,
+    },
+  ],
+  exports: [MESSENGER],
+})
+export class MessagingModule {}

@@ -1,0 +1,55 @@
+import { Module } from '@nestjs/common';
+import { APP_FILTER } from '@nestjs/core';
+import { LoggerModule } from 'nestjs-pino';
+import { AccountModule } from './account/account.js';
+import { AuthModule } from './auth/auth.js';
+import { BoardModule } from './board/board.js';
+import { ErrorFilter } from './common/errors.js';
+import { EnvModule, loadEnv } from './config/env.js';
+import { ConfirmationsModule } from './confirmations/confirmations.js';
+import { DbModule } from './db/db.module.js';
+import { DemoModule } from './demo/demo.js';
+import { EventsModule } from './events/events.module.js';
+import { FilesModule } from './files/files.js';
+import { HealthModule } from './health/health.js';
+import { LinksModule } from './links/links.js';
+import { LotsModule } from './lots/lots.js';
+import { MessagingModule } from './messaging/messenger.js';
+import { PartiesModule } from './parties/parties.js';
+import { ReadersModule } from './readers/scale-reader.js';
+import { StorageModule } from './storage/storage.js';
+import { WeighingsModule } from './weighings/weighings.js';
+
+const env = loadEnv();
+
+@Module({
+  imports: [
+    LoggerModule.forRoot({
+      pinoHttp: {
+        level: env.LOG_LEVEL,
+        transport: env.NODE_ENV === 'development' ? { target: 'pino-pretty', options: { singleLine: true } } : undefined,
+        redact: ['req.headers.authorization', 'req.headers["x-api-key"]'],
+        customProps: () => ({ service: 'otto-api' }),
+      },
+    }),
+    EnvModule,
+    DbModule,
+    StorageModule,
+    EventsModule,
+    LinksModule,
+    ReadersModule,
+    MessagingModule,
+    AuthModule,
+    HealthModule,
+    FilesModule,
+    PartiesModule,
+    LotsModule,
+    WeighingsModule,
+    ConfirmationsModule,
+    AccountModule,
+    BoardModule,
+    DemoModule,
+  ],
+  providers: [{ provide: APP_FILTER, useClass: ErrorFilter }],
+})
+export class AppModule {}

@@ -1,0 +1,179 @@
+import { createHash } from 'node:crypto';
+import { Body, Controller, HttpStatus, Inject, Injectable, Logger, Module, Post } from '@nestjs/common';
+import { addDays, formatWeight, planBack } from '@otto/domain';
+import argon2 from 'argon2';
+import { eq, inArray } from 'drizzle-orm';
+import { z } from 'zod';
+import { AuthModule, AuthService, Public } from '../auth/auth.js';
+import { ENV, type Env } from '../config/env.js';
+import { AppError } from '../common/errors.js';
+import { newId } from '../common/ids.js';
+import { ConfirmationsService } from '../confirmations/confirmations.service.js';
+import { DB, type Db, type Tx } from '../db/db.module.js';
+import * as s from '../db/schema.js';
+import { EventsService } from '../events/events.service.js';
+import { todayIst } from '../lots/lots.js';
+import { FILE_STORE, type FileStore } from '../storage/storage.js';
+import { WeighingsModule } from '../weighings/weighings.js';
+
+export const DEMO_WORKSHOP_ID = 'ws_demo';
+
+/** A tiny grey PNG standing in for scale photos in the sample workshop. */
+const PLACEHOLDER_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN8+P9/PQAJYwPNUKGqzAAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+/**
+ * The sample workshop. Every name and number is a placeholder. Built through the same
+ * event chain as real data, so the replay and verify pages work on it.
+ */
+@Injectable()
+export class DemoService {
+  private readonly log = new Logger('Demo');
+
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(ENV) private readonly env: Env,
+    @Inject(FILE_STORE) private readonly files: FileStore,
+    private readonly events: EventsService,
+  ) {}
+
+  async reset() {
+    await this.db.transaction(async (tx) => {
+      await this.wipe(tx);
+      await this.seed(tx);
+    });
+    this.log.log('sample workshop reset');
+    return { workshopId: DEMO_WORKSHOP_ID };
+  }
+
+  private async wipe(tx: Tx) {
+    const w = DEMO_WORKSHOP_ID;
+    const weighingIds = (await tx.select({ id: s.weighings.id }).from(s.weighings).where(eq(s.weighings.workshopId, w))).map((r) => r.id);
+    if (weighingIds.length) {
+      await tx.delete(s.confirmations).where(inArray(s.confirmations.weighingId, weighingIds));
+      await tx.delete(s.disputes).where(inArray(s.disputes.weighingId, weighingIds));
+    }
+    await tx.delete(s.weighings).where(eq(s.weighings.workshopId, w));
+    await tx.delete(s.events).where(eq(s.events.workshopId, w));
+    await tx.delete(s.agentActions).where(eq(s.agentActions.workshopId, w));
+    await tx.delete(s.documents).where(eq(s.documents.workshopId, w));
+    await tx.delete(s.messages).where(eq(s.messages.workshopId, w));
+    await tx.delete(s.payments).where(eq(s.payments.workshopId, w));
+    const partyIds = (await tx.select({ id: s.parties.id }).from(s.parties).where(eq(s.parties.workshopId, w))).map((r) => r.id);
+    if (partyIds.length) await tx.delete(s.consents).where(inArray(s.consents.partyId, partyIds));
+    await tx.delete(s.lots).where(eq(s.lots.workshopId, w));
+    const orderIds = (await tx.select({ id: s.orders.id }).from(s.orders).where(eq(s.orders.workshopId, w))).map((r) => r.id);
+    if (orderIds.length) await tx.delete(s.orderLines).where(inArray(s.orderLines.orderId, orderIds));
+    await tx.delete(s.orders).where(eq(s.orders.workshopId, w));
+    await tx.delete(s.parties).where(eq(s.parties.workshopId, w));
+    await tx.delete(s.users).where(eq(s.users.workshopId, w));
+    await tx.delete(s.workshops).where(eq(s.workshops.id, w));
+  }
+
+  private async seed(tx: Tx) {
+    const w = DEMO_WORKSHOP_ID;
+    const today = todayIst();
+    await tx.insert(s.workshops).values({ id: w, name: 'Sample Gold Works', gstin: '32AAAAA0000A1Z5', pan: 'AAAAA0000A', address: 'Thrissur, Kerala', stateCode: '32', invoicePrefix: 'SGW', isDemo: true });
+    const ownerId = 'usr_demo_owner';
+    await tx.insert(s.users).values({ id: ownerId, workshopId: w, name: 'Owner', phone: this.env.SEED_OWNER_PHONE, passwordHash: await argon2.hash(this.env.SEED_OWNER_PASSWORD), role: 'owner', language: 'en' });
+
+    const pin = await argon2.hash('1234');
+    const people = [
+      { id: 'pty_demo_ravi', name: 'Ravi', type: 'karigar' as const, language: 'ml' as const, whatsapp: '+911000000001', wastageBp: 50, labourPaisePerGram: 35_000 },
+      { id: 'pty_demo_biswajit', name: 'Biswajit', type: 'karigar' as const, language: 'bn' as const, whatsapp: '+911000000002', wastageBp: 450, labourPaisePerGram: 25_000 },
+      { id: 'pty_demo_manoj', name: 'Manoj', type: 'karigar' as const, language: 'ml' as const, whatsapp: '+911000000003', wastageBp: 250, labourPaisePerGram: 20_000 },
+      { id: 'pty_demo_shafeeq', name: 'Shafeeq', type: 'specialist' as const, language: 'ml' as const, whatsapp: '+911000000004', wastageBp: 100, labourPaisePerGram: 45_000 },
+      { id: 'pty_demo_ruby', name: 'Ruby Jewellers', type: 'shop' as const, language: 'en' as const, whatsapp: '+911000000005', wastageBp: 0, labourPaisePerGram: 35_000 },
+    ];
+    await tx.insert(s.parties).values(people.map((p) => ({ ...p, workshopId: w, benchPinHash: p.type === 'shop' ? null : pin })));
+
+    const occasion = addDays(today, 40);
+    const orderId = 'ord_demo_bridal';
+    await tx.insert(s.orders).values({ id: orderId, workshopId: w, shopId: 'pty_demo_ruby', ref: 'RJ-2291', occasionDate: occasion });
+    await tx.insert(s.orderLines).values({ id: 'oln_demo_1', orderId, item: 'Bridal necklace', qty: 1, unit: 'piece' });
+    await this.events.append(tx, w, { type: 'order.created', data: { orderId, shopId: 'pty_demo_ruby', ref: 'RJ-2291', occasionDate: occasion, by: ownerId } });
+
+    const lotsToMake = [
+      { id: 'lot_demo_1', ref: 'L1', karigarId: 'pty_demo_biswajit', item: 'Bridal necklace', orderId, occasionDate: occasion, dueDate: planBack(occasion).dueFromKarigar },
+      { id: 'lot_demo_2', ref: 'L2', karigarId: 'pty_demo_ravi', item: 'Stone-set bangles', orderId: null, occasionDate: null, dueDate: addDays(today, 2) },
+      { id: 'lot_demo_3', ref: 'L3', karigarId: 'pty_demo_manoj', item: 'Plain bangles', orderId: null, occasionDate: null, dueDate: addDays(today, -1) },
+      { id: 'lot_demo_4', ref: 'L4', karigarId: 'pty_demo_shafeeq', item: 'Pendant stone setting', orderId, occasionDate: occasion, dueDate: addDays(today, 9) },
+    ];
+    for (const l of lotsToMake) {
+      await tx.insert(s.lots).values({ ...l, workshopId: w, metal: 'gold', purityPpt: 916 });
+      await this.events.append(tx, w, { type: 'lot.opened', lotId: l.id, data: { ref: l.ref, karigarId: l.karigarId, item: l.item, purityPpt: 916, dueDate: l.dueDate, by: ownerId } });
+    }
+
+    const weigh = async (lotId: string, partyId: string, direction: 'issue' | 'return', kind: 'piece' | 'scrap', mg: number, status: 'locked' | 'pending', n: number) => {
+      const id = `wgh_demo_${n}`;
+      const photoKey = `${w}/photos/${id}.png`;
+      await this.files.put(photoKey, PLACEHOLDER_PNG, 'image/png');
+      const text = formatWeight(mg);
+      const photoHash = createHash('sha256').update(`${id}`).digest('hex');
+      await tx.insert(s.weighings).values({ id, workshopId: w, lotId, clientId: `demo-${n}`, direction, kind, weightMg: mg, phoneReading: text, cloudReading: text, photoKey, photoHash, capturedAt: new Date(), status, findings: [], createdBy: ownerId, lockedAt: status === 'locked' ? new Date() : null });
+      await tx.insert(s.confirmations).values({ id: newId('cnf'), weighingId: id, userId: ownerId, side: 'giver', via: 'app', decision: 'ok' });
+      await this.events.append(tx, w, { type: 'weighing.captured', lotId, data: { weighingId: id, direction, kind, weight: text, phoneReading: text, cloudReading: text, cloudModel: 'simulated', cloudSimulated: true, photoHash, findings: [], by: ownerId } });
+      if (status === 'locked') {
+        await tx.insert(s.confirmations).values({ id: newId('cnf'), weighingId: id, partyId, side: 'receiver', via: 'demo', decision: 'ok' });
+        await this.events.append(tx, w, { type: 'weighing.locked', lotId, data: { weighingId: id, weight: text, via: 'demo', partyId } });
+      }
+    };
+    await weigh('lot_demo_1', 'pty_demo_biswajit', 'issue', 'piece', 62_000, 'locked', 1);
+    await weigh('lot_demo_2', 'pty_demo_ravi', 'issue', 'piece', 50_120, 'locked', 2);
+    await weigh('lot_demo_3', 'pty_demo_manoj', 'issue', 'piece', 59_082, 'locked', 3);
+    await weigh('lot_demo_3', 'pty_demo_manoj', 'return', 'piece', 57_300, 'locked', 4);
+    await weigh('lot_demo_3', 'pty_demo_manoj', 'return', 'scrap', 1_420, 'locked', 5);
+    await weigh('lot_demo_4', 'pty_demo_shafeeq', 'issue', 'piece', 4_000, 'pending', 6);
+  }
+}
+
+const simulateSchema = z.object({ weighingId: z.string(), decision: z.enum(['ok', 'problem']).default('ok'), note: z.string().optional() });
+
+@Controller('demo')
+export class DemoController {
+  constructor(
+    @Inject(ENV) private readonly env: Env,
+    @Inject(DB) private readonly db: Db,
+    private readonly demo: DemoService,
+    private readonly auth: AuthService,
+    private readonly confirmations: ConfirmationsService,
+  ) {}
+
+  private guard() {
+    if (!this.env.DEMO_ENABLED) throw new AppError('DEMO_OFF', 'Demo mode is off', HttpStatus.NOT_FOUND);
+  }
+
+  @Public()
+  @Post('reset')
+  reset() {
+    this.guard();
+    return this.demo.reset();
+  }
+
+  /** Signs in as the sample workshop's owner, so anyone can try the board without an account. */
+  @Public()
+  @Post('session')
+  async session() {
+    this.guard();
+    const [owner] = await this.db.select().from(s.users).where(eq(s.users.id, 'usr_demo_owner'));
+    if (!owner) await this.demo.reset();
+    const user = { id: 'usr_demo_owner', workshopId: DEMO_WORKSHOP_ID, name: 'Owner', role: 'owner' as const, language: 'en' };
+    return { accessToken: this.auth.issueFor(user), user, simulated: true };
+  }
+
+  /** Stands in for a WhatsApp tap in the sample workshop only. */
+  @Public()
+  @Post('simulate-reply')
+  async simulate(@Body({ schema: simulateSchema }) body: z.infer<typeof simulateSchema>) {
+    this.guard();
+    const { weighing, party } = await this.confirmations.counterparty(body.weighingId);
+    if (weighing.workshopId !== DEMO_WORKSHOP_ID) throw new AppError('NOT_DEMO', 'Only weighings in the sample workshop can be simulated', HttpStatus.FORBIDDEN);
+    const w = await this.confirmations.decide(body.weighingId, { decision: body.decision, note: body.note ?? null, via: 'demo', partyId: party.id });
+    return { id: w.id, status: w.status, simulated: true };
+  }
+}
+
+@Module({ imports: [WeighingsModule, AuthModule], controllers: [DemoController], providers: [DemoService], exports: [DemoService] })
+export class DemoModule {}

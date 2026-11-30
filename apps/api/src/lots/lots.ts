@@ -1,0 +1,212 @@
+import { Body, Controller, Get, Inject, Injectable, Module, Param, Post, Query } from '@nestjs/common';
+import { type IsoDate, type RiskLevel, formatWeight, judgeLoss, planBack, riskFor } from '@otto/domain';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { z } from 'zod';
+import { type AuthUser, CurrentUser } from '../auth/auth.js';
+import { AppError, notFound } from '../common/errors.js';
+import { newId } from '../common/ids.js';
+import { DB, type Db } from '../db/db.module.js';
+import { lots, orderLines, orders, parties, weighings } from '../db/schema.js';
+import { EventsService } from '../events/events.service.js';
+import { FILE_STORE, type FileStore } from '../storage/storage.js';
+import { lockedWeighings, lossView, lotLoss } from './ledger-read.js';
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+const createOrderSchema = z.object({
+  shopId: z.string(),
+  ref: z.string().min(1).max(40),
+  occasionDate: isoDate.optional(),
+  lines: z
+    .array(z.object({ item: z.string().min(1), qty: z.int().min(1).default(1), unit: z.enum(['piece', 'pair', 'set']).default('piece'), targetWeight: z.string().optional() }))
+    .min(1),
+});
+
+const createLotSchema = z.object({
+  orderId: z.string().optional(),
+  karigarId: z.string(),
+  item: z.string().min(1).max(80),
+  metal: z.enum(['gold', 'silver']).default('gold'),
+  purityPpt: z.int().min(1).max(1000).default(916),
+  occasionDate: isoDate.optional(),
+  dueDate: isoDate.optional(),
+});
+
+const listSchema = z.object({ status: z.enum(['open', 'closed']).optional(), karigarId: z.string().optional() });
+
+export function todayIst(): IsoDate {
+  return new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+}
+
+type LotRow = typeof lots.$inferSelect;
+
+@Injectable()
+export class LotsService {
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    private readonly events: EventsService,
+    @Inject(FILE_STORE) private readonly files: FileStore,
+  ) {}
+
+  async createOrder(user: AuthUser, input: z.infer<typeof createOrderSchema>) {
+    const id = newId('ord');
+    return this.db.transaction(async (tx) => {
+      const [shop] = await tx.select().from(parties).where(and(eq(parties.id, input.shopId), eq(parties.workshopId, user.workshopId)));
+      if (!shop || shop.type !== 'shop') throw new AppError('BAD_SHOP', 'Choose a shop for the order');
+      await tx.insert(orders).values({ id, workshopId: user.workshopId, shopId: input.shopId, ref: input.ref, occasionDate: input.occasionDate ?? null });
+      await tx.insert(orderLines).values(input.lines.map((l) => ({ id: newId('oln'), orderId: id, item: l.item, qty: l.qty, unit: l.unit })));
+      await this.events.append(tx, user.workshopId, { type: 'order.created', data: { orderId: id, shopId: input.shopId, ref: input.ref, occasionDate: input.occasionDate ?? null, lines: input.lines, by: user.id } });
+      return { id, ...input, status: 'open' as const };
+    });
+  }
+
+  async listOrders(workshopId: string) {
+    return this.db.select().from(orders).where(eq(orders.workshopId, workshopId)).orderBy(desc(orders.createdAt));
+  }
+
+  async create(user: AuthUser, input: z.infer<typeof createLotSchema>) {
+    return this.db.transaction(async (tx) => {
+      const [karigar] = await tx.select().from(parties).where(and(eq(parties.id, input.karigarId), eq(parties.workshopId, user.workshopId)));
+      if (!karigar || karigar.type === 'shop') throw new AppError('BAD_KARIGAR', 'Choose a karigar or specialist for the lot');
+      let occasion = input.occasionDate ?? null;
+      if (input.orderId && !occasion) {
+        const [order] = await tx.select().from(orders).where(and(eq(orders.id, input.orderId), eq(orders.workshopId, user.workshopId)));
+        if (!order) throw notFound('Order');
+        occasion = order.occasionDate;
+      }
+      const due = input.dueDate ?? (occasion ? planBack(occasion).dueFromKarigar : null);
+      const count = await tx.$count(lots, eq(lots.workshopId, user.workshopId));
+      const id = newId('lot');
+      const ref = `L${count + 1}`;
+      const [row] = await tx
+        .insert(lots)
+        .values({ id, workshopId: user.workshopId, orderId: input.orderId ?? null, karigarId: input.karigarId, ref, item: input.item, metal: input.metal, purityPpt: input.purityPpt, occasionDate: occasion, dueDate: due })
+        .returning();
+      await this.events.append(tx, user.workshopId, { type: 'lot.opened', lotId: id, data: { ref, karigarId: input.karigarId, item: input.item, metal: input.metal, purityPpt: input.purityPpt, occasionDate: occasion, dueDate: due, by: user.id } });
+      return this.view(row!, karigar.name, []);
+    });
+  }
+
+  async list(workshopId: string, filter: z.infer<typeof listSchema>) {
+    const conds = [eq(lots.workshopId, workshopId)];
+    if (filter.status) conds.push(eq(lots.status, filter.status));
+    if (filter.karigarId) conds.push(eq(lots.karigarId, filter.karigarId));
+    const rows = await this.db
+      .select({ lot: lots, karigarName: parties.name })
+      .from(lots)
+      .innerJoin(parties, eq(parties.id, lots.karigarId))
+      .where(and(...conds))
+      .orderBy(asc(lots.dueDate), desc(lots.createdAt));
+    const locked = await lockedWeighings(this.db, workshopId, { lotIds: rows.map((r) => r.lot.id) });
+    const views = rows.map((r) => this.view(r.lot, r.karigarName, locked.filter((w) => w.lotId === r.lot.id)));
+    const order: Record<RiskLevel, number> = { late: 0, watch: 1, on_track: 2 };
+    return views.sort((a, b) => order[a.risk] - order[b.risk]);
+  }
+
+  async get(workshopId: string, id: string) {
+    const [r] = await this.db
+      .select({ lot: lots, karigar: parties })
+      .from(lots)
+      .innerJoin(parties, eq(parties.id, lots.karigarId))
+      .where(and(eq(lots.workshopId, workshopId), eq(lots.id, id)));
+    if (!r) throw notFound('Lot');
+    const locked = await lockedWeighings(this.db, workshopId, { lotIds: [id] });
+    const rows = await this.db.select().from(weighings).where(eq(weighings.lotId, id)).orderBy(asc(weighings.createdAt));
+    const ws = await Promise.all(
+      rows.map(async (w) => ({
+        id: w.id,
+        direction: w.direction,
+        kind: w.kind,
+        weight: w.weightMg == null ? null : formatWeight(w.weightMg),
+        phoneReading: w.phoneReading,
+        cloudReading: w.cloudReading,
+        status: w.status,
+        findings: w.findings,
+        photoUrl: await this.files.url(w.photoKey),
+        createdAt: w.createdAt,
+        lockedAt: w.lockedAt,
+      })),
+    );
+    return {
+      ...this.view(r.lot, r.karigar.name, locked, r.karigar.wastageBp),
+      plan: r.lot.occasionDate ? planBack(r.lot.occasionDate) : null,
+      weighings: ws,
+    };
+  }
+
+  view(lot: LotRow, karigarName: string, locked: Awaited<ReturnType<typeof lockedWeighings>>, allowedBp?: number) {
+    const loss = lotLoss(locked);
+    return {
+      id: lot.id,
+      ref: lot.ref,
+      karigar: { id: lot.karigarId, name: karigarName },
+      item: lot.item,
+      metal: lot.metal,
+      purityPpt: lot.purityPpt,
+      occasionDate: lot.occasionDate,
+      dueDate: lot.dueDate,
+      status: lot.status,
+      issued: formatWeight(loss.issuedMg),
+      returned: formatWeight(loss.pieceMg + loss.scrapMg),
+      // Loss means something only once a piece has come back.
+      loss: loss.pieceMg === 0 ? null : { ...lossView(loss), verdict: allowedBp == null ? null : judgeLoss(loss, allowedBp) },
+      risk: lot.status === 'closed' || !lot.dueDate ? ('on_track' as RiskLevel) : riskFor(lot.dueDate, todayIst(), lot.reportedDone || loss.pieceMg > 0),
+    };
+  }
+
+  async openLotIds(workshopId: string) {
+    const rows = await this.db.select({ id: lots.id }).from(lots).where(and(eq(lots.workshopId, workshopId), eq(lots.status, 'open')));
+    return rows.map((r) => r.id);
+  }
+
+  async byIds(ids: string[]) {
+    return ids.length ? this.db.select().from(lots).where(inArray(lots.id, ids)) : [];
+  }
+}
+
+@Controller()
+export class LotsController {
+  constructor(
+    private readonly lotsService: LotsService,
+    private readonly events: EventsService,
+  ) {}
+
+  @Post('orders')
+  createOrder(@CurrentUser() user: AuthUser, @Body({ schema: createOrderSchema }) body: z.infer<typeof createOrderSchema>) {
+    return this.lotsService.createOrder(user, body);
+  }
+
+  @Get('orders')
+  listOrders(@CurrentUser() user: AuthUser) {
+    return this.lotsService.listOrders(user.workshopId);
+  }
+
+  @Post('lots')
+  create(@CurrentUser() user: AuthUser, @Body({ schema: createLotSchema }) body: z.infer<typeof createLotSchema>) {
+    return this.lotsService.create(user, body);
+  }
+
+  @Get('lots')
+  list(@CurrentUser() user: AuthUser, @Query({ schema: listSchema }) q: z.infer<typeof listSchema>) {
+    return this.lotsService.list(user.workshopId, q);
+  }
+
+  @Get('lots/:id')
+  get(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.lotsService.get(user.workshopId, id);
+  }
+
+  @Get('lots/:id/events')
+  async lotEvents(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    const { events, verify } = await this.events.forLot(user.workshopId, id);
+    return { events, verify };
+  }
+
+  @Get('events/verify')
+  verify(@CurrentUser() user: AuthUser) {
+    return this.events.verify(user.workshopId);
+  }
+}
+
+@Module({ controllers: [LotsController], providers: [LotsService], exports: [LotsService] })
+export class LotsModule {}

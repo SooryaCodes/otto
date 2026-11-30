@@ -1,0 +1,114 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { formatWeight } from '@otto/domain';
+import { eq } from 'drizzle-orm';
+import { AppError, notFound } from '../common/errors.js';
+import { newId } from '../common/ids.js';
+import { DB, type Db } from '../db/db.module.js';
+import { confirmations, disputes, lots, parties, weighings } from '../db/schema.js';
+import { EventsService } from '../events/events.service.js';
+import { LinksService } from '../links/links.js';
+import { MESSENGER, type Messenger } from '../messaging/messenger.js';
+import { purityLabel } from '../messaging/texts.js';
+
+export type Via = 'app' | 'whatsapp' | 'link' | 'bench' | 'voice' | 'demo';
+
+export interface Decision {
+  decision: 'ok' | 'problem';
+  via: Via;
+  partyId?: string | null;
+  userId?: string | null;
+  note?: string | null;
+}
+
+/**
+ * The second signature. OK locks the weighing; Problem opens a dispute.
+ * Idempotent: a weighing already locked or disputed is returned as it is.
+ */
+@Injectable()
+export class ConfirmationsService {
+  private readonly log = new Logger('Confirmations');
+
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    private readonly events: EventsService,
+    private readonly links: LinksService,
+    @Inject(MESSENGER) private readonly messenger: Messenger,
+  ) {}
+
+  /** The counterparty for a weighing: the karigar on the lot. */
+  async counterparty(weighingId: string) {
+    const [row] = await this.db
+      .select({ weighing: weighings, lot: lots, party: parties })
+      .from(weighings)
+      .innerJoin(lots, eq(lots.id, weighings.lotId))
+      .innerJoin(parties, eq(parties.id, lots.karigarId))
+      .where(eq(weighings.id, weighingId));
+    if (!row) throw notFound('Weighing');
+    return row;
+  }
+
+  /** Sends the other side a request to confirm, with a signed link as fallback. */
+  async requestConfirmation(weighingId: string) {
+    const { weighing, lot, party } = await this.counterparty(weighingId);
+    if (weighing.status !== 'pending' || weighing.weightMg == null) return null;
+    const token = this.links.sign({ kind: 'confirm', partyId: party.id, weighingId, workshopId: weighing.workshopId }, 7);
+    const direction = weighing.direction === 'return' ? 'return' : 'issue';
+    try {
+      return await this.messenger.sendConfirmRequest({
+        workshopId: weighing.workshopId,
+        party: { id: party.id, name: party.name, language: party.language, whatsapp: party.whatsapp },
+        weighingId,
+        direction,
+        weight: formatWeight(weighing.weightMg),
+        item: weighing.kind === 'scrap' ? `${lot.item} (scrap)` : lot.item,
+        purity: purityLabel(lot.purityPpt),
+        due: lot.dueDate,
+        link: this.links.confirmUrl(token),
+      });
+    } catch (error) {
+      // The weighing stays pending; the reminder ladder and the link still work.
+      this.log.warn(`confirm request for ${weighingId} failed: ${error instanceof Error ? error.message : error}`);
+      return null;
+    }
+  }
+
+  async decide(weighingId: string, d: Decision) {
+    return this.db.transaction(async (tx) => {
+      const [w] = await tx.select().from(weighings).where(eq(weighings.id, weighingId)).for('update');
+      if (!w) throw notFound('Weighing');
+      if (w.status === 'locked' || w.status === 'disputed') return w;
+      if (w.status !== 'pending') throw new AppError('NOT_PENDING', 'This weighing is not waiting for a confirmation');
+
+      await tx.insert(confirmations).values({
+        id: newId('cnf'),
+        weighingId,
+        partyId: d.partyId ?? null,
+        userId: d.userId ?? null,
+        side: 'receiver',
+        via: d.via,
+        decision: d.decision,
+        note: d.note ?? null,
+      });
+
+      if (d.decision === 'ok') {
+        const [locked] = await tx.update(weighings).set({ status: 'locked', lockedAt: new Date() }).where(eq(weighings.id, weighingId)).returning();
+        await this.events.append(tx, w.workshopId, {
+          type: 'weighing.locked',
+          lotId: w.lotId,
+          data: { weighingId, weight: formatWeight(w.weightMg!), via: d.via, partyId: d.partyId ?? null, userId: d.userId ?? null },
+        });
+        return locked!;
+      }
+
+      const [disputed] = await tx.update(weighings).set({ status: 'disputed' }).where(eq(weighings.id, weighingId)).returning();
+      const disputeId = newId('dsp');
+      await tx.insert(disputes).values({ id: disputeId, workshopId: w.workshopId, weighingId, openedBy: d.partyId ?? d.userId ?? 'unknown', reason: d.note ?? 'Marked as a problem' });
+      await this.events.append(tx, w.workshopId, {
+        type: 'weighing.disputed',
+        lotId: w.lotId,
+        data: { weighingId, disputeId, via: d.via, partyId: d.partyId ?? null, note: d.note ?? null },
+      });
+      return disputed!;
+    });
+  }
+}
