@@ -1,0 +1,384 @@
+/**
+ * Types for the Otto API v1, following docs/engineering/API.md.
+ *
+ * Conventions from the contract:
+ * - Weights are strings with three decimals ("62.000").
+ * - Money is integer paise, sometimes with a formatted string next to it.
+ * - Purity is parts per thousand (916).
+ * - Dates are YYYY-MM-DD, times are ISO 8601 with offset.
+ * - Anything simulated carries `simulated: true`.
+ *
+ * Where API.md does not fix a shape, or the running API (apps/api) already
+ * returns something more specific, the type follows the running API and says
+ * so. Optional fields cover both readings. The web only displays these.
+ */
+
+export type Language = "ml" | "bn" | "hi" | "ta" | "en";
+export type Role = "owner" | "staff" | "jeweller";
+
+/** "62.000": always three decimals. */
+export type WeightText = string;
+export type IsoDate = string;
+export type IsoDateTime = string;
+
+export interface ApiErrorBody {
+  error: { code: string; message: string; details?: Record<string, unknown> };
+}
+
+// Auth
+
+export interface User {
+  id: string;
+  name: string;
+  role: Role;
+  workshopId: string;
+  language: Language;
+}
+
+export interface LoginResult {
+  accessToken: string;
+  user: User;
+}
+
+// Parties
+
+export type PartyType = "karigar" | "shop" | "specialist";
+
+export interface Terms {
+  wastageBp: number;
+  labourPaisePerGram: number;
+  paymentDays: number;
+  whoHallmarks: "shop" | "maker";
+  scaleGapMg: number;
+  purityPpt: number;
+}
+
+export interface Balance {
+  heldFine: WeightText;
+  issuedFine: WeightText;
+  returnedFine: WeightText;
+}
+
+export interface Party {
+  id: string;
+  name: string;
+  type: PartyType;
+  language: Language;
+  whatsapp: string;
+  terms: Terms;
+  balance?: Balance;
+  /** Running API: whether a bench PIN is set. */
+  hasBenchPin?: boolean;
+}
+
+export interface PartyDetail extends Party {
+  balance: Balance;
+  openLots: Lot[];
+  recent: Weighing[];
+}
+
+// Lots
+
+export type Risk = "on_track" | "watch" | "late";
+export type LossVerdict = "within_terms" | "near_limit" | "over_terms" | "gain";
+export type Metal = "gold" | "silver";
+
+export interface LotLoss {
+  loss: WeightText;
+  lossBp: number;
+  verdict: LossVerdict | null;
+  /** Running API also sends the parts of the sum. */
+  issued?: WeightText;
+  piece?: WeightText;
+  scrap?: WeightText;
+}
+
+export interface Lot {
+  id: string;
+  ref: string;
+  karigar: { id: string; name: string };
+  item: string;
+  metal: Metal;
+  purityPpt: number;
+  dueDate: IsoDate | null;
+  status: "open" | "closed";
+  issued: WeightText;
+  returned: WeightText;
+  /** Running API: null until a piece has come back. */
+  loss: LotLoss | null;
+  risk: Risk;
+  occasionDate?: IsoDate | null;
+}
+
+export interface Plan {
+  occasion: IsoDate;
+  fitting: IsoDate;
+  hallmarkFrom: IsoDate;
+  dueFromKarigar: IsoDate;
+}
+
+export interface LotDetail extends Lot {
+  weighings: Weighing[];
+  plan: Plan | null;
+}
+
+/** Running API payload: { type, lotId, data, at }. */
+export interface EventPayload {
+  type?: string;
+  lotId?: string | null;
+  data?: Record<string, unknown>;
+  at?: IsoDateTime;
+  [key: string]: unknown;
+}
+
+export interface ChainedEvent {
+  seq: number;
+  prevHash: string;
+  hash: string;
+  payload: unknown;
+  /** Running API copies these out of the payload. */
+  type?: string;
+  lotId?: string | null;
+  createdAt?: IsoDateTime;
+}
+
+/**
+ * A lot's events. In the running API these are the lot's events picked out
+ * of the whole workshop chain (so seq has gaps), and `verify` covers the whole
+ * workshop chain.
+ */
+export interface LotEvents {
+  events: ChainedEvent[];
+  verify: { ok: boolean; brokenAtSeq?: number; length?: number; reason?: string };
+}
+
+// Weighings
+
+export type Direction = "issue" | "return" | "deliver" | "metal_in";
+export type WeighingKind = "piece" | "scrap" | "metal";
+export type WeighingStatus = "blocked" | "pending" | "locked" | "disputed";
+
+export interface Finding {
+  code: string;
+  severity: "block" | "warn";
+  message: string;
+}
+
+/** API.md lists `confirmations: [...]` without a shape. Running API: { side, via, decision, at }. */
+export interface Confirmation {
+  /** giver: the side that weighed and handed over; receiver: the other side. */
+  side: "giver" | "receiver";
+  via: "app" | "whatsapp" | "link" | "bench" | "demo" | string;
+  decision: "ok" | "problem";
+  at: IsoDateTime;
+  name?: string;
+  note?: string | null;
+}
+
+export interface Weighing {
+  id: string;
+  lotId?: string;
+  direction: Direction;
+  kind: WeighingKind;
+  weight: WeightText | null;
+  phoneReading?: string | null;
+  cloudReading?: string | null;
+  /** Running API: which model gave the cloud reading, and whether it was simulated. */
+  cloud?: { model: string; simulated: boolean; confidence: number | null };
+  photoUrl: string;
+  status: WeighingStatus;
+  /** GET /weighings/:id sends `check`; the weighings inside GET /lots/:id send `findings`. */
+  check?: { ok: boolean; findings: Finding[] };
+  findings?: Finding[];
+  confirmations?: Confirmation[];
+  createdAt: IsoDateTime;
+  lockedAt?: IsoDateTime | null;
+}
+
+/** Running API reply to POST /confirm/:token, /bench/confirm and /demo/simulate-reply. */
+export interface DecisionResult {
+  id: string;
+  status: WeighingStatus;
+  simulated?: boolean;
+}
+
+// Confirmations
+
+/** GET /confirm/:token, as the running API returns it. */
+export interface ConfirmView {
+  party: { id: string; name: string; language: Language };
+  weighing: Pick<Weighing, "id" | "direction" | "kind" | "weight" | "status" | "photoUrl" | "createdAt">;
+  /** `purity` is a ready label such as "22K". */
+  lot: { id: string; ref: string; item: string; purity: string; dueDate: IsoDate | null };
+  /** The karigar's own account page, signed. */
+  accountUrl?: string;
+  /** Who weighed it, if the API sends it. */
+  from?: { name: string };
+}
+
+/** GET /bench/:workshopId/waiting: one row per weighing waiting at the bench. */
+export interface BenchWaiting {
+  weighingId: string;
+  party: { id: string; name: string; hasPin: boolean };
+  direction: Direction;
+  kind: WeighingKind;
+  weight: WeightText | null;
+  lot: { ref: string; item: string };
+}
+
+export type Decision = "ok" | "problem";
+
+// Karigar's own account
+
+/** API.md does not fix the settlement shape; this is our reading. */
+export interface SettlementLine {
+  label: string;
+  amountPaise?: number;
+  amountText?: string;
+  weight?: WeightText;
+}
+
+export interface Settlement {
+  id: string;
+  period: string;
+  counterparty: { id: string; name: string };
+  lines: SettlementLine[];
+  totalPaise: number;
+  totalText: string;
+  status: "pending" | "approved" | "questioned";
+  note?: string;
+}
+
+/**
+ * API.md: entries are { weighing, photoUrl, confirmations }.
+ * Running API: one flat object per weighing. We follow the running API.
+ */
+export interface AccountEntry {
+  id: string;
+  lot: { id: string; ref: string; item: string; purity?: string };
+  direction: Direction;
+  kind: WeighingKind;
+  weight: WeightText | null;
+  status: WeighingStatus;
+  photoUrl: string;
+  confirmations: Confirmation[];
+  createdAt: IsoDateTime;
+}
+
+export interface Account {
+  party: Party;
+  balance: Balance;
+  /** Running API sends every lot, open and closed. */
+  lots: Lot[];
+  entries: AccountEntry[];
+  settlements: Settlement[];
+}
+
+// Board
+
+export interface BoardRow {
+  party: Party;
+  heldFine: WeightText;
+  openLots: number;
+  nextDue: IsoDate | null;
+  risk: Risk;
+  owedPaise: number;
+  lossVerdict: LossVerdict | null;
+}
+
+/** API.md lists `alerts: [...]` without a shape. Running API: { kind, lotId, text }. */
+export interface BoardAlert {
+  kind: string;
+  id?: string;
+  text?: string;
+  title?: string;
+  body?: string;
+  lotId?: string;
+  partyId?: string;
+  simulated?: boolean;
+}
+
+export interface Board {
+  totals: { heldFine: WeightText; openLots: number; atRisk: number; owedPaise: number; needsYou?: number };
+  karigars: BoardRow[];
+  alerts: BoardAlert[];
+  /** Running API also sends the open lots. */
+  lots?: Lot[];
+}
+
+// Otto AI
+
+export type AgentActionKind =
+  | "reminder"
+  | "replan"
+  | "settlement"
+  | "challan"
+  | "labour_bill"
+  | "payment_match"
+  | "alert";
+
+export interface AgentAction {
+  id: string;
+  kind: AgentActionKind;
+  lotId?: string;
+  partyId?: string;
+  title: string;
+  body: string;
+  data: Record<string, unknown> & { simulated?: boolean };
+  status: "pending" | "approved" | "rejected" | "sent";
+  createdAt: IsoDateTime;
+  model: string;
+  confidence: number;
+}
+
+// Disputes, consents, records
+
+export interface Dispute {
+  id: string;
+  weighingId: string;
+  reason: string;
+  status: string;
+}
+
+/** GET /records/:token: "the karigar's record, if the consent is still valid". Our reading. */
+export interface RecordView {
+  party: Pick<Party, "id" | "name" | "language">;
+  balance: Balance;
+  consent: { viewer: string; until: IsoDate };
+  lots: Lot[];
+  entries: AccountEntry[];
+  summary?: { lockedWeighings: number; disputes: number; since: IsoDate };
+  simulated: true;
+}
+
+// Demo
+
+/** POST /demo/reset. Running API: { workshopId }. */
+export interface DemoResetResult {
+  workshopId?: string;
+  simulated?: boolean;
+}
+
+/** POST /demo/session: signs in as the sample workshop's owner. */
+export interface DemoSession {
+  accessToken: string;
+  user: User;
+  simulated?: boolean;
+}
+
+// Accuracy (not an API endpoint; read from the eval summary, see lib/accuracy.ts)
+
+export interface AccuracyRow {
+  source: string;
+  photos: number;
+  phoneRight: number;
+  cloudRight: number;
+  bothAgree: number;
+  wrongAccepted: number;
+}
+
+export interface AccuracyReport {
+  runAt: IsoDate | null;
+  rows: AccuracyRow[];
+  sample: boolean;
+}

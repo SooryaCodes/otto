@@ -1,0 +1,118 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+  Otto look: warm ivory, one gold hue family, no gradients.
+  Background #F7F4EE, text #22170C, gold #7A5A16, accent #B8902F,
+  dark #1C130A, cards #FCFAF6 and #EEE8DD.
+*/
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-heading: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-gold: var(--gold);
+  --color-gold-accent: var(--gold-accent);
+  --color-gold-soft: var(--gold-soft);
+  --color-ink: var(--ink);
+  --color-ivory: var(--ivory);
+  --color-sand: var(--sand);
+  --color-alert: var(--alert);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --ivory: #f7f4ee;
+  --sand: #eee8dd;
+  --ink: #1c130a;
+  --gold: #7a5a16;
+  --gold-accent: #b8902f;
+  --gold-soft: #e9d9a8;
+  --alert: #a13c2a;
+
+  --background: var(--ivory);
+  --foreground: #22170c;
+  --card: #fcfaf6;
+  --card-foreground: #22170c;
+  --popover: #fcfaf6;
+  --popover-foreground: #22170c;
+  --primary: var(--ink);
+  --primary-foreground: var(--ivory);
+  --secondary: var(--sand);
+  --secondary-foreground: #22170c;
+  --muted: var(--sand);
+  --muted-foreground: #6f604e;
+  --accent: var(--sand);
+  --accent-foreground: #22170c;
+  --destructive: var(--alert);
+  --border: #e3dacb;
+  --input: #ddd2c0;
+  --ring: var(--gold-accent);
+  --radius: 0.75rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  /* A light, low-opacity grid behind every page. */
+  .grid-bg {
+    background-color: var(--ivory);
+    background-image:
+      linear-gradient(to right, rgb(34 23 12 / 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(34 23 12 / 0.045) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  /* The deck style: dark, with the same faint grid. */
+  .grid-bg-dark {
+    background-color: var(--ink);
+    background-image:
+      linear-gradient(to right, rgb(247 244 238 / 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(247 244 238 / 0.05) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+  /* Every weight and amount uses Geist Mono with even digits. */
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+}

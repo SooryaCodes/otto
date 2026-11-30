@@ -1,0 +1,162 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { ApiError, getApi, type Decision } from "@/lib/api";
+import { clearSession, getSessionToken, setSessionToken } from "@/lib/session";
+import { DEMO_COOKIE } from "@/lib/demo";
+
+/**
+ * Server actions. They pass what a person chose to the API and nothing more:
+ * no sums, no rules. Forms work without JavaScript.
+ */
+
+function text(form: FormData, key: string): string {
+  const v = form.get(key);
+  return typeof v === "string" ? v.trim() : "";
+}
+
+function decisionOf(form: FormData): Decision {
+  return text(form, "decision") === "problem" ? "problem" : "ok";
+}
+
+function errorCode(error: unknown): string {
+  return error instanceof ApiError ? error.code : "ERROR";
+}
+
+function withLang(path: string, lang: string): string {
+  if (!lang) return path;
+  return `${path}${path.includes("?") ? "&" : "?"}lang=${encodeURIComponent(lang)}`;
+}
+
+// Karigar: one weighing by link
+
+export async function confirmWeighing(token: string, form: FormData): Promise<void> {
+  const decision = decisionOf(form);
+  const note = text(form, "note") || undefined;
+  const lang = text(form, "lang");
+  const base = `/c/${encodeURIComponent(token)}`;
+  let failed: string | null = null;
+  try {
+    await getApi().postConfirm(token, { decision, note });
+  } catch (error) {
+    failed = errorCode(error);
+  }
+  revalidatePath(base);
+  redirect(withLang(failed ? `${base}?error=${failed}` : base, lang));
+}
+
+// Karigar: settlement on his account
+
+export async function decideSettlement(t: string, settlementId: string, form: FormData): Promise<void> {
+  const decision = text(form, "decision") === "question" ? "question" : "approve";
+  const note = text(form, "note") || undefined;
+  const lang = text(form, "lang");
+  let failed: string | null = null;
+  try {
+    await getApi().decideSettlement(t, settlementId, { decision, note });
+  } catch (error) {
+    failed = errorCode(error);
+  }
+  const base = `/a?t=${encodeURIComponent(t)}${failed ? `&error=${failed}` : ""}`;
+  revalidatePath("/a");
+  redirect(withLang(base, lang));
+}
+
+// Bench tablet
+
+export type BenchState = { weighingId: string; status?: string; error?: string } | null;
+
+export async function benchDecide(_prev: BenchState, form: FormData): Promise<BenchState> {
+  const weighingId = text(form, "weighingId");
+  const partyId = text(form, "partyId");
+  const pin = text(form, "pin");
+  const decision = decisionOf(form);
+  try {
+    const result = await getApi(await getSessionToken()).benchConfirm({ weighingId, partyId, pin, decision });
+    // No revalidate here: the tablet keeps showing "Locked" for this item; the list refreshes on the next visit.
+    return { weighingId, status: result.status };
+  } catch (error) {
+    return { weighingId, error: errorCode(error) };
+  }
+}
+
+// Owner: Otto AI approvals
+
+export async function approveDraft(id: string, form: FormData): Promise<void> {
+  const editedText = text(form, "editedText") || undefined;
+  await getApi(await getSessionToken()).approveAgentAction(id, { editedText });
+  revalidatePath("/approvals");
+  revalidatePath("/demo");
+}
+
+export async function rejectDraft(id: string, form: FormData): Promise<void> {
+  const reason = text(form, "reason") || undefined;
+  await getApi(await getSessionToken()).rejectAgentAction(id, { reason });
+  revalidatePath("/approvals");
+  revalidatePath("/demo");
+}
+
+// Demo
+
+export async function startDemo(): Promise<void> {
+  let failed: string | null = null;
+  try {
+    const session = await getApi().demoSession();
+    await setSessionToken(session.accessToken);
+    (await cookies()).set(DEMO_COOKIE, "1", { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 12 });
+  } catch (error) {
+    failed = errorCode(error);
+  }
+  redirect(failed ? `/demo?error=${failed}` : "/demo");
+}
+
+export async function resetDemo(): Promise<void> {
+  let failed: string | null = null;
+  try {
+    await getApi().demoReset();
+  } catch (error) {
+    failed = errorCode(error);
+  }
+  revalidatePath("/", "layout");
+  redirect(failed ? `/demo?error=${failed}` : "/demo?reset=1");
+}
+
+export async function simulateReply(form: FormData): Promise<void> {
+  const weighingId = text(form, "weighingId");
+  let failed: string | null = null;
+  try {
+    await getApi().simulateReply({ weighingId, decision: decisionOf(form) });
+  } catch (error) {
+    failed = errorCode(error);
+  }
+  revalidatePath("/", "layout");
+  redirect(failed ? `/demo?error=${failed}` : "/demo#simulate");
+}
+
+// Sign in and out
+
+export type LoginState = { error?: string } | null;
+
+export async function login(_prev: LoginState, form: FormData): Promise<LoginState> {
+  const phone = text(form, "phone");
+  const password = text(form, "password");
+  const next = text(form, "next");
+  if (!phone || !password) return { error: "Enter your phone number and password." };
+  try {
+    const result = await getApi().login(phone, password);
+    await setSessionToken(result.accessToken);
+    (await cookies()).delete(DEMO_COOKIE);
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "NETWORK") return { error: "The Otto API is not reachable right now." };
+    return { error: "That phone number and password did not match." };
+  }
+  redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/board");
+}
+
+export async function logout(): Promise<void> {
+  await clearSession();
+  (await cookies()).delete(DEMO_COOKIE);
+  redirect("/login");
+}

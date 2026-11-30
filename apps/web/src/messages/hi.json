@@ -1,0 +1,108 @@
+{
+  "_note": "Hindi draft. Needs native-speaker review before real users see it.",
+  "common": {
+    "secureLink": "WhatsApp से सुरक्षित लिंक",
+    "language": "भाषा",
+    "notRead": "पढ़ा नहीं गया",
+    "you": "आप",
+    "pureGold": "शुद्ध सोना",
+    "ok": "ठीक है",
+    "problem": "समस्या",
+    "due": "आख़िरी तारीख़ {date}",
+    "lot": "लॉट {ref}",
+    "seePhoto": "फ़ोटो देखें",
+    "linkInvalid": "यह लिंक काम नहीं कर रहा। वर्कशॉप से नया लिंक भेजने को कहें।",
+    "tryAgain": "कुछ गड़बड़ हुई। फिर से कोशिश करें।",
+    "status": {
+      "blocked": "जाँच में रुका",
+      "pending": "ठीक है का इंतज़ार",
+      "locked": "पक्का, दोनों ने साइन किया",
+      "disputed": "समस्या बताई गई"
+    },
+    "risk": {
+      "on_track": "समय पर",
+      "watch": "ध्यान दें",
+      "late": "देर हो गई"
+    },
+    "direction": {
+      "issue": "आपको सोना दिया गया",
+      "return": "आपने काम लौटाया",
+      "deliver": "दे दिया गया",
+      "metal_in": "धातु मिली"
+    },
+    "kind": {
+      "piece": "गहना",
+      "scrap": "छीलन",
+      "metal": "धातु"
+    },
+    "channel": {
+      "whatsapp": "WhatsApp",
+      "link": "वेब लिंक",
+      "bench": "बेंच टैबलेट",
+      "owner": "मालिक",
+      "simulated": "Simulated"
+    }
+  },
+  "account": {
+    "title": "मेरा हिसाब",
+    "subtitle": "{name} · दोनों तरफ़ से साइन किया आपका अपना हिसाब",
+    "goldWithMe": "मेरे पास शुद्ध सोना",
+    "given": "मुझे दिया गया (शुद्ध)",
+    "returned": "मैंने लौटाया (शुद्ध)",
+    "openLots": "चालू लॉट",
+    "noOpenLots": "कोई चालू लॉट नहीं।",
+    "settlements": "हिसाब का निपटारा",
+    "settlementCheck": "देख लीजिए, फिर ठीक है कहिए।",
+    "youReceive": "आपको मिलेगा",
+    "approve": "ठीक है, मंज़ूर",
+    "question": "मेरा एक सवाल है",
+    "questionPlaceholder": "अपना सवाल लिखिए। WhatsApp पर वॉइस नोट भी भेज सकते हैं।",
+    "send": "भेजें",
+    "settlementStatus": {
+      "pending": "आपके जवाब का इंतज़ार",
+      "approved": "आपने मंज़ूर किया",
+      "questioned": "आपने सवाल पूछा"
+    },
+    "entries": "सारी एंट्री",
+    "entriesHint": "हर लाइन में तराज़ू की फ़ोटो है और यह भी कि किसने ठीक है कहा।",
+    "confirmedBy": "{names} ने ठीक है कहा",
+    "weighedOn": "तौला गया {date}",
+    "photoAlt": "तराज़ू की फ़ोटो, {weight} g",
+    "noEntries": "अभी कोई एंट्री नहीं।"
+  },
+  "confirm": {
+    "title": "यह वज़न देखिए",
+    "subtitle": "{from} ने आपके लिए यह तौला है। सही हो तो ठीक है कहिए।",
+    "weight": "वज़न",
+    "purity": "शुद्धता",
+    "dueDate": "आख़िरी तारीख़",
+    "fromLabel": "किसने दिया",
+    "okButton": "ठीक है, यह सही है",
+    "problemButton": "समस्या है",
+    "problemTitle": "क्या गलत है?",
+    "notePlaceholder": "चाहें तो नोट लिखिए। WhatsApp पर वॉइस नोट भी भेज सकते हैं।",
+    "sendProblem": "समस्या भेजें",
+    "doneLocked": "हो गया। यह वज़न पक्का हो गया, आप दोनों ने साइन किया।",
+    "doneProblem": "समस्या भेज दी गई। वर्कशॉप से आपको फ़ोन आएगा। कुछ भी पक्का नहीं हुआ।",
+    "blocked": "यह वज़न जाँच में पास नहीं हुआ। वर्कशॉप फिर से तौलेगी।",
+    "photoAlt": "तराज़ू की फ़ोटो"
+  },
+  "bench": {
+    "title": "कौन ले रहा है?",
+    "subtitle": "मालिक ने तौल दिया। अब कारीगर यहाँ साइन करे।",
+    "pinTitle": "{name}, आपका 4 अंकों का पिन",
+    "back": "आप {name} नहीं हैं? वापस जाएँ",
+    "waiting": "आपके ठीक है का इंतज़ार",
+    "nothingWaiting": "आपके लिए कुछ भी बाकी नहीं है।",
+    "ok": "ठीक है, पक्का करें",
+    "problem": "समस्या",
+    "locked": "पक्का, दोनों ने साइन किया",
+    "problemSent": "समस्या बता दी गई। मालिक देखेंगे।",
+    "pinWrong": "पिन मेल नहीं खाया। फिर से कोशिश करें।",
+    "clear": "मिटाएँ",
+    "delete": "एक मिटाएँ",
+    "phoneNote": "अपना फ़ोन ज़रूरी नहीं। WhatsApp हो तो उस पर भी एक कॉपी जाएगी।",
+    "samplePin": "सबके लिए नमूना पिन: {pin}",
+    "done": "हो गया"
+  }
+}

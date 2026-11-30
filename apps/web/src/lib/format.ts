@@ -1,0 +1,58 @@
+/**
+ * Display helpers only. No rules live here: every number shown comes from the API.
+ */
+import { formatRupees } from "@otto/domain";
+import { intlLocale, type Locale } from "@/i18n/locales";
+
+export function rupees(paise: number): string {
+  return formatRupees(paise);
+}
+
+const KARAT: Record<number, string> = { 999: "24K", 958: "23K", 916: "22K", 833: "20K", 750: "18K", 585: "14K" };
+
+/** 916 -> "22K". Unknown purities show as parts per thousand. */
+export function karat(purityPpt: number): string {
+  return KARAT[purityPpt] ?? `${purityPpt}`;
+}
+
+/** 340 basis points -> "3.4%". */
+export function percentFromBp(bp: number): string {
+  return `${(bp / 100).toFixed(1)}%`;
+}
+
+/** "2026-12-10" -> "Thu 10 Dec". Date-only values are read as calendar days. */
+export function formatDay(date: string | null | undefined, locale: Locale = "en"): string {
+  if (!date) return "";
+  const d = new Date(`${date.slice(0, 10)}T00:00:00Z`);
+  const fmt = new Intl.DateTimeFormat(intlLocale[locale], { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  if (locale !== "en") return fmt.format(d);
+  // English: "Thu 10 Dec", without the comma Intl adds.
+  const part = (type: string) => fmt.formatToParts(d).find((p) => p.type === type)?.value ?? "";
+  return `${part("weekday")} ${part("day")} ${part("month")}`;
+}
+
+/** "2026-12-10" -> "10 Dec 2026". */
+export function formatDate(date: string | null | undefined, locale: Locale = "en"): string {
+  if (!date) return "";
+  const d = new Date(`${date.slice(0, 10)}T00:00:00Z`);
+  return new Intl.DateTimeFormat(intlLocale[locale], { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(d);
+}
+
+/** ISO time -> "30 Nov, 10:15" in India time. */
+export function formatDateTime(iso: string | null | undefined, locale: Locale = "en"): string {
+  if (!iso) return "";
+  return new Intl.DateTimeFormat(intlLocale[locale], {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Asia/Kolkata",
+  }).format(new Date(iso));
+}
+
+/** ISO time -> "10:15" in India time. */
+export function formatTime(iso: string | null | undefined): string {
+  if (!iso) return "";
+  return new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" }).format(new Date(iso));
+}

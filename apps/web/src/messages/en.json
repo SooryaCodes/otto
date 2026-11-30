@@ -1,0 +1,107 @@
+{
+  "common": {
+    "secureLink": "Secure link from WhatsApp",
+    "language": "Language",
+    "notRead": "Not read",
+    "you": "You",
+    "pureGold": "pure gold",
+    "ok": "OK",
+    "problem": "Problem",
+    "due": "Due {date}",
+    "lot": "Lot {ref}",
+    "seePhoto": "See photo",
+    "linkInvalid": "This link does not work. Ask the workshop to send a new one.",
+    "tryAgain": "Something went wrong. Please try again.",
+    "status": {
+      "blocked": "Blocked by the check",
+      "pending": "Waiting for OK",
+      "locked": "Locked, signed by both",
+      "disputed": "Problem raised"
+    },
+    "risk": {
+      "on_track": "On time",
+      "watch": "Watch",
+      "late": "Late"
+    },
+    "direction": {
+      "issue": "Gold given to you",
+      "return": "Work you returned",
+      "deliver": "Delivered",
+      "metal_in": "Metal received"
+    },
+    "kind": {
+      "piece": "Piece",
+      "scrap": "Scrap",
+      "metal": "Metal"
+    },
+    "channel": {
+      "whatsapp": "WhatsApp",
+      "link": "Web link",
+      "bench": "Bench tablet",
+      "owner": "Owner",
+      "simulated": "Simulated reply"
+    }
+  },
+  "account": {
+    "title": "My account",
+    "subtitle": "{name} · your own record, signed by both sides",
+    "goldWithMe": "Pure gold with me",
+    "given": "Given to me (pure)",
+    "returned": "Returned by me (pure)",
+    "openLots": "Open lots",
+    "noOpenLots": "No open lots.",
+    "settlements": "Settlements",
+    "settlementCheck": "Check it, then say OK.",
+    "youReceive": "You receive",
+    "approve": "Approve",
+    "question": "I have a question",
+    "questionPlaceholder": "Write your question. You can also send a voice note on WhatsApp.",
+    "send": "Send",
+    "settlementStatus": {
+      "pending": "Waiting for you",
+      "approved": "You approved this",
+      "questioned": "You asked a question"
+    },
+    "entries": "Every entry",
+    "entriesHint": "Each line has its scale photo and who said OK.",
+    "confirmedBy": "OK from {names}",
+    "weighedOn": "Weighed {date}",
+    "photoAlt": "Scale photo, {weight} g",
+    "noEntries": "No entries yet."
+  },
+  "confirm": {
+    "title": "Check this weight",
+    "subtitle": "{from} weighed this for you. Say OK if it is right.",
+    "weight": "Weight",
+    "purity": "Purity",
+    "dueDate": "Due date",
+    "fromLabel": "From",
+    "okButton": "OK, this is right",
+    "problemButton": "Problem",
+    "problemTitle": "What is wrong?",
+    "notePlaceholder": "Write a note (optional). You can also send a voice note on WhatsApp.",
+    "sendProblem": "Send problem",
+    "doneLocked": "Done. This weight is locked, signed by both of you.",
+    "doneProblem": "Problem sent. The workshop will call you. Nothing is locked.",
+    "blocked": "This weighing did not pass the check. The workshop will weigh it again.",
+    "photoAlt": "Scale photo"
+  },
+  "bench": {
+    "title": "Who is taking it?",
+    "subtitle": "The owner weighed it. Now the worker signs here.",
+    "pinTitle": "{name}, your 4-digit PIN",
+    "back": "Not {name}? Go back",
+    "waiting": "Waiting for your OK",
+    "nothingWaiting": "Nothing is waiting for you.",
+    "ok": "OK, lock it",
+    "problem": "Problem",
+    "locked": "Locked, signed by both",
+    "problemSent": "Problem raised. The owner will check it.",
+    "pinWrong": "That PIN did not match. Try again.",
+    "clear": "Clear",
+    "delete": "Delete",
+    "phoneNote": "No phone of his own needed. His WhatsApp gets a copy if he has one.",
+    "samplePin": "Sample PIN for every worker: {pin}",
+    "done": "Done"
+  }
+}
