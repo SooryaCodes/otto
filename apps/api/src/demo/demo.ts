@@ -16,6 +16,7 @@ import { todayIst } from '../lots/lots.js';
 import { FILE_STORE, type FileStore } from '../storage/storage.js';
 import { LinksService } from '../links/links.js';
 import { WeighingsModule } from '../weighings/weighings.js';
+import { seedPaperSamples } from '../papers/demo-papers.js';
 
 export const DEMO_WORKSHOP_ID = 'ws_demo';
 
@@ -141,6 +142,7 @@ export class DemoService {
     await weigh('lot_demo_4', 'pty_demo_shafeeq', 'issue', 'piece', 4_000, 'pending', 6);
     await tx.update(s.lots).set({ status: 'closed', closedAt: new Date() }).where(eq(s.lots.id, 'lot_demo_3'));
     await this.events.append(tx, w, { type: 'lot.closed', lotId: 'lot_demo_3', data: { issued: '59.082', piece: '57.300', scrap: '1.420', loss: '0.362', lossBp: 61, by: 'otto' } });
+    await seedPaperSamples(tx, this.events, this.files, w, ownerId, today);
   }
 }
 

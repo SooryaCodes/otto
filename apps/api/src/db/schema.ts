@@ -276,3 +276,66 @@ export const settlements = pgTable('settlements', {
   sentAt: timestamp('sent_at', { withTimezone: true }),
   decidedAt: timestamp('decided_at', { withTimezone: true }),
 });
+
+// Papers: rates, hallmarking trips and HUIDs (migration 0006_papers_huid).
+
+/** The owner's own rate for the day (no outside price feed) and the workshop's PIN code, for the e-way check and bills. */
+export const workshopPaperSettings = pgTable('workshop_paper_settings', {
+  workshopId: text('workshop_id').primaryKey().references(() => workshops.id, { onDelete: 'cascade' }),
+  pinCode: text('pin_code'),
+  goldRatePaisePerGram: integer('gold_rate_paise_per_gram'),
+  goldRatePurityPpt: integer('gold_rate_purity_ppt').notNull().default(916),
+  silverRatePaisePerGram: integer('silver_rate_paise_per_gram'),
+  silverRatePurityPpt: integer('silver_rate_purity_ppt').notNull().default(999),
+  rateDate: text('rate_date'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Pieces sent to a hallmarking centre and back. Open trips count as gold entrusted for hallmarking. */
+export const hallmarkTrips = pgTable(
+  'hallmark_trips',
+  {
+    id: text('id').primaryKey(),
+    workshopId: text('workshop_id').notNull().references(() => workshops.id, { onDelete: 'cascade' }),
+    lotId: text('lot_id').references(() => lots.id, { onDelete: 'cascade' }),
+    centre: text('centre').notNull(),
+    metal: text('metal', { enum: ['gold', 'silver'] }).notNull().default('gold'),
+    purityPpt: integer('purity_ppt').notNull(),
+    pieces: integer('pieces').notNull(),
+    sentMg: integer('sent_mg').notNull(),
+    sentOn: text('sent_on').notNull(),
+    backMg: integer('back_mg'),
+    backOn: text('back_on'),
+    challanNumber: text('challan_number'),
+    status: text('status', { enum: ['sent', 'back'] }).notNull().default('sent'),
+    createdBy: text('created_by'),
+    createdAt: created(),
+  },
+  (t) => [index('hallmark_trips_workshop').on(t.workshopId, t.status)],
+);
+
+/** One hallmarked article: its HUID from the centre's receipt (with the receipt photo), its lot and its status. */
+export const huids = pgTable(
+  'huids',
+  {
+    id: text('id').primaryKey(),
+    workshopId: text('workshop_id').notNull().references(() => workshops.id, { onDelete: 'cascade' }),
+    lotId: text('lot_id').notNull().references(() => lots.id, { onDelete: 'cascade' }),
+    tripId: text('trip_id').references(() => hallmarkTrips.id, { onDelete: 'set null' }),
+    huid: text('huid').notNull(),
+    metal: text('metal', { enum: ['gold', 'silver'] }).notNull().default('gold'),
+    purityPpt: integer('purity_ppt').notNull(),
+    article: text('article').notNull(),
+    weightMg: integer('weight_mg'),
+    centre: text('centre'),
+    receiptPhotoKey: text('receipt_photo_key'),
+    receiptPhotoSha256: text('receipt_photo_sha256'),
+    status: text('status', { enum: ['in_stock', 'sold', 'melted', 'returned'] }).notNull().default('in_stock'),
+    soldTo: text('sold_to', { enum: ['consumer', 'jeweller'] }),
+    documentId: text('document_id'),
+    statusAt: timestamp('status_at', { withTimezone: true }),
+    createdBy: text('created_by'),
+    createdAt: created(),
+  },
+  (t) => [uniqueIndex('huids_workshop_huid').on(t.workshopId, t.huid), index('huids_lot').on(t.lotId)],
+);

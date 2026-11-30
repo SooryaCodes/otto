@@ -1,6 +1,5 @@
-import { createHash } from 'node:crypto';
 import { Body, Controller, Get, Inject, Injectable, Module, Param, Post, Query, Res } from '@nestjs/common';
-import { type IsoDate, type RiskLevel, canonicalJson, formatWeight, judgeLoss, planBack, riskFor } from '@otto/domain';
+import { type IsoDate, type RiskLevel, formatWeight, judgeLoss, planBack, riskFor } from '@otto/domain';
 import type { Response } from 'express';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
@@ -11,6 +10,7 @@ import { DB, type Db } from '../db/db.module.js';
 import { confirmations, lots, orderLines, orders, parties, weighings } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
 import { FILE_STORE, type FileStore } from '../storage/storage.js';
+import { lotEvidenceFile } from './evidence-record.js';
 import { lockedWeighings, lossView, lotLoss } from './ledger-read.js';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -247,37 +247,9 @@ export class LotsController {
    */
   @Get('lots/:id/evidence')
   async evidence(@CurrentUser() user: AuthUser, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
-    const lot = await this.lotsService.get(user.workshopId, id);
-    const rows = await this.lotsService.weighingFacts(id);
-    const { events, verify } = await this.events.forLot(user.workshopId, id);
-    const chain = await this.events.chain(user.workshopId);
-    const head = chain.at(-1);
-    // Round-trip through JSON so the hashed record is exactly what the file contains.
-    const record = JSON.parse(
-      JSON.stringify({
-        lot: { id: lot.id, ref: lot.ref, item: lot.item, karigar: lot.karigar, purityPpt: lot.purityPpt, status: lot.status, issued: lot.issued, returned: lot.returned, loss: lot.loss },
-        weighings: rows,
-        events: events.map((e) => ({ seq: e.seq, prevHash: e.prevHash, hash: e.hash, payload: e.payload })),
-      }),
-    ) as Record<string, unknown>;
-    const recordSha256 = createHash('sha256').update(canonicalJson(record)).digest('hex');
-    res.setHeader('Content-Disposition', `attachment; filename="otto-evidence-${lot.ref}.json"`);
-    return {
-      format: 'otto-evidence/1',
-      generatedAt: new Date().toISOString(),
-      record,
-      integrity: {
-        algorithm: 'SHA-256',
-        recordSha256,
-        howToCheck: 'SHA-256 of the "record" field written as RFC 8785 canonical JSON (sorted keys, no spaces) must equal recordSha256.',
-        eventHashes: 'Each event hash is SHA-256 of canonical JSON {prevHash, seq, payload}; each event carries the hash of the event before it.',
-        photos: 'Each weighing carries the SHA-256 of its scale photo as taken (photoSha256).',
-        workshopChain: { length: chain.length, headSeq: head?.seq ?? 0, headHash: head?.hash ?? null, verify },
-      },
-      producedFrom: 'Otto: entries made in the Otto app or on WhatsApp, stored in a PostgreSQL database on the Otto server, exported by the server.',
-      certificate:
-        'Bharatiya Sakshya Adhiniyam 2023, section 63(4): a certificate for electronic evidence must state the hash value and the algorithm. This file gives both. The certificate itself is signed by the person in charge of the system and an expert; a lawyer should prepare it.',
-    };
+    const file = await lotEvidenceFile(this.lotsService, this.events, user.workshopId, id);
+    res.setHeader('Content-Disposition', `attachment; filename="otto-evidence-${file.record.lot ? (file.record.lot as { ref: string }).ref : id}.json"`);
+    return file;
   }
 
   @Post('lots/:id/close')
