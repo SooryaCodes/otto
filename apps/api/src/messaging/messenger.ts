@@ -4,7 +4,7 @@ import { ENV, type Env } from '../config/env.js';
 import { newId } from '../common/ids.js';
 import { DB, type Db } from '../db/db.module.js';
 import { messages } from '../db/schema.js';
-import { type Lang, confirmText } from './texts.js';
+import { type Lang, confirmText, templateSlots } from './texts.js';
 
 export interface ConfirmRequest {
   workshopId: string;
@@ -16,6 +16,10 @@ export interface ConfirmRequest {
   purity: string;
   due: string | null;
   link: string;
+  metal?: 'gold' | 'silver';
+  touch?: string | null;
+  stones?: { count: number | null; carats: string } | null;
+  net?: string | null;
 }
 
 export interface SendResult {
@@ -124,6 +128,7 @@ export class WhatsAppMessenger implements Messenger {
     if (!req.party.whatsapp) throw new Error(`${req.party.name} has no WhatsApp number`);
     const to = req.party.whatsapp.replace(/[^0-9]/g, '');
     const body = confirmText(req.party.language, req.direction, req);
+    const slots = templateSlots(req.party.language, req);
     const providerId = await this.post({
       messaging_product: 'whatsapp',
       to,
@@ -136,8 +141,8 @@ export class WhatsAppMessenger implements Messenger {
             type: 'body',
             parameters: [
               { type: 'text', text: req.weight },
-              { type: 'text', text: req.purity },
-              { type: 'text', text: req.item },
+              { type: 'text', text: slots.purity },
+              { type: 'text', text: slots.item },
               { type: 'text', text: req.due ?? '-' },
             ],
           },

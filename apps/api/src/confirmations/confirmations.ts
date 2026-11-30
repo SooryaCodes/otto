@@ -13,6 +13,8 @@ import { lots, messages, parties, weighings } from '../db/schema.js';
 import { LinksService } from '../links/links.js';
 import { parseButtonPayload, verifyMetaSignature } from '../messaging/messenger.js';
 import { purityLabel } from '../messaging/texts.js';
+import { lotTouchBp } from '../lots/ledger-read.js';
+import { weighingExtras } from '../touch/touch-views.js';
 import { newId } from '../common/ids.js';
 import { FILE_STORE, type FileStore } from '../storage/storage.js';
 import { WeighingsModule } from '../weighings/weighings.js';
@@ -58,8 +60,10 @@ export class ConfirmationsController {
         status: weighing.status,
         photoUrl: await this.files.url(weighing.photoKey),
         createdAt: weighing.createdAt,
+        // Touch (with the testing slip), stones, gross, net and fine for this weighing.
+        ...weighingExtras(weighing, lotTouchBp(lot), weighing.slipKey ? await this.files.url(weighing.slipKey) : null),
       },
-      lot: { id: lot.id, ref: lot.ref, item: lot.item, purity: purityLabel(lot.purityPpt), dueDate: lot.dueDate },
+      lot: { id: lot.id, ref: lot.ref, item: lot.item, purity: purityLabel(lot.purityPpt), dueDate: lot.dueDate, metal: lot.metal, itemType: lot.itemType },
       accountUrl: this.links.accountUrl(this.links.sign({ kind: 'account', partyId: party.id, workshopId: lot.workshopId }, 90)),
     };
   }
