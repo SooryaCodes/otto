@@ -152,5 +152,81 @@
       "kundan": "Kundan",
       "enamel": "Enamel"
     }
+  },
+  "money": {
+    "kind": {
+      "advance": "Advance",
+      "part_payment": "Part payment"
+    },
+    "confirm": {
+      "title": "Did you get this money?",
+      "subtitle": "{from} gave you this. Say OK if it is right.",
+      "givenOn": "Given on {date}",
+      "okButton": "OK, I got it",
+      "doneLocked": "Done. This is locked, signed by both of you. It is taken off your labour at settlement.",
+      "doneProblem": "Problem sent. The workshop will call you. Nothing is taken off."
+    },
+    "mine": {
+      "title": "Money I got",
+      "hint": "Only what you said OK to is taken off at settlement.",
+      "none": "No advances or part payments yet.",
+      "status": {
+        "pending": "Waiting for your OK on WhatsApp",
+        "locked": "You said OK",
+        "disputed": "You said Problem"
+      }
+    },
+    "settlement": {
+      "notCounted": "Not taken off",
+      "notCountedHint": "Waiting for your OK, or you said Problem."
+    },
+    "bench": {
+      "numberWhat": "New WhatsApp number",
+      "numberFrom": "Now {from}",
+      "numberDone": "Number changed",
+      "numberKept": "Number kept as it was"
+    },
+    "owner": {
+      "goldWith": "Pure gold with him",
+      "settlement": "Settlement now",
+      "settlementHint": "Labour on confirmed returns, less money he signed for.",
+      "noLabour": "No confirmed returns to settle yet.",
+      "labour": "Labour, {ref} {item}, {weight} g",
+      "toPay": "To pay him",
+      "givenAhead": "Given ahead of his labour",
+      "notCounted": "Not taken off: waiting for his OK, or he said Problem",
+      "give": "Give money",
+      "what": "What",
+      "amount": "Amount in rupees",
+      "date": "Date",
+      "note": "Note",
+      "notePlaceholder": "Weekly advance",
+      "record": "Record and ask him",
+      "recordHint": "He gets OK and Problem on WhatsApp. It counts only after his OK.",
+      "recorded": "Recorded. Waiting for his OK.",
+      "badAmount": "Enter an amount like 2000 or 2000.50.",
+      "failed": "That did not go through. Check it and try again.",
+      "entries": "Money given",
+      "noEntries": "Nothing given yet.",
+      "number": "WhatsApp number",
+      "noNumber": "No number yet",
+      "changeNumber": "Change number",
+      "newNumber": "New number",
+      "propose": "Ask him to confirm",
+      "proposeHint": "It changes only when he taps OK from his old number, or enters his PIN at the bench.",
+      "waitingNumber": "Waiting for him to confirm {to}",
+      "force": "Old phone lost? Change it anyway",
+      "reason": "Why",
+      "reasonPlaceholder": "Old phone lost, he came in person",
+      "forceButton": "Change without his tap",
+      "forceHint": "This is logged, and both numbers are told the reason.",
+      "status": {
+        "pending": "Waiting for his OK",
+        "locked": "He said OK",
+        "disputed": "He said Problem"
+      },
+      "numberAsked": "Number change asked. Waiting for him.",
+      "numberForced": "Number changed. Both numbers were told why."
+    }
   }
 }

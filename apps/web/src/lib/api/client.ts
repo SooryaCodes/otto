@@ -1,4 +1,5 @@
 import type {
+  WeightText,
   Account,
   AgentAction,
   BenchWaiting,
@@ -23,6 +24,15 @@ import type {
   Settlement,
   User,
   Weighing,
+  BenchMoney,
+  BenchNumber,
+  MoneyConfirmView,
+  MoneyEntry,
+  MoneyLine,
+  NewMoneyEntry,
+  NumberChange,
+  SettlementLine,
+  SettlementPreview,
 } from "./types";
 
 /**
@@ -50,10 +60,11 @@ export interface OttoApi {
   getWeighing(id: string): Promise<Weighing>;
 
   // Confirmations
-  getConfirm(token: string): Promise<ConfirmView>;
+  /** A weighing to check, or (subject "money") money he was given. */
+  getConfirm(token: string): Promise<ConfirmView | MoneyConfirmView>;
   postConfirm(token: string, body: { decision: Decision; note?: string }): Promise<DecisionResult>;
-  /** `decision` defaults to ok in the running API; API.md lists only weighingId, partyId and pin. */
-  benchConfirm(body: { weighingId: string; partyId: string; pin: string; decision?: Decision }): Promise<DecisionResult>;
+  /** Exactly one of weighingId, moneyId or numberChangeId. `decision` defaults to ok. */
+  benchConfirm(body: { weighingId?: string; moneyId?: string; numberChangeId?: string; partyId: string; pin: string; decision?: Decision }): Promise<{ id: string; status: string }>;
   benchWaiting(workshopId: string): Promise<BenchWaiting[]>;
 
   // Karigar's own account
@@ -85,7 +96,18 @@ export interface OttoApi {
   // Demo
   demoReset(): Promise<DemoResetResult>;
   demoSession(): Promise<DemoSession>;
-  simulateReply(body: { weighingId: string; decision: Decision }): Promise<DecisionResult>;
+  simulateReply(body: { weighingId?: string; moneyId?: string; decision: Decision }): Promise<{ id: string; status: string; simulated?: boolean }>;
+
+  // Money given: advances and part payments, signed like a weighing
+  recordMoney(body: NewMoneyEntry): Promise<MoneyEntry>;
+  listMoney(query?: { partyId?: string; status?: MoneyEntry["status"] }): Promise<MoneyEntry[]>;
+  settlementPreview(partyId: string): Promise<SettlementPreview>;
+  benchMoney(workshopId: string): Promise<BenchMoney[]>;
+
+  // WhatsApp number changes, signed by both sides
+  proposeNumber(partyId: string, whatsapp: string): Promise<{ plan: "same" | "first" | "confirm"; change: NumberChange | null }>;
+  forceNumber(partyId: string, reason: string): Promise<NumberChange>;
+  benchNumbers(workshopId: string): Promise<BenchNumber[]>;
 }
 
 export class ApiError extends Error {
@@ -168,7 +190,10 @@ export function createHttpApi(options: { token?: string | null; baseUrl?: string
     benchConfirm: (body) => call("POST", "/bench/confirm", body),
     benchWaiting: (workshopId) => call("GET", `/bench/${enc(workshopId)}/waiting`),
 
-    getAccount: (t) => call("GET", "/account", undefined, { t }),
+    getAccount: async (t) => {
+      const account = await call<Account & { settlements: unknown[] }>("GET", "/account", undefined, { t });
+      return { ...account, settlements: account.settlements.map(toWebSettlement).filter((x): x is Settlement => x !== null) };
+    },
     decideSettlement: (t, id, body) => call("POST", `/account/settlements/${enc(id)}`, body, { t }),
     listConsents: (t) => call("GET", "/account/consents", undefined, { t }),
     grantConsent: (t, body) => call("POST", "/account/consents", body, { t }),
@@ -188,6 +213,55 @@ export function createHttpApi(options: { token?: string | null; baseUrl?: string
     demoReset: () => call("POST", "/demo/reset", {}),
     demoSession: () => call("POST", "/demo/session", {}),
     simulateReply: (body) => call("POST", "/demo/simulate-reply", body),
+
+    recordMoney: (body) => call("POST", "/money", body),
+    listMoney: (query) => call("GET", "/money", undefined, query),
+    settlementPreview: (partyId) => call("GET", "/settlements/preview", undefined, { partyId }),
+    benchMoney: (workshopId) => call("GET", `/bench/${enc(workshopId)}/money`),
+
+    proposeNumber: (partyId, whatsapp) => call("POST", `/parties/${enc(partyId)}/number-change`, { whatsapp }),
+    forceNumber: (partyId, reason) => call("POST", `/parties/${enc(partyId)}/number-change/force`, { reason }),
+    benchNumbers: (workshopId) => call("GET", `/bench/${enc(workshopId)}/numbers`),
+  };
+}
+
+/** The running API's settlement (apps/api settlements.ts). */
+interface ApiSettlement {
+  id: string;
+  status: "draft" | "sent" | "approved" | "questioned";
+  labour: string;
+  lines: { ref: string; item: string; piece: WeightText; labour: string }[];
+  money?: { lines: MoneyLine[]; waiting: MoneyLine[]; disputed: MoneyLine[] };
+  netPaise?: number;
+  net?: string;
+  labourPaise?: number;
+  karigarNote: string | null;
+  createdAt: string;
+}
+
+const moneyLine = (l: MoneyLine): SettlementLine => ({ label: l.label, amountPaise: -l.amountPaise, amountText: l.amountText, moneyKind: l.kind, date: l.date });
+
+/**
+ * The running API sends settlements in its own shape; the account page reads ours. Labour comes
+ * line by line per lot, then each money entry he signed for, taken off as its own line.
+ * Already in our shape (fixtures): passed through.
+ */
+export function toWebSettlement(raw: unknown): Settlement | null {
+  if (!raw || typeof raw !== "object") return null;
+  if ("period" in raw) return raw as Settlement;
+  const s = raw as ApiSettlement;
+  if (s.status === "draft") return null;
+  const month = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(s.createdAt));
+  return {
+    id: s.id,
+    period: month,
+    counterparty: { id: "", name: "" },
+    lines: [...s.lines.map((l) => ({ label: `Labour, ${l.ref} ${l.item}, ${l.piece} g`, amountText: l.labour })), ...(s.money?.lines ?? []).map(moneyLine)],
+    totalPaise: s.netPaise ?? s.labourPaise ?? 0,
+    totalText: s.net ?? s.labour,
+    status: s.status === "sent" ? "pending" : s.status,
+    note: s.karigarNote ?? undefined,
+    notCounted: [...(s.money?.waiting ?? []), ...(s.money?.disputed ?? [])].map(moneyLine),
   };
 }
 

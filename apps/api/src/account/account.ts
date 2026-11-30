@@ -13,6 +13,7 @@ import { purityLabel } from '../messaging/texts.js';
 import { partyView } from '../parties/parties.js';
 import { FILE_STORE, type FileStore } from '../storage/storage.js';
 import { SettlementsModule, SettlementsService } from '../settlements/settlements.js';
+import { moneyWithConfirmations } from '../money/money-read.js';
 
 /** The karigar's own account, opened from a signed WhatsApp link. He sees everything about himself and nothing else. */
 @Injectable()
@@ -59,8 +60,10 @@ export class AccountService {
         }),
     );
     const view = partyView(party, balance, silver);
+    // Money he was given, signed or waiting, newest first. He sees every entry about himself.
+    const money = await moneyWithConfirmations(this.db, workshopId, { partyId });
     // `balance` is gold; `silver` is his silver account, null when he has none.
-    return { party: view, balance: view.balance, silver: view.silver, lots: lotViews, entries, settlements: await this.settlements.forParty(partyId) };
+    return { party: view, balance: view.balance, silver: view.silver, lots: lotViews, entries, settlements: await this.settlements.forParty(partyId), money };
   }
 }
 

@@ -4,6 +4,7 @@ import { confirmWeighing } from "@/app/actions";
 import { Dual, dualInline } from "@/components/otto/dual";
 import { Grams } from "@/components/otto/grams";
 import { LangSwitcher } from "@/components/otto/lang-switcher";
+import { MoneyConfirm } from "@/components/otto/money-confirm";
 import { ScalePhoto } from "@/components/otto/scale-photo";
 import { WeighingFacts } from "@/components/otto/weighing-facts";
 import { touchWords } from "@/i18n/touch";
@@ -35,6 +36,10 @@ export default async function ConfirmPage({ params, searchParams }: PageProps<"/
       </main>
     );
   }
+
+  const failedAny = typeof sp.error === "string";
+  const langAny = sp.lang === locale ? locale : "";
+  if (res.data.subject === "money") return <MoneyConfirm view={res.data} token={token} locale={locale} failed={failedAny} lang={langAny} />;
 
   const view = res.data;
   const w = view.weighing;

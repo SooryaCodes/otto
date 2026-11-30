@@ -42,6 +42,9 @@ export const envSchema = z
     WHATSAPP_APP_SECRET: z.string().optional(),
     WHATSAPP_TEMPLATE_CONFIRM: z.string().default('otto_confirm_weighing'),
     WHATSAPP_GRAPH_VERSION: z.string().default('v23.0'),
+    /** Utility templates for money entries and number changes; both carry OK and Problem quick replies. */
+    WHATSAPP_TEMPLATE_MONEY: z.string().default('otto_confirm_money'),
+    WHATSAPP_TEMPLATE_NUMBER: z.string().default('otto_confirm_number'),
 
     AGENT_DRIVER: z.enum(['lyzr', 'simulated']).default('simulated'),
     LYZR_API_KEY: z.string().optional(),
