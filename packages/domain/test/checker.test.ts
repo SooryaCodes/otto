@@ -105,4 +105,29 @@ describe('checkWeighing', () => {
     const r = checkWeighing(candidate({ phoneReading: '12.34', cloudReading: '12.34 g' }), ctx({ scale: { decimals: 2, capacityMg: 500_000 } }));
     expect(r).toEqual({ ok: true, weightMg: 12_340, findings: [] });
   });
+
+  it('flags a return tested below the touch given out (warn, not block)', () => {
+    const lot = { status: 'open' as const, issuedMg: 40_000, returnedMg: 0, returnToleranceMg: 50 };
+    const r = checkWeighing(candidate({ direction: 'return', phoneReading: '39.700', cloudReading: '39.700' }), ctx({ lot, touch: { issueBp: 9170, returnBp: 9120, toleranceBp: 40 } }));
+    expect(r.ok).toBe(true);
+    expect(r.findings).toEqual([expect.objectContaining({ code: 'TOUCH_BELOW_ISSUE', severity: 'warn' })]);
+    const within = checkWeighing(candidate({ direction: 'return', phoneReading: '39.700', cloudReading: '39.700' }), ctx({ lot, touch: { issueBp: 9170, returnBp: 9140, toleranceBp: 40 } }));
+    expect(within.findings).toEqual([]);
+  });
+
+  it('measures a stone-set return by its net gold, not its gross', () => {
+    const lot = { status: 'open' as const, issuedMg: 50_120, returnedMg: 0, returnToleranceMg: 50 };
+    const gross = candidate({ direction: 'return', phoneReading: '51.100', cloudReading: '51.100' });
+    expect(codes(checkWeighing(gross, ctx({ lot })))).toContain('RETURN_EXCEEDS_ISSUED');
+    expect(checkWeighing({ ...gross, stoneMg: 1_500 }, ctx({ lot, stones: { issuedMg: 1_500, returnedMg: 0 } }))).toEqual({ ok: true, weightMg: 51_100, findings: [] });
+  });
+
+  it('blocks stones heavier than the piece and warns on more stones than were given', () => {
+    const lot = { status: 'open' as const, issuedMg: 50_120, returnedMg: 0, returnToleranceMg: 50 };
+    const gross = candidate({ direction: 'return', phoneReading: '2.000', cloudReading: '2.000' });
+    expect(codes(checkWeighing({ ...gross, stoneMg: 2_000 }, ctx({ lot })))).toContain('STONES_EXCEED_GROSS');
+    const more = checkWeighing({ ...gross, stoneMg: 1_000 }, ctx({ lot, stones: { issuedMg: 1_500, returnedMg: 800 } }));
+    expect(more.ok).toBe(true);
+    expect(codes(more)).toEqual(['STONES_EXCEED_ISSUED']);
+  });
 });
