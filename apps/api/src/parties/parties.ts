@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Injectable, Module, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Injectable, Logger, Module, Param, Patch, Post, Query } from '@nestjs/common';
 import { balancesByParty, formatWeight } from '@otto/domain';
 import argon2 from 'argon2';
 import { and, desc, eq } from 'drizzle-orm';
@@ -7,7 +7,10 @@ import { type AuthUser, CurrentUser } from '../auth/auth.js';
 import { notFound } from '../common/errors.js';
 import { newId } from '../common/ids.js';
 import { DB, type Db } from '../db/db.module.js';
-import { lots, parties } from '../db/schema.js';
+import { lots, parties, workshops } from '../db/schema.js';
+import { EventsService } from '../events/events.service.js';
+import { MESSENGER, type Messenger } from '../messaging/messenger.js';
+import { numberChangedText, termsChangedText } from '../messaging/texts.js';
 import { lockedWeighings } from '../lots/ledger-read.js';
 
 const termsSchema = z.object({
@@ -29,7 +32,27 @@ const createSchema = z.object({
   benchPin: z.string().regex(/^[0-9]{4}$/).optional(),
   terms: termsSchema.default(termsSchema.parse({})),
 });
-const patchSchema = createSchema.partial();
+// Not createSchema.partial(): Zod 4 still applies defaults inside partial(), which would reset a
+// person's language, number and terms whenever one field is patched.
+const patchSchema = z.object({
+  name: z.string().min(1).max(80).optional(),
+  type: z.enum(['karigar', 'shop', 'specialist']).optional(),
+  language: z.enum(['en', 'ml', 'hi', 'bn', 'ta']).optional(),
+  whatsapp: z.string().regex(/^\+?[0-9 ]{8,16}$/).nullable().optional(),
+  benchPin: z.string().regex(/^[0-9]{4}$/).optional(),
+  terms: z
+    .object({
+      wastageBp: z.int().min(0).max(2000),
+      labourPaisePerGram: z.int().min(0),
+      paymentDays: z.int().min(0).max(120),
+      whoHallmarks: z.enum(['shop', 'maker']),
+      scaleGapMg: z.int().min(0).max(5000),
+      purityPpt: z.int().min(1).max(1000),
+      wastageIsWage: z.boolean(),
+    })
+    .partial()
+    .optional(),
+});
 const listQuery = z.object({ type: z.enum(['karigar', 'shop', 'specialist']).optional() });
 
 type PartyRow = typeof parties.$inferSelect;
@@ -61,7 +84,13 @@ export function partyView(p: PartyRow, balance?: { heldFineMg: number; issuedFin
 
 @Injectable()
 export class PartiesService {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  private readonly log = new Logger('Parties');
+
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    private readonly events: EventsService,
+    @Inject(MESSENGER) private readonly messenger: Messenger,
+  ) {}
 
   async list(workshopId: string, type?: PartyRow['type']) {
     const where = type ? and(eq(parties.workshopId, workshopId), eq(parties.type, type)) : eq(parties.workshopId, workshopId);
@@ -82,25 +111,36 @@ export class PartiesService {
     return { ...partyView(p, balances.get(id)), openLots };
   }
 
-  async create(workshopId: string, input: z.infer<typeof createSchema>) {
+  async create(workshopId: string, input: z.infer<typeof createSchema>, by?: string) {
     const id = newId('pty');
-    const [row] = await this.db
-      .insert(parties)
-      .values({
-        id,
-        workshopId,
-        name: input.name,
-        type: input.type,
-        language: input.language,
-        whatsapp: input.whatsapp,
-        benchPinHash: input.benchPin ? await argon2.hash(input.benchPin) : null,
-        ...input.terms,
-      })
-      .returning();
-    return partyView(row!);
+    const row = await this.db.transaction(async (tx) => {
+      const [r] = await tx
+        .insert(parties)
+        .values({
+          id,
+          workshopId,
+          name: input.name,
+          type: input.type,
+          language: input.language,
+          whatsapp: input.whatsapp,
+          benchPinHash: input.benchPin ? await argon2.hash(input.benchPin) : null,
+          ...input.terms,
+        })
+        .returning();
+      await this.events.append(tx, workshopId, { type: 'party.added', data: { partyId: id, name: input.name, type: input.type, whatsapp: input.whatsapp, terms: input.terms, by: by ?? null } });
+      return r!;
+    });
+    return partyView(row);
   }
 
-  async update(workshopId: string, id: string, input: z.infer<typeof patchSchema>) {
+  /**
+   * Every change to a person or their terms is an event in the chain, and the person is told in their
+   * language. A number change goes to the old number and the new one, so nobody's number can be
+   * switched quietly to one that someone else controls.
+   */
+  async update(workshopId: string, id: string, input: z.infer<typeof patchSchema>, by?: string) {
+    const [before] = await this.db.select().from(parties).where(and(eq(parties.workshopId, workshopId), eq(parties.id, id))).limit(1);
+    if (!before) throw notFound('Party');
     const values: Partial<PartyRow> = {};
     if (input.name) values.name = input.name;
     if (input.type) values.type = input.type;
@@ -108,9 +148,45 @@ export class PartiesService {
     if (input.whatsapp !== undefined) values.whatsapp = input.whatsapp;
     if (input.benchPin) values.benchPinHash = await argon2.hash(input.benchPin);
     if (input.terms) Object.assign(values, input.terms);
-    const [row] = await this.db.update(parties).set(values).where(and(eq(parties.workshopId, workshopId), eq(parties.id, id))).returning();
-    if (!row) throw notFound('Party');
+
+    const changes: Record<string, { from: unknown; to: unknown }> = {};
+    for (const [key, to] of Object.entries(values)) {
+      if (key === 'benchPinHash') continue;
+      const from = before[key as keyof PartyRow];
+      if (from !== to) changes[key] = { from, to };
+    }
+    const pinChanged = values.benchPinHash !== undefined;
+
+    const row = await this.db.transaction(async (tx) => {
+      const [r] = await tx.update(parties).set(values).where(and(eq(parties.workshopId, workshopId), eq(parties.id, id))).returning();
+      if (Object.keys(changes).length || pinChanged) {
+        await this.events.append(tx, workshopId, { type: 'party.updated', data: { partyId: id, changes, pinChanged, by: by ?? null } });
+      }
+      return r!;
+    });
+    await this.tell(workshopId, row, before, changes).catch((error: unknown) => this.log.warn(`change notice for ${id} failed: ${error instanceof Error ? error.message : error}`));
     return partyView(row);
+  }
+
+  private async tell(workshopId: string, after: PartyRow, before: PartyRow, changes: Record<string, { from: unknown; to: unknown }>) {
+    const [ws] = await this.db.select({ name: workshops.name }).from(workshops).where(eq(workshops.id, workshopId));
+    const name = ws?.name ?? 'Your workshop';
+    const who = (whatsapp: string | null) => ({ id: after.id, name: after.name, language: after.language, whatsapp });
+    if (changes.whatsapp) {
+      const body = numberChangedText(after.language, name, before.whatsapp, after.whatsapp);
+      if (before.whatsapp) await this.messenger.sendText(workshopId, who(before.whatsapp), body);
+      if (after.whatsapp) await this.messenger.sendText(workshopId, who(after.whatsapp), body);
+    }
+    const pct = (bp: unknown) => `${(Number(bp) / 100).toFixed(2)}%`;
+    const rupees = (p: unknown) => `₹${(Number(p) / 100).toFixed(2)}/g`;
+    const lines: string[] = [];
+    if (changes.wastageBp) lines.push(`wastage ${pct(changes.wastageBp.from)} → ${pct(changes.wastageBp.to)}`);
+    if (changes.labourPaisePerGram) lines.push(`labour ${rupees(changes.labourPaisePerGram.from)} → ${rupees(changes.labourPaisePerGram.to)}`);
+    if (changes.paymentDays) lines.push(`payment ${changes.paymentDays.from} → ${changes.paymentDays.to} days`);
+    if (changes.scaleGapMg) lines.push(`scale gap ${Number(changes.scaleGapMg.from) / 1000} → ${Number(changes.scaleGapMg.to) / 1000} g`);
+    if (changes.purityPpt) lines.push(`purity ${changes.purityPpt.from} → ${changes.purityPpt.to}`);
+    if (changes.wastageIsWage) lines.push(`wastage as wage ${changes.wastageIsWage.from ? 'yes' : 'no'} → ${changes.wastageIsWage.to ? 'yes' : 'no'}`);
+    if (lines.length && after.whatsapp) await this.messenger.sendText(workshopId, who(after.whatsapp), termsChangedText(after.language, name, lines));
   }
 }
 
@@ -125,7 +201,7 @@ export class PartiesController {
 
   @Post()
   create(@CurrentUser() user: AuthUser, @Body({ schema: createSchema }) body: z.infer<typeof createSchema>) {
-    return this.parties.create(user.workshopId, body);
+    return this.parties.create(user.workshopId, body, user.id);
   }
 
   @Get(':id')
@@ -135,7 +211,7 @@ export class PartiesController {
 
   @Patch(':id')
   update(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body({ schema: patchSchema }) body: z.infer<typeof patchSchema>) {
-    return this.parties.update(user.workshopId, id, body);
+    return this.parties.update(user.workshopId, id, body, user.id);
   }
 }
 

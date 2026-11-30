@@ -29,7 +29,11 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 - Deploy: API Dockerfile (with Chromium for PDFs) and Railway config; `DEVELOPMENT.md` for setup, tests and deployment.
 - Docs: `OTTO-AI.md` (how the agent works, its limits, Lyzr set-up), `WHATSAPP.md` (template, webhook).
 
+### Fixed
+- Patching one field of a person (`PATCH /parties/:id`) no longer resets their language to English, clears their WhatsApp number and puts their terms back to the defaults. Zod 4 applies defaults inside `partial()`, so the patch schema is now written out without defaults.
+
 ### Security
+- Every change to a person or their terms is a hash-chained `party.updated` event, and the person is told in their language. A WhatsApp number change is sent to both the old and the new number, so a number cannot be switched quietly to one someone else controls.
 - CI on every push: privacy check, rules and API tests against Postgres, web typecheck, lint and build, Android unit tests and a debug APK.
 - API: security headers (helmet), rate limits per client IP behind the proxy (300 a minute by default; 10 a minute for sign-in; 20 for bench PINs), request ids on every response and log line, a 1 MB JSON limit, CORS limited to the web origins, and production refuses to start with default or short secrets.
 

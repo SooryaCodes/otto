@@ -63,6 +63,33 @@ describe('voice replies and receipts (e2e)', () => {
     expect(receipt!.body).toMatch(/\d+\.\d{3} g/);
   });
 
+  it('records every change to a person in the chain and tells them, on the old number too', async () => {
+    const outs = async () => db.select().from(messages).where(and(eq(messages.partyId, 'pty_demo_manoj'), eq(messages.direction, 'out'))).orderBy(desc(messages.createdAt));
+    const before = (await outs()).length;
+    const original = (await http.get('/v1/parties/pty_demo_manoj').set(auth).expect(200)).body;
+    const patched = await http.patch('/v1/parties/pty_demo_manoj').set(auth).send({ whatsapp: '+911000000077' }).expect(200);
+    // Patching one field leaves the others alone.
+    expect(patched.body.language).toBe(original.language);
+    expect(patched.body.terms).toEqual(original.terms);
+    const afterNumber = await outs();
+    expect(afterNumber.length - before).toBe(2);
+    expect(afterNumber[0]!.body).toContain('****0077');
+    expect(afterNumber[0]!.body).not.toContain('911000000077');
+
+    const party = (await http.get('/v1/parties/pty_demo_manoj').set(auth).expect(200)).body;
+    await http.patch('/v1/parties/pty_demo_manoj').set(auth).send({ terms: { ...party.terms, wastageBp: 40 } }).expect(200);
+    const afterTerms = await outs();
+    expect(afterTerms[0]!.body).toContain('→ 0.40%');
+
+    const chain = (await http.get('/v1/events/verify').set(auth).expect(200)).body;
+    expect(chain.ok).toBe(true);
+    const { events } = await import('../src/db/schema.js');
+    const rows = await db.select().from(events).where(eq(events.type, 'party.updated')).orderBy(desc(events.seq));
+    const data = (rows[0]!.payload as { data: { partyId: string; changes: Record<string, { from: unknown; to: unknown }> } }).data;
+    expect(data.partyId).toBe('pty_demo_manoj');
+    expect(data.changes.wastageBp).toEqual({ from: party.terms.wastageBp, to: 40 });
+  });
+
   it('sends a voice note it cannot understand to the owner', async () => {
     heard.next = null;
     await http.post('/v1/webhooks/whatsapp').send(voice('911000000001', 'wamid.voice.2')).expect(200);

@@ -33,7 +33,7 @@ Owner and staff send `Authorization: Bearer <token>`. Karigars never log in: the
 | GET | /parties | `?type=karigar\|shop\|specialist` | `Party[]` with `balance` |
 | POST | /parties | `{ name, type, language, whatsapp, terms }` | Party |
 | GET | /parties/:id | | Party with `balance`, `openLots`, `recent` |
-| PATCH | /parties/:id | partial | Party |
+| PATCH | /parties/:id | partial | Party. Only the fields sent change. Every change is a `party.updated` event (before and after); the person is told in their language, and a number change goes to the old and the new number (masked to the last four digits). |
 
 `Party = { id, name, type, language: 'ml'|'bn'|'hi'|'ta'|'en', whatsapp, terms: { wastageBp, labourPaisePerGram, paymentDays, whoHallmarks: 'shop'|'maker', scaleGapMg, purityPpt }, balance: { heldFine: "0.485", issuedFine, returnedFine } }`
 

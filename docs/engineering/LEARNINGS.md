@@ -27,3 +27,4 @@ Things that cost time to find out. Newest first.
 - **`@noble/hashes` v2 needs explicit `.js` subpaths:** `@noble/hashes/sha2.js`, `@noble/hashes/utils.js`.
 - **Homebrew Node broke after a simdjson upgrade** (`Library not loaded: libsimdjson.27.dylib`). `brew upgrade node` fixed it.
 - **Fine gold rounding must be fixed in one place.** Rounding each weighing separately and rounding a sum differ by a milligram; balances round per weighing (`fineMg` on each locked weighing, gross plus scrap for returns).
+- **Zod 4 applies `.default()` values inside `.partial()`.** `createSchema.partial()` for a PATCH silently filled every missing field with its default, so changing a person's number reset their language and terms. Write PATCH schemas out with `.optional()` and no defaults.

@@ -84,3 +84,36 @@ const receipt: Record<Lang, (weight: string, item: string, held: string, worksho
 export function receiptText(lang: Lang, weight: string, item: string, held: string, workshop: string): string {
   return receipt[lang](weight, item, held, workshop);
 }
+
+const numberChanged: Record<Lang, (ws: string, from: string, to: string) => string> = {
+  en: (ws, f, t) => `${ws} changed your WhatsApp number in Otto from ${f} to ${t}. If you did not ask for this, ask them to change it back. Every change is kept in the log.`,
+  ml: (ws, f, t) => `${ws} Otto-യിൽ നിങ്ങളുടെ WhatsApp നമ്പർ ${f} ൽ നിന്ന് ${t} ആക്കി. നിങ്ങൾ ആവശ്യപ്പെട്ടതല്ലെങ്കിൽ തിരികെ മാറ്റാൻ പറയുക. എല്ലാ മാറ്റങ്ങളും രേഖയിൽ ഉണ്ട്.`,
+  hi: (ws, f, t) => `${ws} ने Otto में आपका WhatsApp नंबर ${f} से ${t} कर दिया। अगर आपने नहीं कहा था, तो वापस बदलने को कहें। हर बदलाव रिकॉर्ड में रहता है।`,
+  bn: (ws, f, t) => `${ws} Otto-তে আপনার WhatsApp নম্বর ${f} থেকে ${t} করেছে। আপনি না বলে থাকলে আগের মতো করতে বলুন। প্রতিটি বদল লগে থাকে।`,
+  ta: (ws, f, t) => `${ws} Otto-வில் உங்கள் WhatsApp எண்ணை ${f} இலிருந்து ${t} ஆக மாற்றியது. நீங்கள் கேட்கவில்லை என்றால் மீண்டும் மாற்றச் சொல்லுங்கள். ஒவ்வொரு மாற்றமும் பதிவில் இருக்கும்.`,
+};
+
+/** Only the last four digits are shown, so the message does not spread full numbers. */
+export function maskNumber(n: string | null): string {
+  if (!n) return 'none';
+  const digits = n.replace(/[^0-9]/g, '');
+  return `****${digits.slice(-4)}`;
+}
+
+/** Sent to both the old and the new number when the workshop changes a person's WhatsApp number. */
+export function numberChangedText(lang: Lang, workshop: string, from: string | null, to: string | null): string {
+  return numberChanged[lang](workshop, maskNumber(from), maskNumber(to));
+}
+
+const termsChanged: Record<Lang, (ws: string, lines: string) => string> = {
+  en: (ws, l) => `${ws} changed your terms in Otto:\n${l}\nEvery change is kept in the log.`,
+  ml: (ws, l) => `${ws} Otto-യിൽ നിങ്ങളുടെ നിബന്ധനകൾ മാറ്റി:\n${l}\nഎല്ലാ മാറ്റങ്ങളും രേഖയിൽ ഉണ്ട്.`,
+  hi: (ws, l) => `${ws} ने Otto में आपकी शर्तें बदलीं:\n${l}\nहर बदलाव रिकॉर्ड में रहता है।`,
+  bn: (ws, l) => `${ws} Otto-তে আপনার শর্ত বদলেছে:\n${l}\nপ্রতিটি বদল লগে থাকে।`,
+  ta: (ws, l) => `${ws} Otto-வில் உங்கள் நிபந்தனைகளை மாற்றியது:\n${l}\nஒவ்வொரு மாற்றமும் பதிவில் இருக்கும்.`,
+};
+
+/** One line per changed term, numbers only, e.g. "wastage 0.50% → 0.40%". */
+export function termsChangedText(lang: Lang, workshop: string, lines: string[]): string {
+  return termsChanged[lang](workshop, lines.join('\n'));
+}
