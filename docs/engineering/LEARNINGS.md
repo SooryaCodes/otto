@@ -15,6 +15,8 @@ Things that cost time to find out. Newest first.
 - **Compose `statusBarsPadding()` consumes the inset.** Putting it once around the `NavHost` stops scrolled content drawing under the status bar and makes the per-screen paddings no-ops.
 
 ## 2026-11-30
+- **Sarvam marks `saarika:v2.5` deprecated.** The default is `saaras:v4` on the same `/speech-to-text` endpoint, with `mode=transcribe` (original language, numbers as digits). Independent benchmarks put word error rates for Malayalam, Tamil and Bengali at 20 to 35%, so a voice reply is read back and only a tap locks.
+- **Puppeteer's own Chrome did not launch in the arm64 API image** ("Could not find Chrome" even with the cache copied). The image now installs Debian's `chromium` and sets `PUPPETEER_EXECUTABLE_PATH`, with `PUPPETEER_SKIP_DOWNLOAD=true` at build time; it works on amd64 and arm64 and the build is faster.
 - **(web) `create-next-app` 16.4 turns on Cache Components and Partial Prefetching by default.** Every request-time read then needs a Suspense boundary. The web turns both off (`next.config.ts`) because all its pages are per request.
 - **(web) `next dev` writes `AGENTS.md` when it detects a coding agent,** and its text has em dashes. `agentRules: false` in `next.config.ts` stops it and removes the file.
 - **(web) A lot's events are a slice of the workshop chain,** so `verifyChain` on them fails (seq has gaps). The replay re-hashes each event with `eventHash` and checks links only where seq is consecutive; the API's `verify` covers the whole chain.

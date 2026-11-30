@@ -50,7 +50,7 @@ export const envSchema = z
 
     SPEECH_DRIVER: z.enum(['sarvam', 'simulated']).default('simulated'),
     SARVAM_API_KEY: z.string().optional(),
-    SARVAM_STT_MODEL: z.string().default('saarika:v2.5'),
+    SARVAM_STT_MODEL: z.string().default('saaras:v4'),
 
     DEMO_ENABLED: flag,
     SEED_OWNER_PHONE: z.string().default('+911000000000'),

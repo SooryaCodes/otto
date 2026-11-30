@@ -5,6 +5,8 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 ## [Unreleased]
 
 ### Added
+- A receipt after every lock: the karigar gets a short message in his language with what was locked and the pure gold he now holds.
+- `docs/research/IMPROVEMENTS.md`: what to build next, ranked by value for effort, with sources.
 - API: a karigar can list everyone he shared his record with, take a share back in one tap (`consent.revoked` event, the link stops at once) and download a copy of everything held about him (`GET /v1/account/export`).
 - Workshop settings (`GET`/`PATCH /workshop`): details for papers and the scale profile (2 or 3 decimals, capacity), which the Checker now uses for every weighing; recent weighings list (`GET /weighings`).
 - Monorepo layout: `apps/api` (NestJS), `apps/web` (Next.js), `apps/android` (Kotlin), `packages/domain` (shared rules), `eval/` (scale reading accuracy).
@@ -18,7 +20,7 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 - Android app (Kotlin, Compose): sign-in, today, lots, lot detail with close, parties, the weigh flow (CameraX with an on-device ML Kit reading, SHA-256 of the photo, passed, warning and blocked results with retake, live status), Needs you approvals, settings; an offline queue (Room and WorkManager) that sends oldest first and retries with the same client id; a fake API for working without the server; Instrument Serif and Geist bundled (OFL); 41 unit and contract tests. Built to `DESIGN.md` and `MOBILE-SPEC.md` so an iOS app can follow the same screens.
 - Web (Next.js 16, shadcn/ui, next-intl): landing page, sample workshop, board, lot detail with a live hash-chain replay, approvals, the karigar's account, confirm and bench pages (mobile first, forms work without JavaScript), lender record, accuracy page; five languages for karigar pages (drafts for native review); fixtures mode for working without the API.
 - Voice order: the owner speaks an order; it is transcribed and turned into a draft order with a strict schema, never created until the owner checks it.
-- Typed and voice replies on WhatsApp: a clear OK or Problem in any of five languages counts when exactly one weighing is waiting; voice notes are transcribed with Sarvam; anything unclear goes to the owner as an alert, never guessed.
+- Typed and voice replies on WhatsApp: a clear typed OK or Problem in any of five languages counts when exactly one weighing is waiting; voice notes are transcribed with Sarvam and read back for a tap; anything unclear goes to the owner as an alert, never guessed.
 - Settlements: built by code per karigar from confirmed returns (labour, wastage saved or over, wastage as wage when agreed); the owner approves, then the karigar approves or questions it from his own link.
 - Disputes: the usual scale gap, then a third scale, then a neutral person; closing with an agreed weight locks it while the original reading stays in the log.
 - The karigar's record and consent: only he can share it, with one viewer, until a date he sets; the lender view says the connection is simulated.
@@ -31,6 +33,9 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 - API: security headers (helmet), rate limits per client IP behind the proxy (300 a minute by default; 10 a minute for sign-in; 20 for bench PINs), request ids on every response and log line, a 1 MB JSON limit, CORS limited to the web origins, and production refuses to start with default or short secrets.
 
 ### Changed
+- A voice reply no longer locks a weighing on its own. Otto reads back what it heard with OK and Problem buttons, and only the tap locks. Typed replies work as before.
+- Speech to text moves to Sarvam `saaras:v4` with `mode=transcribe` (`saarika:v2.5` is deprecated).
+- The API image renders PDFs with Debian's Chromium instead of Puppeteer's download, so it runs on amd64 and arm64.
 - `GET /auth/me` includes the workshop, so the app shell shows its name.
 - Sample workshop photos are drawn scale displays showing each weight, instead of blank placeholders; served files carry a no-scripts content policy.
 - The lender record judges wastage only on closed lots.

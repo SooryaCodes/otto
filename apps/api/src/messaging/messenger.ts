@@ -24,8 +24,17 @@ export interface SendResult {
   simulated: boolean;
 }
 
+export interface ReadBackRequest {
+  workshopId: string;
+  party: ConfirmRequest['party'];
+  weighingId: string;
+  body: string;
+}
+
 export interface Messenger {
   sendConfirmRequest(req: ConfirmRequest): Promise<SendResult>;
+  /** A reply inside the 24-hour window with OK and Problem buttons for one weighing. */
+  sendReadBack(req: ReadBackRequest): Promise<SendResult>;
   sendText(workshopId: string, party: ConfirmRequest['party'], body: string): Promise<SendResult>;
   /** Only the WhatsApp driver can fetch media. */
   downloadMedia?(mediaId: string): Promise<{ body: Buffer; mime: string }>;
@@ -68,6 +77,12 @@ export class SimulatedMessenger implements Messenger {
     const body = confirmText(req.party.language, req.direction, req);
     this.log.debug(`to ${req.party.name}: ${body.replace(/\n/g, ' | ')}`);
     const messageId = await this.messageLog.out(req.workshopId, req.party.id, req.weighingId, 'simulated', body, null, 'simulated');
+    return { messageId, providerId: null, simulated: true };
+  }
+
+  async sendReadBack(req: ReadBackRequest): Promise<SendResult> {
+    this.log.debug(`read-back to ${req.party.name}: ${req.body.replace(/\n/g, ' | ')} [OK] [Problem]`);
+    const messageId = await this.messageLog.out(req.workshopId, req.party.id, req.weighingId, 'simulated', req.body, null, 'simulated');
     return { messageId, providerId: null, simulated: true };
   }
 
@@ -133,6 +148,28 @@ export class WhatsAppMessenger implements Messenger {
     });
     this.log.log(`confirm request ${req.weighingId} sent to ${req.party.id} (${providerId})`);
     const messageId = await this.messageLog.out(req.workshopId, req.party.id, req.weighingId, 'whatsapp', body, providerId, 'sent');
+    return { messageId, providerId, simulated: false };
+  }
+
+  /** Interactive reply buttons carry the same payloads as the template's quick replies. */
+  async sendReadBack(req: ReadBackRequest): Promise<SendResult> {
+    if (!req.party.whatsapp) throw new Error(`${req.party.name} has no WhatsApp number`);
+    const providerId = await this.post({
+      messaging_product: 'whatsapp',
+      to: req.party.whatsapp.replace(/[^0-9]/g, ''),
+      type: 'interactive',
+      interactive: {
+        type: 'button',
+        body: { text: req.body.slice(0, 1024) },
+        action: {
+          buttons: [
+            { type: 'reply', reply: { id: `ok:${req.weighingId}`, title: 'OK' } },
+            { type: 'reply', reply: { id: `problem:${req.weighingId}`, title: 'Problem' } },
+          ],
+        },
+      },
+    });
+    const messageId = await this.messageLog.out(req.workshopId, req.party.id, req.weighingId, 'whatsapp', req.body, providerId, 'sent');
     return { messageId, providerId, simulated: false };
   }
 

@@ -152,8 +152,9 @@ export class ConfirmationsController {
   }
 
   /**
-   * A typed or spoken reply instead of a tap. If the sender has exactly one weighing waiting and the
-   * reply is a clear OK or Problem, it counts; anything else goes to the owner. Nothing is guessed.
+   * A typed or spoken reply instead of a tap. If the sender has exactly one weighing waiting and a
+   * typed reply is a clear OK or Problem, it counts. A spoken one is read back with buttons and only
+   * the tap counts. Anything else goes to the owner. Nothing is guessed.
    */
   private async freeReply(m: { from: string; id: string; type: string; text?: { body: string }; audio?: { id: string; mime_type?: string } }) {
     if (m.type !== 'text' && m.type !== 'audio') return;
@@ -179,7 +180,8 @@ export class ConfirmationsController {
         .where(and(eq(lots.karigarId, party.id), eq(weighings.status, 'pending')));
       const intent = classifyReply(text);
       if (waiting.length === 1 && intent !== 'unclear') {
-        await this.confirmations.decide(waiting[0]!.id, { decision: intent, via, partyId: party.id, note: text });
+        if (via === 'voice') await this.confirmations.sendReadBack(waiting[0]!.id, text!, intent);
+        else await this.confirmations.decide(waiting[0]!.id, { decision: intent, via, partyId: party.id, note: text });
         continue;
       }
       await this.actions.draft(party.workshopId, {

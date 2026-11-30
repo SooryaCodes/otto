@@ -1,14 +1,15 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { formatWeight } from '@otto/domain';
+import { balancesByParty, formatWeight } from '@otto/domain';
 import { eq } from 'drizzle-orm';
 import { AppError, notFound } from '../common/errors.js';
 import { newId } from '../common/ids.js';
 import { DB, type Db } from '../db/db.module.js';
-import { confirmations, disputes, lots, parties, weighings } from '../db/schema.js';
+import { confirmations, disputes, lots, parties, weighings, workshops } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
 import { LinksService } from '../links/links.js';
 import { MESSENGER, type Messenger } from '../messaging/messenger.js';
-import { purityLabel } from '../messaging/texts.js';
+import { purityLabel, readBackText, receiptText } from '../messaging/texts.js';
+import { lockedWeighings } from '../lots/ledger-read.js';
 import { LotsService } from '../lots/lots.js';
 
 export type Via = 'app' | 'whatsapp' | 'link' | 'bench' | 'voice' | 'demo';
@@ -74,8 +75,37 @@ export class ConfirmationsService {
     }
   }
 
+  /**
+   * A voice reply is never a signature on its own: speech in Malayalam, Tamil or Bengali is often
+   * misheard. Otto reads back what it heard with OK and Problem buttons, and only the tap locks.
+   */
+  async sendReadBack(weighingId: string, heard: string, intent: 'ok' | 'problem') {
+    const { weighing, lot, party } = await this.counterparty(weighingId);
+    if (weighing.status !== 'pending' || weighing.weightMg == null) return null;
+    const item = weighing.kind === 'scrap' ? `${lot.item} (scrap)` : lot.item;
+    const body = readBackText(party.language, heard, intent, formatWeight(weighing.weightMg), item);
+    try {
+      return await this.messenger.sendReadBack({ workshopId: weighing.workshopId, party: { id: party.id, name: party.name, language: party.language, whatsapp: party.whatsapp }, weighingId, body });
+    } catch (error) {
+      this.log.warn(`read-back for ${weighingId} failed: ${error instanceof Error ? error.message : error}`);
+      return null;
+    }
+  }
+
+  /** After every lock the karigar gets a receipt in his language: what was locked, and what he now holds. */
+  private async sendReceipt(weighingId: string) {
+    const { weighing, lot, party } = await this.counterparty(weighingId);
+    if (party.type !== 'karigar' || weighing.weightMg == null || (weighing.direction !== 'issue' && weighing.direction !== 'return')) return;
+    const [ws] = await this.db.select({ name: workshops.name }).from(workshops).where(eq(workshops.id, weighing.workshopId));
+    const held = balancesByParty(await lockedWeighings(this.db, weighing.workshopId, { partyId: party.id })).get(party.id)?.heldFineMg ?? 0;
+    const item = weighing.kind === 'scrap' ? `${lot.item} (scrap)` : lot.item;
+    const body = receiptText(party.language, formatWeight(weighing.weightMg), item, formatWeight(Math.max(0, held)), ws?.name ?? 'the workshop');
+    await this.messenger.sendText(weighing.workshopId, { id: party.id, name: party.name, language: party.language, whatsapp: party.whatsapp }, body);
+  }
+
   async decide(weighingId: string, d: Decision) {
-    return this.db.transaction(async (tx) => {
+    let lockedNow = false;
+    const row = await this.db.transaction(async (tx) => {
       const [w] = await tx.select().from(weighings).where(eq(weighings.id, weighingId)).for('update');
       if (!w) throw notFound('Weighing');
       if (w.status === 'locked' || w.status === 'disputed') return w;
@@ -101,6 +131,7 @@ export class ConfirmationsService {
         });
         // Scrap is weighed back last: once it is locked, the lot is complete.
         if (w.direction === 'return' && w.kind === 'scrap') await this.lots.close(w.workshopId, w.lotId, 'otto', tx);
+        lockedNow = true;
         return locked!;
       }
 
@@ -114,5 +145,9 @@ export class ConfirmationsService {
       });
       return disputed!;
     });
+    if (lockedNow) {
+      await this.sendReceipt(weighingId).catch((error: unknown) => this.log.warn(`receipt for ${weighingId} failed: ${error instanceof Error ? error.message : error}`));
+    }
+    return row;
   }
 }

@@ -35,6 +35,8 @@ export class SarvamSpeech implements SpeechToText {
     form.append('file', new Blob([new Uint8Array(audio)], { type: mime }), mime.includes('ogg') ? 'voice.ogg' : 'voice.m4a');
     form.append('model', model);
     form.append('language_code', LANG_CODE[lang]);
+    // Saaras transcribes in the speaker's language and writes spoken numbers as digits.
+    if (model.startsWith('saaras')) form.append('mode', 'transcribe');
     try {
       const res = await fetch('https://api.sarvam.ai/speech-to-text', { method: 'POST', headers: { 'api-subscription-key': this.env.SARVAM_API_KEY! }, body: form, signal: AbortSignal.timeout(60_000) });
       const json = (await res.json()) as { transcript?: string; language_code?: string; error?: unknown };

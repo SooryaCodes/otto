@@ -1,0 +1,72 @@
+import { randomBytes } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import { and, desc, eq } from 'drizzle-orm';
+import request from 'supertest';
+import { DB, type Db } from '../src/db/db.module.js';
+import { messages } from '../src/db/schema.js';
+import { createApp, heard } from './app.js';
+
+/** Voice replies are read back; only a tap from the karigar's own number locks. Then he gets a receipt. */
+describe('voice replies and receipts (e2e)', () => {
+  let app: INestApplication;
+  let http: ReturnType<typeof request>;
+  let auth: { Authorization: string };
+  let db: Db;
+
+  const voice = (from: string, id: string) => ({ entry: [{ changes: [{ value: { messages: [{ from, id, type: 'audio', audio: { id: `media.${id}`, mime_type: 'audio/ogg' } }] } }] }] });
+  const tap = (from: string, payload: string) => ({ entry: [{ changes: [{ value: { messages: [{ from, id: `wamid.tap.${payload}`, type: 'interactive', interactive: { button_reply: { id: payload } } }] } }] }] });
+  const lastOut = async (partyId: string) =>
+    (await db.select().from(messages).where(and(eq(messages.partyId, partyId), eq(messages.direction, 'out'))).orderBy(desc(messages.createdAt)).limit(1))[0];
+
+  beforeAll(async () => {
+    app = await createApp({ voice: true });
+    http = request(app.getHttpServer());
+    db = app.get<Db>(DB);
+    await http.post('/v1/demo/reset').expect(201);
+    const session = await http.post('/v1/demo/session').expect(201);
+    auth = { Authorization: `Bearer ${session.body.accessToken}` };
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('reads a voice OK back with buttons instead of locking, then locks on the tap and sends a receipt', async () => {
+    // Clear Ravi's queue so exactly one weighing waits for him.
+    const waiting = (await http.get('/v1/bench/ws_demo/waiting').expect(200)).body.filter((w: { party: { id: string } }) => w.party.id === 'pty_demo_ravi');
+    for (const w of waiting) await http.post('/v1/demo/simulate-reply').send({ weighingId: w.weighingId, decision: 'ok' });
+    const lot = await http.post('/v1/lots').set(auth).send({ karigarId: 'pty_demo_ravi', item: 'Voice ring', purityPpt: 916 }).expect(201);
+    const res = await http
+      .post('/v1/weighings')
+      .set(auth)
+      .field('data', JSON.stringify({ capturedAt: new Date().toISOString(), lotId: lot.body.id, direction: 'issue', phoneReading: '8.000', clientId: 'e2e-voice-ok' }))
+      .attach('photo', randomBytes(2048), { filename: 'scale.jpg', contentType: 'image/jpeg' })
+      .expect(201);
+
+    heard.next = 'ശരി';
+    await http.post('/v1/webhooks/whatsapp').send(voice('911000000001', 'wamid.voice.1')).expect(200);
+    expect((await http.get(`/v1/weighings/${res.body.id}`).set(auth)).body.status).toBe('pending');
+    const readBack = await lastOut('pty_demo_ravi');
+    expect(readBack).toMatchObject({ weighingId: res.body.id });
+    expect(readBack!.body).toContain('8.000 g');
+    expect(readBack!.body).toContain('OK');
+
+    // A tap from another number does nothing; his own tap locks.
+    await http.post('/v1/webhooks/whatsapp').send(tap('911000000098', `ok:${res.body.id}`)).expect(200);
+    expect((await http.get(`/v1/weighings/${res.body.id}`).set(auth)).body.status).toBe('pending');
+    await http.post('/v1/webhooks/whatsapp').send(tap('911000000001', `ok:${res.body.id}`)).expect(200);
+    const after = await http.get(`/v1/weighings/${res.body.id}`).set(auth).expect(200);
+    expect(after.body.status).toBe('locked');
+
+    const receipt = await lastOut('pty_demo_ravi');
+    expect(receipt!.body).toMatch(/8\.000 g/);
+    expect(receipt!.body).toMatch(/\d+\.\d{3} g/);
+  });
+
+  it('sends a voice note it cannot understand to the owner', async () => {
+    heard.next = null;
+    await http.post('/v1/webhooks/whatsapp').send(voice('911000000001', 'wamid.voice.2')).expect(200);
+    const alerts = (await http.get('/v1/agent/actions?status=pending').set(auth)).body.filter((a: { kind: string; title: string }) => a.kind === 'alert' && a.title === 'Ravi replied by voice');
+    expect(alerts.length).toBeGreaterThan(0);
+  });
+});
