@@ -255,8 +255,12 @@ class OttoRepository(
             photoHash = item.photoHash,
             capturedAt = item.capturedAt,
             clientId = item.clientId,
+            touch = item.touch,
+            stoneCount = item.stoneCount,
+            stoneCarats = item.stoneCarats,
         )
-        SendOutcome.Sent(api().postWeighing(data, photo.readBytes()))
+        val slip = item.slipPath?.let(::File)?.takeIf { it.exists() }?.readBytes()
+        SendOutcome.Sent(api().postWeighing(data, photo.readBytes(), slip))
     }
 
     private fun decodeWeighing(text: String): Weighing = json.decodeFromString(Weighing.serializer(), text)

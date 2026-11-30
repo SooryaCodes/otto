@@ -71,6 +71,8 @@ class NewLotViewModel(private val repo: OttoRepository) : ViewModel() {
     var item by mutableStateOf("")
     var metal by mutableStateOf("gold")
     var purity by mutableStateOf(916)
+    /** plain, stone_set, kundan or enamel: stone work records gross, stones and net gold on return. */
+    var itemType by mutableStateOf(com.zevoralabs.otto.data.model.ItemType.PLAIN)
     var dateKind by mutableStateOf(DateKind.DUE)
     var date by mutableStateOf<String?>(null)
     var showErrors by mutableStateOf(false)
@@ -99,6 +101,7 @@ class NewLotViewModel(private val repo: OttoRepository) : ViewModel() {
                         metal = metal,
                         purityPpt = purity,
                         dueDate = if (dateKind == DateKind.DUE) date else null,
+                        itemType = itemType,
                     ),
                     shopId = if (dateKind == DateKind.OCCASION) shopId else null,
                     occasionDate = if (dateKind == DateKind.OCCASION) date else null,
@@ -155,6 +158,17 @@ fun NewLotScreen(onBack: () -> Unit, onCreated: (String) -> Unit) {
                                 options = (if (vm.metal == "silver") listOf(925, 999) else listOf(916, 750, 999)).map { it to purityLabel(it) },
                                 selected = vm.purity,
                                 onSelect = { vm.purity = it },
+                            )
+                            FieldLabel(stringResource(R.string.lot_item_type))
+                            Chips(
+                                options = listOf(
+                                    com.zevoralabs.otto.data.model.ItemType.PLAIN to stringResource(R.string.item_type_plain),
+                                    com.zevoralabs.otto.data.model.ItemType.STONE_SET to stringResource(R.string.item_type_stone_set),
+                                    com.zevoralabs.otto.data.model.ItemType.KUNDAN to stringResource(R.string.item_type_kundan),
+                                    com.zevoralabs.otto.data.model.ItemType.ENAMEL to stringResource(R.string.item_type_enamel),
+                                ),
+                                selected = vm.itemType,
+                                onSelect = { vm.itemType = it },
                             )
                         }
                     }
