@@ -6,7 +6,8 @@ import { notFound } from '../common/errors.js';
 import { DB, type Db } from '../db/db.module.js';
 import { confirmations, lots, parties, weighings } from '../db/schema.js';
 import { LinksService } from '../links/links.js';
-import { lockedWeighings } from '../lots/ledger-read.js';
+import { lockedWeighings, lotTouchBp } from '../lots/ledger-read.js';
+import { weighingExtras } from '../touch/touch-views.js';
 import { LotsModule, LotsService } from '../lots/lots.js';
 import { purityLabel } from '../messaging/texts.js';
 import { partyView } from '../parties/parties.js';
@@ -28,6 +29,7 @@ export class AccountService {
     if (!party) throw notFound('Account');
     const locked = await lockedWeighings(this.db, workshopId, { partyId });
     const balance = balancesByParty(locked).get(partyId);
+    const silver = balancesByParty(locked, 'silver').get(partyId);
     const lotRows = await this.db.select().from(lots).where(eq(lots.karigarId, partyId)).orderBy(desc(lots.createdAt));
     const lotViews = lotRows.map((l) => this.lotsService.view(l, party.name, locked.filter((w) => w.lotId === l.id), l.wastageBp ?? party.wastageBp));
     const rows = await this.db
@@ -44,7 +46,7 @@ export class AccountService {
           const cs = await this.db.select().from(confirmations).where(eq(confirmations.weighingId, r.w.id));
           return {
             id: r.w.id,
-            lot: { id: r.lot.id, ref: r.lot.ref, item: r.lot.item, purity: purityLabel(r.lot.purityPpt) },
+            lot: { id: r.lot.id, ref: r.lot.ref, item: r.lot.item, purity: purityLabel(r.lot.purityPpt), metal: r.lot.metal, itemType: r.lot.itemType },
             direction: r.w.direction,
             kind: r.w.kind,
             weight: r.w.weightMg == null ? null : formatWeight(r.w.weightMg),
@@ -52,10 +54,13 @@ export class AccountService {
             photoUrl: await this.files.url(r.w.photoKey),
             confirmations: cs.map((c) => ({ side: c.side, via: c.via, decision: c.decision, at: c.createdAt })),
             createdAt: r.w.createdAt,
+            ...weighingExtras(r.w, lotTouchBp(r.lot), r.w.slipKey ? await this.files.url(r.w.slipKey) : null),
           };
         }),
     );
-    return { party: partyView(party, balance), balance: partyView(party, balance).balance, lots: lotViews, entries, settlements: await this.settlements.forParty(partyId) };
+    const view = partyView(party, balance, silver);
+    // `balance` is gold; `silver` is his silver account, null when he has none.
+    return { party: view, balance: view.balance, silver: view.silver, lots: lotViews, entries, settlements: await this.settlements.forParty(partyId) };
   }
 }
 

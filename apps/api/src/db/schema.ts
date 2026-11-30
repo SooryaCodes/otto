@@ -62,6 +62,12 @@ export const parties = pgTable(
     purityPpt: integer('purity_ppt').notNull().default(916),
     wastageIsWage: boolean('wastage_is_wage').notNull().default(false),
     createdAt: created(),
+    /** How far apart two touch tests of the same gold may be before a return is flagged (basis points). */
+    touchToleranceBp: integer('touch_tolerance_bp').notNull().default(40),
+    /** Touch-based settlement: returns are credited at this touch whatever the test says. Null: tested touch. */
+    creditTouchBp: integer('credit_touch_bp'),
+    /** Wastage allowed per item type (stone_set, kundan, enamel), when it differs from the usual one. */
+    wastageByTypeBp: jsonb('wastage_by_type_bp').$type<Partial<Record<'plain' | 'stone_set' | 'kundan' | 'enamel', number>>>(),
   },
   (t) => [index('parties_workshop_type').on(t.workshopId, t.type)],
 );
@@ -105,6 +111,12 @@ export const lots = pgTable(
     status: text('status', { enum: ['open', 'closed'] }).notNull().default('open'),
     createdAt: created(),
     closedAt: timestamp('closed_at', { withTimezone: true }),
+    /** Plain work, or work whose returned pieces carry stones, kundan or enamel. */
+    itemType: text('item_type', { enum: ['plain', 'stone_set', 'kundan', 'enamel'] }).notNull().default('plain'),
+    /** The lot's touch in basis points (9170 = 91.70). A weighing with no touch of its own counts at this. */
+    touchBp: integer('touch_bp'),
+    /** Touch-based settlement agreed when the lot was issued: returns credited at this touch. */
+    creditTouchBp: integer('credit_touch_bp'),
   },
   (t) => [index('lots_workshop_status').on(t.workshopId, t.status), index('lots_karigar').on(t.karigarId)],
 );
@@ -129,6 +141,14 @@ export const weighings = pgTable(
     createdBy: text('created_by'),
     createdAt: created(),
     lockedAt: timestamp('locked_at', { withTimezone: true }),
+    /** Touch tested on this weighing (basis points). Null: the lot's touch. */
+    touchBp: integer('touch_bp'),
+    /** Photo of the testing slip, and its SHA-256. */
+    slipKey: text('slip_key'),
+    slipHash: text('slip_hash'),
+    /** Stones handed over with an issue, or set in a returned piece (net gold = weight - stones). */
+    stoneCount: integer('stone_count'),
+    stoneMg: integer('stone_mg'),
   },
   (t) => [
     uniqueIndex('weighings_client').on(t.workshopId, t.clientId),
@@ -171,10 +191,17 @@ export const disputes = pgTable('disputes', {
   weighingId: text('weighing_id').notNull().references(() => weighings.id),
   openedBy: text('opened_by').notNull(),
   reason: text('reason').notNull(),
-  stage: text('stage', { enum: ['scale_gap', 'third_scale', 'neutral_person', 'closed'] }).notNull().default('scale_gap'),
+  stage: text('stage', { enum: ['scale_gap', 'third_scale', 'assay', 'neutral_person', 'closed'] }).notNull().default('scale_gap'),
   outcome: text('outcome'),
   createdAt: created(),
   closedAt: timestamp('closed_at', { withTimezone: true }),
+  /** weight: the numbers on two scales differ. touch: the purity tests differ. */
+  kind: text('kind', { enum: ['weight', 'touch'] }).notNull().default('weight'),
+  /** Melt and fire assay: the centre both sides named, and its result. */
+  assayCentre: text('assay_centre'),
+  assayTouchBp: integer('assay_touch_bp'),
+  assayNote: text('assay_note'),
+  assayAt: timestamp('assay_at', { withTimezone: true }),
 });
 
 export const agentActions = pgTable(

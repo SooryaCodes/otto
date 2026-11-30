@@ -1,11 +1,19 @@
-import { type LockedWeighing, type LotLoss, formatWeight, lotLoss } from '@otto/domain';
+import { type LockedWeighing, type LotLoss, creditTouch, formatWeight, lotLoss, pptToTouch } from '@otto/domain';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { DbOrTx } from '../db/db.module.js';
 import { lots, weighings } from '../db/schema.js';
 
+/** The lot's own touch: the one agreed at issue, or its purity when none was written. */
+export function lotTouchBp(lot: { touchBp: number | null; purityPpt: number }): number {
+  return lot.touchBp ?? pptToTouch(lot.purityPpt);
+}
+
 /**
  * Turns locked weighings into the domain's shape. A return is weighed as two rows
  * (kind "piece" and kind "scrap"); the domain wants gross and scrap on one record.
+ *
+ * Each record carries the touch it counts at: the weighing's own test, else the lot's touch.
+ * A returned piece on a lot settled touch-based counts at the agreed credit touch instead.
  */
 export async function lockedWeighings(db: DbOrTx, workshopId: string, filter: { lotIds?: string[]; partyId?: string } = {}): Promise<LockedWeighing[]> {
   const conds = [eq(weighings.workshopId, workshopId), eq(weighings.status, 'locked')];
@@ -17,8 +25,13 @@ export async function lockedWeighings(db: DbOrTx, workshopId: string, filter: { 
       direction: weighings.direction,
       kind: weighings.kind,
       weightMg: weighings.weightMg,
+      touchBp: weighings.touchBp,
+      stoneMg: weighings.stoneMg,
       partyId: lots.karigarId,
       purityPpt: lots.purityPpt,
+      lotTouchBp: lots.touchBp,
+      creditTouchBp: lots.creditTouchBp,
+      metal: lots.metal,
     })
     .from(weighings)
     .innerJoin(lots, eq(lots.id, weighings.lotId))
@@ -26,11 +39,19 @@ export async function lockedWeighings(db: DbOrTx, workshopId: string, filter: { 
   const out: LockedWeighing[] = [];
   for (const r of rows) {
     if (r.weightMg == null) continue;
-    if (r.direction === 'issue') out.push({ partyId: r.partyId, lotId: r.lotId, direction: 'issue', grossMg: r.weightMg, scrapMg: 0, purityPpt: r.purityPpt });
+    const lotTouch = lotTouchBp({ touchBp: r.lotTouchBp, purityPpt: r.purityPpt });
+    const base = { partyId: r.partyId, lotId: r.lotId, purityPpt: r.purityPpt, metal: r.metal };
+    if (r.direction === 'issue') out.push({ ...base, direction: 'issue', grossMg: r.weightMg, scrapMg: 0, touchBp: r.touchBp ?? lotTouch });
     else if (r.direction === 'return') {
-      const piece = r.kind === 'scrap' ? 0 : r.weightMg;
-      const scrap = r.kind === 'scrap' ? r.weightMg : 0;
-      out.push({ partyId: r.partyId, lotId: r.lotId, direction: 'return', grossMg: piece, scrapMg: scrap, purityPpt: r.purityPpt });
+      const scrap = r.kind === 'scrap';
+      out.push({
+        ...base,
+        direction: 'return',
+        grossMg: scrap ? 0 : r.weightMg,
+        scrapMg: scrap ? r.weightMg : 0,
+        stoneMg: scrap ? 0 : (r.stoneMg ?? 0),
+        touchBp: scrap ? (r.touchBp ?? lotTouch) : creditTouch(r.touchBp, lotTouch, r.creditTouchBp),
+      });
     }
   }
   return out;
@@ -43,6 +64,11 @@ export function lossView(loss: LotLoss) {
     scrap: formatWeight(loss.scrapMg),
     loss: formatWeight(loss.lossMg),
     lossBp: loss.lossBp,
+    gross: formatWeight(loss.grossMg),
+    stones: formatWeight(loss.stoneMg),
+    issuedFine: formatWeight(loss.issuedFineMg),
+    returnedFine: formatWeight(loss.returnedFineMg),
+    lossFine: formatWeight(loss.lossFineMg),
   };
 }
 

@@ -9,13 +9,13 @@ import {
   Module,
   Param,
   Post,
-  UploadedFile,
+  UploadedFiles,
   UseInterceptors,
   Body,
   Query,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
-import { type CheckFinding, checkWeighing, formatWeight } from '@otto/domain';
+import { FileFieldsInterceptor } from '@nestjs/platform-express';
+import { type CheckFinding, averageTouch, checkWeighing, formatCarats, formatTouch, formatWeight, parseCarats, parseTouch, parseWeight } from '@otto/domain';
 import { and, desc, eq, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { type AuthUser, CurrentUser } from '../auth/auth.js';
@@ -28,6 +28,8 @@ import { EventsService } from '../events/events.service.js';
 import { SCALE_READER, type ScaleReader } from '../readers/scale-reader.js';
 import { LotsModule } from '../lots/lots.js';
 import { FILE_STORE, type FileStore } from '../storage/storage.js';
+import { lotTouchBp } from '../lots/ledger-read.js';
+import { draftTouchAlert, weighingExtras } from '../touch/touch-views.js';
 
 export const weighingDataSchema = z.object({
   lotId: z.string(),
@@ -39,6 +41,12 @@ export const weighingDataSchema = z.object({
   clientId: z.string().min(8).max(64),
   /** Only for sources with no on-device reading (web upload); the Checker then warns. */
   allowSingleReading: z.boolean().default(false),
+  /** Touch tested on this weighing, as the slip prints it: "91.70". Absent: the lot's touch. */
+  touch: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/).optional(),
+  /** Stones handed over with an issue, or set in a returned piece. Weight in grams or in carats, not both. */
+  stoneCount: z.int().min(0).max(100_000).optional(),
+  stoneWeight: z.string().regex(/^\d{1,5}\.\d{3}$/).optional(),
+  stoneCarats: z.string().regex(/^\d{1,4}(\.\d{1,2})?$/).optional(),
 });
 export type WeighingData = z.infer<typeof weighingDataSchema>;
 
@@ -47,6 +55,28 @@ const recentSchema = z.object({ limit: z.coerce.number().int().min(1).max(100).d
 const RETURN_TOLERANCE_MG = 50;
 
 type WeighingRow = typeof weighings.$inferSelect;
+type Upload = { buffer: Buffer; mimetype: string; size: number };
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const extOf = (mime: string) => (mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg');
+
+/** Touch and stones from the request, as integers. Rejects what would have to be guessed. */
+function touchAndStones(data: WeighingData) {
+  if (data.stoneWeight && data.stoneCarats) throw new AppError('BAD_STONES', 'Send the stone weight in grams or in carats, not both');
+  let touchBp: number | null = null;
+  if (data.touch) {
+    try {
+      touchBp = parseTouch(data.touch);
+    } catch {
+      throw new AppError('BAD_TOUCH', 'Touch must be above 0 and at most 100, like 91.70');
+    }
+  }
+  const stoneMg = data.stoneWeight ? parseWeight(data.stoneWeight) : data.stoneCarats ? parseCarats(data.stoneCarats) : null;
+  const stoneCount = data.stoneCount ?? null;
+  if ((stoneMg != null || stoneCount != null) && (data.kind === 'scrap' || (data.direction !== 'issue' && data.direction !== 'return'))) {
+    throw new AppError('BAD_STONES', 'Stones go with gold given out or with a returned piece, not with scrap');
+  }
+  return { touchBp, stoneMg, stoneCount };
+}
 
 @Injectable()
 export class WeighingsService {
@@ -60,7 +90,7 @@ export class WeighingsService {
     private readonly confirmations: ConfirmationsService,
   ) {}
 
-  async create(user: AuthUser, data: WeighingData, photo: { buffer: Buffer; mimetype: string; size: number }) {
+  async create(user: AuthUser, data: WeighingData, photo: Upload, slip?: Upload) {
     // Safe retries from the phone's offline queue: same clientId, same answer.
     const [existing] = await this.db
       .select()
@@ -71,19 +101,32 @@ export class WeighingsService {
 
     if (!photo?.buffer?.length) throw new AppError('PHOTO_MISSING', 'Attach the photo of the scale');
     if (photo.size > MAX_PHOTO_BYTES) throw new AppError('PHOTO_TOO_BIG', 'The photo is larger than 8 MB');
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(photo.mimetype)) throw new AppError('PHOTO_TYPE', 'Send a JPEG, PNG or WebP photo');
+    if (!PHOTO_TYPES.includes(photo.mimetype)) throw new AppError('PHOTO_TYPE', 'Send a JPEG, PNG or WebP photo');
+    if (slip?.buffer?.length) {
+      if (slip.size > MAX_PHOTO_BYTES) throw new AppError('PHOTO_TOO_BIG', 'The slip photo is larger than 8 MB');
+      if (!PHOTO_TYPES.includes(slip.mimetype)) throw new AppError('PHOTO_TYPE', 'Send the slip as a JPEG, PNG or WebP photo');
+      if (!data.touch) throw new AppError('TOUCH_MISSING', 'Type the touch printed on the slip');
+    }
+    const { touchBp, stoneMg, stoneCount } = touchAndStones(data);
 
     const [lot] = await this.db.select().from(lots).where(and(eq(lots.workshopId, user.workshopId), eq(lots.id, data.lotId))).limit(1);
     if (!lot) throw notFound('Lot');
+    const [party] = await this.db.select().from(parties).where(eq(parties.id, lot.karigarId)).limit(1);
 
     // The server's hash is the truth; the phone's is only compared.
     const photoHash = createHash('sha256').update(photo.buffer).digest('hex');
     if (data.photoHash && data.photoHash !== photoHash) this.log.warn(`photo hash from phone differs for client ${data.clientId}`);
 
     const id = newId('wgh');
-    const ext = photo.mimetype === 'image/png' ? 'png' : photo.mimetype === 'image/webp' ? 'webp' : 'jpg';
-    const photoKey = `${user.workshopId}/photos/${id}.${ext}`;
+    const photoKey = `${user.workshopId}/photos/${id}.${extOf(photo.mimetype)}`;
     await this.files.put(photoKey, photo.buffer, photo.mimetype);
+    let slipKey: string | null = null;
+    let slipHash: string | null = null;
+    if (slip?.buffer?.length) {
+      slipKey = `${user.workshopId}/slips/${id}.${extOf(slip.mimetype)}`;
+      slipHash = createHash('sha256').update(slip.buffer).digest('hex');
+      await this.files.put(slipKey, slip.buffer, slip.mimetype);
+    }
 
     const cloud = await this.reader.read(photo.buffer, photo.mimetype, { workshopId: user.workshopId, simulateAs: data.phoneReading });
     const [ws] = await this.db.select({ scaleDecimals: workshops.scaleDecimals, scaleCapacityMg: workshops.scaleCapacityMg }).from(workshops).where(eq(workshops.id, user.workshopId));
@@ -93,22 +136,30 @@ export class WeighingsService {
       .from(weighings)
       .where(and(eq(weighings.photoHash, photoHash), ne(weighings.status, 'blocked')))) as [{ seen: number }];
 
-    const totals = await this.db
-      .select({ direction: weighings.direction, mg: sql<number>`coalesce(sum(${weighings.weightMg}), 0)::int` })
+    // Returns count by their net gold: a stone-set piece weighs more than the gold in it.
+    const live = await this.db
+      .select({ direction: weighings.direction, kind: weighings.kind, weightMg: weighings.weightMg, touchBp: weighings.touchBp, stoneMg: weighings.stoneMg })
       .from(weighings)
-      .where(and(eq(weighings.lotId, lot.id), sql`${weighings.status} in ('pending', 'locked')`))
-      .groupBy(weighings.direction);
-    const issuedMg = totals.find((t) => t.direction === 'issue')?.mg ?? 0;
-    const returnedMg = totals.find((t) => t.direction === 'return')?.mg ?? 0;
+      .where(and(eq(weighings.lotId, lot.id), sql`${weighings.status} in ('pending', 'locked')`));
+    const lotTouch = lotTouchBp(lot);
+    const issues = live.filter((w) => w.direction === 'issue' && w.weightMg != null);
+    const returns = live.filter((w) => w.direction === 'return' && w.weightMg != null);
+    const issuedMg = issues.reduce((sum, w) => sum + w.weightMg!, 0);
+    const returnedMg = returns.reduce((sum, w) => sum + w.weightMg! - (w.stoneMg ?? 0), 0);
+    const stonesIssuedMg = issues.reduce((sum, w) => sum + (w.stoneMg ?? 0), 0);
+    const stonesReturnedMg = returns.reduce((sum, w) => sum + (w.stoneMg ?? 0), 0);
+    const issueTouch = averageTouch(issues.map((w) => ({ weightMg: w.weightMg!, touchBp: w.touchBp ?? lotTouch })));
 
     const result = checkWeighing(
-      { direction: data.direction, phoneReading: data.phoneReading, cloudReading: cloud.text, photoHash, capturedAt: new Date(data.capturedAt) },
+      { direction: data.direction, phoneReading: data.phoneReading, cloudReading: cloud.text, photoHash, capturedAt: new Date(data.capturedAt), stoneMg },
       {
         now: new Date(),
         scale: { decimals: ws?.scaleDecimals === 2 ? 2 : 3, capacityMg: ws?.scaleCapacityMg ?? 6_000_000 },
         isPhotoSeen: () => seen > 0,
         lot: { status: lot.status, issuedMg, returnedMg, returnToleranceMg: RETURN_TOLERANCE_MG },
         allowSingleReading: data.allowSingleReading,
+        touch: touchBp != null && issueTouch != null && data.kind !== 'scrap' ? { issueBp: issueTouch, returnBp: touchBp, toleranceBp: party?.touchToleranceBp ?? 40 } : undefined,
+        stones: stonesIssuedMg > 0 ? { issuedMg: stonesIssuedMg, returnedMg: stonesReturnedMg } : undefined,
       },
     );
     const findings: (CheckFinding & { simulated?: boolean })[] = [...result.findings];
@@ -133,6 +184,11 @@ export class WeighingsService {
           status,
           findings,
           createdBy: user.id,
+          touchBp,
+          slipKey,
+          slipHash,
+          stoneCount,
+          stoneMg,
         })
         .returning();
       if (result.ok) {
@@ -153,9 +209,26 @@ export class WeighingsService {
           cloudSimulated: cloud.simulated,
           photoHash,
           findings: findings.map((f) => f.code),
+          touch: touchBp == null ? null : formatTouch(touchBp),
+          slipHash,
+          stones: stoneMg == null && stoneCount == null ? null : { count: stoneCount, weight: formatWeight(stoneMg ?? 0), carats: formatCarats(stoneMg ?? 0) },
           by: user.id,
         },
       });
+      const flag = findings.find((f) => f.code === 'TOUCH_BELOW_ISSUE');
+      if (result.ok && flag && party && touchBp != null && issueTouch != null) {
+        await draftTouchAlert(tx, this.events, user.workshopId, {
+          weighingId: id,
+          lotId: lot.id,
+          lotRef: lot.ref,
+          partyId: party.id,
+          partyName: party.name,
+          finding: flag,
+          issued: formatTouch(issueTouch),
+          returned: formatTouch(touchBp),
+          tolerance: formatTouch(party.touchToleranceBp),
+        });
+      }
       return inserted!;
     });
 
@@ -193,6 +266,8 @@ export class WeighingsService {
   async view(w: WeighingRow, extra: { replayed?: boolean; cloud?: { model: string; simulated: boolean; confidence: number | null } } = {}) {
     const cs = await this.db.select().from(confirmations).where(eq(confirmations.weighingId, w.id));
     const findings = w.findings as CheckFinding[];
+    const [lot] = await this.db.select({ touchBp: lots.touchBp, purityPpt: lots.purityPpt }).from(lots).where(eq(lots.id, w.lotId));
+    const more = weighingExtras(w, lot ? lotTouchBp(lot) : 9160, w.slipKey ? await this.files.url(w.slipKey) : null);
     return {
       id: w.id,
       lotId: w.lotId,
@@ -208,6 +283,7 @@ export class WeighingsService {
       confirmations: cs.map((c) => ({ side: c.side, via: c.via, decision: c.decision, at: c.createdAt })),
       replayed: extra.replayed ?? false,
       createdAt: w.createdAt,
+      ...more,
     };
   }
 }
@@ -217,12 +293,16 @@ export class WeighingsController {
   constructor(private readonly weighingsService: WeighingsService) {}
 
   @Post()
-  @UseInterceptors(FileInterceptor('photo', { limits: { fileSize: MAX_PHOTO_BYTES } }))
-  async create(
-    @CurrentUser() user: AuthUser,
-    @UploadedFile() photo: { buffer: Buffer; mimetype: string; size: number },
-    @Body('data') dataText: string,
-  ) {
+  @UseInterceptors(
+    FileFieldsInterceptor(
+      [
+        { name: 'photo', maxCount: 1 },
+        { name: 'slip', maxCount: 1 },
+      ],
+      { limits: { fileSize: MAX_PHOTO_BYTES } },
+    ),
+  )
+  async create(@CurrentUser() user: AuthUser, @UploadedFiles() files: { photo?: Upload[]; slip?: Upload[] } | undefined, @Body('data') dataText: string) {
     let raw: unknown;
     try {
       raw = JSON.parse(dataText ?? '');
@@ -231,7 +311,7 @@ export class WeighingsController {
     }
     const parsed = weighingDataSchema.safeParse(raw);
     if (!parsed.success) throw new AppError('BAD_DATA', z.prettifyError(parsed.error), HttpStatus.BAD_REQUEST);
-    return this.weighingsService.create(user, parsed.data, photo);
+    return this.weighingsService.create(user, parsed.data, files?.photo?.[0] as Upload, files?.slip?.[0]);
   }
 
   @Get()
