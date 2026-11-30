@@ -1,1 +1,47 @@
+# OS and editors
 .DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# Node
+node_modules/
+.pnpm-store/
+dist/
+build/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+.turbo/
+
+# Env and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.keystore
+*.jks
+google-services.json
+
+# Android and Gradle
+.gradle/
+local.properties
+apps/android/**/build/
+captures/
+*.apk
+*.aab
+
+# iOS (later)
+xcuserdata/
+DerivedData/
+Pods/
+
+# Eval data: photos stay out of the repo; only results are committed
+eval/data/
+eval/runs/*.raw.json
+
+# Logs
+*.log
+logs/
