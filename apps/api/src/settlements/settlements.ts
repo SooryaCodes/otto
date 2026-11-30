@@ -87,6 +87,9 @@ export class SettlementsService {
         issuedMg: ws.filter((w) => w.direction === 'issue').reduce((s, w) => s + w.grossMg, 0),
         pieceMg: ws.filter((w) => w.direction === 'return').reduce((s, w) => s + w.grossMg, 0),
         scrapMg: ws.filter((w) => w.direction === 'return').reduce((s, w) => s + w.scrapMg, 0),
+        // Each lot is settled on the terms agreed when it was issued.
+        wastageBp: l.wastageBp ?? undefined,
+        labourPaisePerGram: l.labourPaisePerGram ?? undefined,
       };
     });
     const result = settle(inputs, { labourPaisePerGram: party.labourPaisePerGram, wastageBp: party.wastageBp, wastageIsWage: party.wastageIsWage });

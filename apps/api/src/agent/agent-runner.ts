@@ -169,7 +169,7 @@ export class AgentRunner {
         if (draft && l.status === 'closed') out.push({ ...base, kind: 'unbilled', detail: { netWeight: formatWeight(draft.netMg), invoiceTotal: formatRupees(draft.bill.invoiceTotal), expectedPayment: formatRupees(draft.bill.expectedPayment) } });
       }
       if (l.loss?.verdict === 'near_limit' || l.loss?.verdict === 'over_terms') {
-        out.push({ ...base, kind: 'wastage', detail: { loss: l.loss.loss, lossBp: l.loss.lossBp, allowedBp: p?.wastageBp ?? null, verdict: l.loss.verdict } });
+        out.push({ ...base, kind: 'wastage', detail: { loss: l.loss.loss, lossBp: l.loss.lossBp, allowedBp: l.agreedWastageBp ?? p?.wastageBp ?? null, verdict: l.loss.verdict } });
       }
     }
     return out;

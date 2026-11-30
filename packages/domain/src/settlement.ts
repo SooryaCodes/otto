@@ -13,6 +13,9 @@ export interface SettlementLotInput {
   issuedMg: Milligrams;
   pieceMg: Milligrams;
   scrapMg: Milligrams;
+  /** Terms agreed when this lot was issued; when absent, the settlement's terms apply. */
+  labourPaisePerGram?: Paise;
+  wastageBp?: number;
 }
 
 export interface SettlementTerms {
@@ -40,9 +43,9 @@ export interface Settlement {
 
 export function settle(lots: readonly SettlementLotInput[], terms: SettlementTerms): Settlement {
   const lines = lots.map((l) => {
-    const labour = roundDiv(l.pieceMg * terms.labourPaisePerGram, 1000);
+    const labour = roundDiv(l.pieceMg * (l.labourPaisePerGram ?? terms.labourPaisePerGram), 1000);
     const lossMg = l.issuedMg - l.pieceMg - l.scrapMg;
-    const allowedMg = roundDiv(l.issuedMg * terms.wastageBp, 10_000);
+    const allowedMg = roundDiv(l.issuedMg * (l.wastageBp ?? terms.wastageBp), 10_000);
     return { ...l, labour, lossMg, allowedMg, savedMg: allowedMg - lossMg };
   });
   return {

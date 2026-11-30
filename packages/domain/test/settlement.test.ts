@@ -17,4 +17,11 @@ describe('settle', () => {
     expect(s.overMg).toBe(500);
     expect(s.wastageIsWage).toBe(true);
   });
+
+  it('uses the terms agreed when each lot was issued, not today\'s', () => {
+    const earlier = { ...lot, lotId: 'L3', ref: 'L3', wastageBp: 100, labourPaisePerGram: 10_000 };
+    const s = settle([earlier, lot], { labourPaisePerGram: 20_000, wastageBp: 50, wastageIsWage: false });
+    expect(s.lines[0]).toMatchObject({ labour: 985_000, allowedMg: 1_000, savedMg: 700 });
+    expect(s.lines[1]).toMatchObject({ labour: 1_970_000, allowedMg: 500, savedMg: 200 });
+  });
 });

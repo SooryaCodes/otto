@@ -29,7 +29,7 @@ export class AccountService {
     const locked = await lockedWeighings(this.db, workshopId, { partyId });
     const balance = balancesByParty(locked).get(partyId);
     const lotRows = await this.db.select().from(lots).where(eq(lots.karigarId, partyId)).orderBy(desc(lots.createdAt));
-    const lotViews = lotRows.map((l) => this.lotsService.view(l, party.name, locked.filter((w) => w.lotId === l.id), party.wastageBp));
+    const lotViews = lotRows.map((l) => this.lotsService.view(l, party.name, locked.filter((w) => w.lotId === l.id), l.wastageBp ?? party.wastageBp));
     const rows = await this.db
       .select({ w: weighings, lot: lots })
       .from(weighings)

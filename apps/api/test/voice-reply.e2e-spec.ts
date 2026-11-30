@@ -81,6 +81,13 @@ describe('voice replies and receipts (e2e)', () => {
     const afterTerms = await outs();
     expect(afterTerms[0]!.body).toContain('→ 0.40%');
 
+    // Lots issued before the change keep the terms agreed then.
+    const lots = (await http.get('/v1/lots?karigarId=pty_demo_manoj').set(auth).expect(200)).body as { agreedWastageBp: number | null }[];
+    expect(lots.length).toBeGreaterThan(0);
+    expect(lots.every((l) => l.agreedWastageBp === null || l.agreedWastageBp === party.terms.wastageBp)).toBe(true);
+    const fresh = await http.post('/v1/lots').set(auth).send({ karigarId: 'pty_demo_manoj', item: 'New terms ring', purityPpt: 916 }).expect(201);
+    expect(fresh.body.agreedWastageBp).toBe(40);
+
     const chain = (await http.get('/v1/events/verify').set(auth).expect(200)).body;
     expect(chain.ok).toBe(true);
     const { events } = await import('../src/db/schema.js');

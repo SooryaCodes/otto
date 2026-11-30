@@ -39,6 +39,7 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 - API: security headers (helmet), rate limits per client IP behind the proxy (300 a minute by default; 10 a minute for sign-in; 20 for bench PINs), request ids on every response and log line, a 1 MB JSON limit, CORS limited to the web origins, and production refuses to start with default or short secrets.
 
 ### Changed
+- Each lot keeps the wastage allowance and labour rate agreed when it was issued (migration 0003, existing lots backfilled). A later change to a person's terms applies to new lots only; loss verdicts, the board and settlements use each lot's own terms.
 - A voice reply no longer locks a weighing on its own. Otto reads back what it heard with OK and Problem buttons, and only the tap locks. Typed replies work as before.
 - Speech to text moves to Sarvam `saaras:v4` with `mode=transcribe` (`saarika:v2.5` is deprecated).
 - The API image renders PDFs with Debian's Chromium instead of Puppeteer's download, so it runs on amd64 and arm64.

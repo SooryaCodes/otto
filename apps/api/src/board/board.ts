@@ -1,5 +1,5 @@
 import { Controller, Get, Inject, Injectable, Module } from '@nestjs/common';
-import { balancesByParty, formatWeight, judgeLoss, lotLoss } from '@otto/domain';
+import { balancesByParty, formatWeight, judgeLoss, lotLoss, parseWeight } from '@otto/domain';
 import { and, eq, inArray } from 'drizzle-orm';
 import { type AuthUser, CurrentUser } from '../auth/auth.js';
 import { DB, type Db } from '../db/db.module.js';
@@ -25,7 +25,8 @@ export class BoardService {
     const locked = await lockedWeighings(this.db, workshopId);
     const balances = balancesByParty(locked);
     const openLots = await this.lotsService.list(workshopId, { status: 'open' });
-    const closedLots = new Set((await this.lotsService.list(workshopId, { status: 'closed' })).map((l) => l.id));
+    const closedViews = await this.lotsService.list(workshopId, { status: 'closed' });
+    const closedLots = new Set(closedViews.map((l) => l.id));
     const needsYou = await this.db.$count(agentActions, and(eq(agentActions.workshopId, workshopId), eq(agentActions.status, 'pending')));
 
     const rows = karigars.map((k) => {
@@ -40,7 +41,7 @@ export class BoardService {
         openLots: mine.length,
         nextDue,
         risk,
-        lossVerdict: lossAll.pieceMg === 0 ? null : judgeLoss(lossAll, k.wastageBp),
+        lossVerdict: lossAll.pieceMg === 0 ? null : judgeLoss(lossAll, agreedBp(closedViews.filter((l) => l.karigar.id === k.id), k.wastageBp)),
         owedPaise: 0,
       };
     });
@@ -73,3 +74,15 @@ export class BoardController {
 @Module({ imports: [LotsModule], controllers: [BoardController], providers: [BoardService] })
 export class BoardModule {}
 
+
+/** The allowance over several lots, each judged on the terms agreed when it was issued: weighted by gold issued. */
+function agreedBp(closed: { issued: string; agreedWastageBp: number | null }[], fallbackBp: number): number {
+  let issuedMg = 0;
+  let allowedTimesMg = 0;
+  for (const l of closed) {
+    const mg = parseWeight(l.issued);
+    issuedMg += mg;
+    allowedTimesMg += mg * (l.agreedWastageBp ?? fallbackBp);
+  }
+  return issuedMg === 0 ? fallbackBp : Math.round(allowedTimesMg / issuedMg);
+}

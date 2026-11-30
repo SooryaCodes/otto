@@ -99,6 +99,9 @@ export const lots = pgTable(
     occasionDate: text('occasion_date'),
     dueDate: text('due_date'),
     reportedDone: boolean('reported_done').notNull().default(false),
+    /** Terms agreed when the lot was issued. A later change to the person's terms does not reach back. */
+    wastageBp: integer('wastage_bp'),
+    labourPaisePerGram: integer('labour_paise_per_gram'),
     status: text('status', { enum: ['open', 'closed'] }).notNull().default('open'),
     createdAt: created(),
     closedAt: timestamp('closed_at', { withTimezone: true }),

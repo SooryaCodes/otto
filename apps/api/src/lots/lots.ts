@@ -82,10 +82,12 @@ export class LotsService {
       const ref = `L${count + 1}`;
       const [row] = await tx
         .insert(lots)
-        .values({ id, workshopId: user.workshopId, orderId: input.orderId ?? null, karigarId: input.karigarId, ref, item: input.item, metal: input.metal, purityPpt: input.purityPpt, occasionDate: occasion, dueDate: due })
+        .values({ id, workshopId: user.workshopId, orderId: input.orderId ?? null, karigarId: input.karigarId, ref, item: input.item, metal: input.metal, purityPpt: input.purityPpt, occasionDate: occasion, dueDate: due, wastageBp: karigar.wastageBp, labourPaisePerGram: karigar.labourPaisePerGram })
         .returning();
-      await this.events.append(tx, user.workshopId, { type: 'lot.opened', lotId: id, data: { ref, karigarId: input.karigarId, item: input.item, metal: input.metal, purityPpt: input.purityPpt, occasionDate: occasion, dueDate: due, by: user.id } });
-      return this.view(row!, karigar.name, []);
+      // The terms agreed today travel with the lot, so a later change to the person's terms does not reach back.
+      const terms = { wastageBp: karigar.wastageBp, labourPaisePerGram: karigar.labourPaisePerGram };
+      await this.events.append(tx, user.workshopId, { type: 'lot.opened', lotId: id, data: { ref, karigarId: input.karigarId, item: input.item, metal: input.metal, purityPpt: input.purityPpt, occasionDate: occasion, dueDate: due, terms, by: user.id } });
+      return this.view(row!, karigar.name, [], karigar.wastageBp);
     });
   }
 
@@ -101,7 +103,7 @@ export class LotsService {
       .where(and(...conds))
       .orderBy(asc(lots.dueDate), desc(lots.createdAt));
     const locked = await lockedWeighings(this.db, workshopId, { lotIds: rows.map((r) => r.lot.id) });
-    const views = rows.map((r) => this.view(r.lot, r.karigarName, locked.filter((w) => w.lotId === r.lot.id), allowed.get(r.lot.karigarId)));
+    const views = rows.map((r) => this.view(r.lot, r.karigarName, locked.filter((w) => w.lotId === r.lot.id), r.lot.wastageBp ?? allowed.get(r.lot.karigarId)));
     const order: Record<RiskLevel, number> = { late: 0, watch: 1, on_track: 2 };
     return views.sort((a, b) => order[a.risk] - order[b.risk]);
   }
@@ -131,7 +133,7 @@ export class LotsService {
       })),
     );
     return {
-      ...this.view(r.lot, r.karigar.name, locked, r.karigar.wastageBp),
+      ...this.view(r.lot, r.karigar.name, locked, r.lot.wastageBp ?? r.karigar.wastageBp),
       plan: r.lot.occasionDate ? planBack(r.lot.occasionDate) : null,
       weighings: ws,
     };
@@ -149,6 +151,8 @@ export class LotsService {
       occasionDate: lot.occasionDate,
       dueDate: lot.dueDate,
       status: lot.status,
+      /** The wastage allowance agreed when the lot was issued (basis points). */
+      agreedWastageBp: allowedBp ?? null,
       issued: formatWeight(loss.issuedMg),
       returned: formatWeight(loss.pieceMg + loss.scrapMg),
       // Loss is final, and judged, only once the lot is closed (piece and scrap both back).

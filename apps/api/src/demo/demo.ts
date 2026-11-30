@@ -113,8 +113,10 @@ export class DemoService {
       { id: 'lot_demo_4', ref: 'L4', karigarId: 'pty_demo_shafeeq', item: 'Pendant stone setting', orderId, occasionDate: occasion, dueDate: addDays(today, 9) },
     ];
     for (const l of lotsToMake) {
-      await tx.insert(s.lots).values({ ...l, workshopId: w, metal: 'gold', purityPpt: 916 });
-      await this.events.append(tx, w, { type: 'lot.opened', lotId: l.id, data: { ref: l.ref, karigarId: l.karigarId, item: l.item, purityPpt: 916, dueDate: l.dueDate, by: ownerId } });
+      const k = people.find((p) => p.id === l.karigarId)!;
+      const terms = { wastageBp: k.wastageBp, labourPaisePerGram: k.labourPaisePerGram };
+      await tx.insert(s.lots).values({ ...l, ...terms, workshopId: w, metal: 'gold', purityPpt: 916 });
+      await this.events.append(tx, w, { type: 'lot.opened', lotId: l.id, data: { ref: l.ref, karigarId: l.karigarId, item: l.item, purityPpt: 916, dueDate: l.dueDate, terms, by: ownerId } });
     }
 
     const weigh = async (lotId: string, partyId: string, direction: 'issue' | 'return', kind: 'piece' | 'scrap', mg: number, status: 'locked' | 'pending', n: number) => {
