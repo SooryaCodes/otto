@@ -115,6 +115,10 @@ Design stage. What exists: designs for every party and size, the agent design, b
 - [Every party in gold job work](docs/research/RESEARCH-PARTIES.md) · [Rules and credit](docs/research/RESEARCH-RULES-CREDIT.md)
 - NCAER for GJEPC, Cluster Mapping Study (2020) · IIMA and XLRI (2023) · Free Press Journal (2024 to 2026) · Kerala Trade Circular 1/2025 · CGST Act s.143 · RBI gold metal loans (2026) · PM Vishwakarma.
 
+## Run it
+
+Monorepo: `apps/api` (NestJS, PostgreSQL), `apps/web` (Next.js), `apps/android` (Kotlin), `packages/domain` (the rules, shared). Every external service has a simulated driver, so it runs with no keys. Setup, tests and deployment: [docs/engineering/DEVELOPMENT.md](docs/engineering/DEVELOPMENT.md). How it is built: [ARCHITECTURE.md](docs/engineering/ARCHITECTURE.md), [decision records](docs/engineering/adr), [CHANGELOG.md](CHANGELOG.md).
+
 ## Team
 
 **Zevora Labs**
