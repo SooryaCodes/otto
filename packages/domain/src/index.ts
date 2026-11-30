@@ -6,3 +6,6 @@ export * from './papers.js';
 export * from './planner.js';
 export * from './settlement.js';
 export * from './reply.js';
+export * from './privacy.js';
+export * from './trust.js';
+export * from './whatsapp.js';

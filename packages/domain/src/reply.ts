@@ -49,3 +49,33 @@ export function classifyReply(text: string | null | undefined): ReplyIntent {
   if (problem && !ok) return 'problem';
   return 'unclear';
 }
+
+/** A message that is not about one weighing: a complaint (grievance) or a request to stop messages. */
+export type MessageIntent = ReplyIntent | 'complaint' | 'stop';
+
+const COMPLAINT = [
+  'complaint', 'complaints', 'complain', 'grievance',
+  // Malayalam
+  'പരാതി', 'പരാതിയുണ്ട്', 'parathi', 'paraathi', 'paradhi',
+  // Hindi
+  'शिकायत', 'shikayat', 'shikaayat', 'shikayath', 'sikayat',
+  // Bengali
+  'অভিযোগ', 'নালিশ', 'abhijog', 'obhijog', 'nalish',
+  // Tamil
+  'புகார்', 'pugar', 'pugaar', 'pukar', 'pukaar',
+];
+
+/** The whole message must be one of these, so "stop" inside a longer sentence never ends messages. */
+const STOP = ['stop', 'unsubscribe', 'നിർത്തുക', 'nirthuka', 'बंद करो', 'band karo', 'বন্ধ করুন', 'বন্ধ করো', 'bondho koro', 'நிறுத்து', 'niruthu'];
+
+/**
+ * Sorts any free-text message. A complaint wins over everything (it never locks anything and the
+ * owner must answer it); "stop" counts only when it is the whole message; the rest is classifyReply.
+ */
+export function classifyMessage(text: string | null | undefined): MessageIntent {
+  if (!text || !text.trim()) return 'unclear';
+  const words = tokens(text);
+  if (COMPLAINT.some((w) => words.includes(w))) return 'complaint';
+  if (STOP.includes(words.join(' '))) return 'stop';
+  return classifyReply(text);
+}
