@@ -63,6 +63,7 @@ export function BoardView({ board, drafts = [], today }: { board: Board; drafts?
             <Figure label="Open lots" value={<span className="num">{totals.openLots}</span>} />
             <Figure label="At risk" value={<span className={totals.atRisk > 0 ? "num text-bad" : "num"}>{totals.atRisk}</span>} />
             <Figure label="Owed to karigars" value={<Money paise={totals.owedPaise} />} />
+            {totals.heldFineSilver ? <Figure label="Silver out" value={<Grams value={totals.heldFineSilver} />} /> : null}
           </dl>
         </div>
         {holders.length > 0 ? (
@@ -78,7 +79,7 @@ export function BoardView({ board, drafts = [], today }: { board: Board; drafts?
           </div>
         ) : null}
         <Disclosure label="Why pure gold?" className="mt-4">
-          Pure gold is weight times purity, worked out by the API. Every gram here was confirmed by both sides.
+          Pure gold is weight times touch, worked out by the API for each weighing at its own touch. Every gram here was confirmed by both sides. Silver is kept apart and never added in.
         </Disclosure>
       </section>
 
@@ -167,10 +168,17 @@ function KarigarRow({ row, tone }: { row: BoardRow; tone?: string }) {
             <p className="truncate text-sm text-ink-2">{role}</p>
           </div>
         </div>
-        <p className="flex items-center justify-end gap-2 text-right font-semibold">
-          {tone ? <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: tone }} /> : null}
-          <Grams value={row.heldFine} />
-        </p>
+        <div className="text-right">
+          <p className="flex items-center justify-end gap-2 font-semibold">
+            {tone ? <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: tone }} /> : null}
+            <Grams value={row.heldFine} />
+          </p>
+          {row.heldFineSilver && row.heldFineSilver !== "0.000" ? (
+            <p className="text-sm text-ink-2">
+              silver <Grams value={row.heldFineSilver} />
+            </p>
+          ) : null}
+        </div>
         <div className="text-[15px]">
           {due ?? <span className="text-ink-3">None</span>}
           <p className="text-sm text-ink-2">{row.openLots === 1 ? "1 open lot" : `${row.openLots} open lots`}</p>
@@ -196,6 +204,11 @@ function KarigarRow({ row, tone }: { row: BoardRow; tone?: string }) {
           <p className="font-semibold">
             <Grams value={row.heldFine} />
           </p>
+          {row.heldFineSilver && row.heldFineSilver !== "0.000" ? (
+            <p className="text-sm text-ink-2">
+              silver <Grams value={row.heldFineSilver} />
+            </p>
+          ) : null}
           <Status tone={riskTone[row.risk]} className="mt-0.5">
             {riskLabel[row.risk]}
           </Status>
