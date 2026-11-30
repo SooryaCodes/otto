@@ -9,7 +9,7 @@ import { Simulated } from "@/components/otto/simulated";
 import { Button } from "@/components/ui/button";
 import { getApi, isFakeApi } from "@/lib/api";
 import { FAKE_WORKSHOP_ID } from "@/lib/api/fixtures";
-import { inDemo, sampleLinks } from "@/lib/demo";
+import { getSampleLinks, inDemo } from "@/lib/demo";
 import { directionLabel, kindLabel } from "@/lib/labels";
 import { load } from "@/lib/load";
 import { getSessionToken, orLogin } from "@/lib/session";
@@ -17,6 +17,7 @@ import { getSessionToken, orLogin } from "@/lib/session";
 export const metadata: Metadata = { title: "Sample workshop" };
 
 export default async function DemoPage({ searchParams }: PageProps<"/demo">) {
+  const sampleLinks = await getSampleLinks();
   const { error, reset } = await searchParams;
   const token = await getSessionToken();
 

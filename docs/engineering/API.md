@@ -40,9 +40,13 @@ Owner and staff send `Authorization: Bearer <token>`. Karigars never log in: the
 | POST | /lots | `{ orderId?, karigarId, item, metal: 'gold'\|'silver', purityPpt, dueDate? }` | Lot (if no dueDate and the order has an occasionDate, the planner sets it) |
 | GET | /lots | `?status=open\|closed&karigarId=` | Lot[] with `risk` |
 | GET | /lots/:id | | Lot with `weighings`, `loss`, `plan`, `risk` |
-| GET | /lots/:id/events | | `{ events: ChainedEvent[], verify: { ok, brokenAtSeq? } }` |
+| POST | /lots/:id/close | | Lot (loss becomes final) |
+| GET | /lots/:id/events | | `{ events: [{ seq, prevHash, hash, payload: { type, lotId, data, at }, type, lotId, createdAt }], verify: { ok, length } \| { ok: false, brokenAtSeq, reason } }`. The lot's events are a slice of the workshop chain (seq has gaps); `verify` covers the whole chain. |
+| GET | /events/verify | | the whole workshop chain |
 
-`Lot = { id, ref, karigar: { id, name }, item, metal, purityPpt, dueDate, status: 'open'|'closed', issued: "62.000", returned: "61.470", loss: { loss: "0.530", lossBp: 85, verdict }, risk: 'on_track'|'watch'|'late' }`
+`Lot = { id, ref, karigar: { id, name }, item, metal, purityPpt, occasionDate, dueDate, status: 'open'|'closed', issued: "62.000", returned: "61.470", loss: null | { issued, piece, scrap, loss: "0.530", lossBp: 85, verdict }, returnedSoFar: null | { piece, scrap }, risk: 'on_track'|'watch'|'late' }`
+
+`loss` is set only once the lot is closed (scrap is weighed back last, and confirming it closes the lot; `POST /lots/:id/close` closes it by hand). Until then `returnedSoFar` shows what has come back.
 
 ## Weighings
 
@@ -54,29 +58,29 @@ Owner and staff send `Authorization: Bearer <token>`. Karigars never log in: the
 - `clientId` is a UUID made on the phone; sending the same `clientId` twice returns the first result (safe retries from the offline queue).
 - `phoneReading` is the raw text the phone read (ML Kit). The API adds `cloudReading`.
 
-`Weighing = { id, lotId, direction, kind, weight: "62.000" | null, phoneReading, cloudReading, photoUrl, status: 'blocked'|'pending'|'locked'|'disputed', check: { ok, findings: [{ code, severity, message }] }, confirmations: [...], createdAt }`
+`Weighing = { id, lotId, direction, kind, weight: "62.000" | null, phoneReading, cloudReading, cloud?: { model, simulated, confidence }, photoUrl, status: 'blocked'|'pending'|'locked'|'disputed', check: { ok, findings: [{ code, severity, message }] }, confirmations: [{ side: 'giver'|'receiver', via: 'app'|'whatsapp'|'link'|'bench'|'voice'|'demo', decision, at }], replayed, createdAt }`
 
 ## Confirmations
 
 | Method | Path | Who | Body | Returns |
 |---|---|---|---|---|
-| GET | /confirm/:token | karigar (link) | | the weighing to confirm, photo, in his language |
-| POST | /confirm/:token | karigar (link) | `{ decision: 'ok'\|'problem', note? }` | Weighing |
-| POST | /bench/confirm | worker at bench tablet | `{ weighingId, partyId, pin }` | Weighing |
-| GET, POST | /webhooks/whatsapp | Meta | verification and messages | 200 |
+| GET | /confirm/:token | karigar (link) | | `{ party: { id, name, language }, weighing: { id, direction, kind, weight, status, photoUrl, createdAt }, lot: { id, ref, item, purity, dueDate }, accountUrl }` |
+| POST | /confirm/:token | karigar (link) | `{ decision: 'ok'\|'problem', note? }` | `{ id, status }` |
+| GET | /bench/:workshopId/waiting | bench tablet | | `[{ weighingId, party: { id, name, hasPin }, direction, kind, weight, lot: { ref, item } }]` |
+| POST | /bench/confirm | worker at bench tablet | `{ weighingId, partyId, pin, decision? }` | `{ id, status }` |
+| GET, POST | /webhooks/whatsapp | Meta | verification; button taps, typed and voice replies | 200 |
 
 ## Karigar's own account
 
 | Method | Path | Query | Returns |
 |---|---|---|---|
-| GET | /account | `?t=<token>` | `{ party, balance, lots, entries: [{ weighing, photoUrl, confirmations }], settlements }` |
-| POST | /account/settlements/:id | `?t=` + `{ decision: 'approve'\|'question', note? }` | Settlement |
+| GET | /account | `?t=<token>` | `{ party, balance, lots: Lot[], entries: [{ id, lot: { id, ref, item, purity }, direction, kind, weight, status, photoUrl, confirmations, createdAt }], settlements: Settlement[] }` |
 
 ## Board
 
 | Method | Path | Returns |
 |---|---|---|
-| GET | /board | `{ totals: { heldFine, openLots, atRisk, owedPaise }, karigars: [{ party, heldFine, openLots, nextDue, risk, owedPaise, lossVerdict }], alerts: [...] }` |
+| GET | /board | `{ totals: { heldFine, openLots, atRisk, owedPaise, needsYou }, karigars: [{ party, heldFine, openLots, nextDue, risk, owedPaise, lossVerdict }], lots: Lot[], alerts: [{ kind, lotId, text }] }` |
 
 ## Otto AI (approval queue)
 
@@ -87,7 +91,7 @@ Owner and staff send `Authorization: Bearer <token>`. Karigars never log in: the
 | POST | /agent/actions/:id/reject | `{ reason? }` | AgentAction |
 | POST | /agent/run | | starts a run now |
 
-`AgentAction = { id, kind: 'reminder'|'replan'|'settlement'|'challan'|'labour_bill'|'payment_match'|'alert', lotId?, partyId?, title, body, data, status: 'pending'|'approved'|'rejected'|'sent', createdAt, model, confidence }`
+`AgentAction = { id, kind: 'reminder'|'replan'|'settlement'|'challan'|'labour_bill'|'sale_bill'|'payment_match'|'alert', lotId, partyId, title, body, reason, data, status: 'pending'|'approved'|'rejected'|'sent', source: 'lyzr'|'rule'|'simulated', model: string|null, confidence: 0-100|null, createdAt, decidedAt, decidedBy }`
 
 ## Tools for Lyzr (x-api-key)
 
@@ -111,4 +115,4 @@ Owner and staff send `Authorization: Bearer <token>`. Karigars never log in: the
 
 ## Demo
 
-`POST /demo/reset` loads the sample workshop (placeholder names and numbers). `POST /demo/simulate-reply` `{ weighingId, decision }` stands in for a WhatsApp tap.
+Only when `DEMO_ENABLED=true`. `POST /demo/reset` loads the sample workshop (placeholder names and numbers). `POST /demo/session` returns `{ accessToken, user }` for its owner. `GET /demo/links` returns signed web paths `{ account, confirm, record, bench }` for its karigar views. `POST /demo/simulate-reply` `{ weighingId, decision, note? }` stands in for a WhatsApp tap.

@@ -36,7 +36,7 @@ The dev server runs on port 3001 because the API's `PUBLIC_WEB_URL` points there
 | `NEXT_PUBLIC_API_URL` | server and client | API base. `/v1` is added if missing. Default `http://localhost:4000`. |
 | `OTTO_FAKE_API` | server | `1` switches to fixtures mode (sample data, in memory). |
 | `OTTO_BENCH_WORKSHOP_ID` | server | Optional. The workshop a bench tablet belongs to when nobody is signed in on it. |
-| `OTTO_SAMPLE_ACCOUNT_PATH`, `OTTO_SAMPLE_CONFIRM_PATH`, `OTTO_SAMPLE_RECORD_PATH` | server | Optional. Sample links on the landing and demo pages. Defaults are the fixtures tokens, so set these when running against the real API. |
+| `OTTO_SAMPLE_ACCOUNT_PATH`, `OTTO_SAMPLE_CONFIRM_PATH`, `OTTO_SAMPLE_RECORD_PATH` | server | Optional overrides. Without them the landing and demo pages use fixtures tokens in fixtures mode, and signed links from the API's `GET /demo/links` otherwise. |
 
 Copy `.env.example` to `.env.local` to set them.
 

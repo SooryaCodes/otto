@@ -149,22 +149,24 @@ export class AgentRunner {
 
   async findAttention(workshopId: string): Promise<Attention[]> {
     const open = await this.lotsService.list(workshopId, { status: 'open' });
-    const ids = open.map((l) => l.id);
+    const recentClosed = (await this.lotsService.list(workshopId, { status: 'closed' })).filter((l) => l.dueDate == null || l.dueDate >= addDays(todayIst(), -60));
+    const all = [...open, ...recentClosed];
+    const ids = all.map((l) => l.id);
     const people = new Map((await this.db.select().from(parties).where(eq(parties.workshopId, workshopId))).map((p) => [p.id, p]));
     const billed = new Set(
       ids.length ? (await this.db.select({ lotId: documents.lotId }).from(documents).where(and(inArray(documents.lotId, ids), eq(documents.kind, 'labour_bill')))).map((d) => d.lotId) : [],
     );
     const out: Attention[] = [];
-    for (const l of open) {
+    for (const l of all) {
       const p = people.get(l.karigar.id);
       const karigar = { id: l.karigar.id, name: l.karigar.name, language: p?.language ?? 'en' };
       const base = { lotId: l.id, lotRef: l.ref, item: l.item, karigar };
-      if ((l.risk === 'late' || l.risk === 'watch') && l.dueDate) {
+      if (l.status === 'open' && (l.risk === 'late' || l.risk === 'watch') && l.dueDate) {
         out.push({ ...base, kind: 'late_or_close', detail: { dueDate: l.dueDate, risk: l.risk, occasionDate: l.occasionDate, suggestedDueDate: this.suggestDue(l.occasionDate, l.dueDate) } });
       }
-      if (l.loss && !billed.has(l.id)) {
+      if (!billed.has(l.id) && (l.loss || l.returnedSoFar?.piece !== '0.000')) {
         const draft = await this.papers.labourBillFor(workshopId, l.id);
-        if (draft) out.push({ ...base, kind: 'unbilled', detail: { netWeight: formatWeight(draft.netMg), invoiceTotal: formatRupees(draft.bill.invoiceTotal), expectedPayment: formatRupees(draft.bill.expectedPayment) } });
+        if (draft && l.status === 'closed') out.push({ ...base, kind: 'unbilled', detail: { netWeight: formatWeight(draft.netMg), invoiceTotal: formatRupees(draft.bill.invoiceTotal), expectedPayment: formatRupees(draft.bill.expectedPayment) } });
       }
       if (l.loss?.verdict === 'near_limit' || l.loss?.verdict === 'over_terms') {
         out.push({ ...base, kind: 'wastage', detail: { loss: l.loss.loss, lossBp: l.loss.lossBp, allowedBp: p?.wastageBp ?? null, verdict: l.loss.verdict } });

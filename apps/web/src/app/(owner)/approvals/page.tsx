@@ -79,7 +79,9 @@ function Draft({ action: a }: { action: AgentAction }) {
       <h2 className="mt-3 text-lg font-semibold">{a.title}</h2>
       <p className="mt-2 text-sm leading-relaxed whitespace-pre-line">{a.body}</p>
       <p className="mt-3 text-xs text-muted-foreground">
-        Drafted by Otto AI · {a.model} · <span className="num">{Math.round(a.confidence * 100)}%</span> sure
+        {a.source === 'lyzr' ? `Drafted by Otto AI${a.model ? ` (${a.model})` : ''}` : a.source === 'simulated' ? 'Drafted from a template (simulated)' : 'Drafted by Otto from rules'}
+        {a.confidence != null ? <> · <span className="num">{a.confidence}%</span> sure</> : null}
+        {a.reason ? ` · ${a.reason}` : null}
         {a.lotId ? (
           <>
             {" · "}

@@ -184,3 +184,55 @@ describe('disputes and records (e2e)', () => {
     expect(rec.body.wastage).toEqual({ lossBp: 61, agreedBp: 250 });
   });
 });
+
+describe('lot closing and sample links (e2e)', () => {
+  let app: INestApplication;
+  let http: ReturnType<typeof request>;
+  let auth: { Authorization: string };
+
+  beforeAll(async () => {
+    app = await createApp();
+    http = request(app.getHttpServer());
+    await http.post('/v1/demo/reset').expect(201);
+    auth = { Authorization: `Bearer ${(await http.post('/v1/demo/session').expect(201)).body.accessToken}` };
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('judges loss only on closed lots', async () => {
+    const open = (await http.get('/v1/lots/lot_demo_1').set(auth).expect(200)).body;
+    expect(open).toMatchObject({ status: 'open', loss: null });
+    const closed = (await http.get('/v1/lots/lot_demo_3').set(auth).expect(200)).body;
+    expect(closed).toMatchObject({ status: 'closed', loss: { loss: '0.362', lossBp: 61, verdict: 'within_terms' } });
+    const board = (await http.get('/v1/board').set(auth).expect(200)).body;
+    const biswajit = board.karigars.find((k: { party: { name: string } }) => k.party.name === 'Biswajit');
+    expect(biswajit.lossVerdict).toBeNull();
+  });
+
+  it('closes a lot by itself when the scrap is confirmed', async () => {
+    const lot = (await http.post('/v1/lots').set(auth).send({ karigarId: 'pty_demo_manoj', item: 'Ring', purityPpt: 916 }).expect(201)).body;
+    const weigh = async (direction: string, kind: string, reading: string, id: string) => {
+      const res = await http.post('/v1/weighings').set(auth)
+        .field('data', JSON.stringify({ lotId: lot.id, direction, kind, phoneReading: reading, capturedAt: new Date().toISOString(), clientId: id }))
+        .attach('photo', Buffer.from(id.repeat(64)), { filename: 's.jpg', contentType: 'image/jpeg' }).expect(201);
+      await http.post('/v1/demo/simulate-reply').send({ weighingId: res.body.id, decision: 'ok' }).expect(201);
+    };
+    await weigh('issue', 'piece', '5.000', 'close-e2e-1');
+    await weigh('return', 'piece', '4.950', 'close-e2e-2');
+    expect((await http.get(`/v1/lots/${lot.id}`).set(auth)).body.status).toBe('open');
+    await weigh('return', 'scrap', '0.040', 'close-e2e-3');
+    const after = (await http.get(`/v1/lots/${lot.id}`).set(auth)).body;
+    expect(after).toMatchObject({ status: 'closed', loss: { loss: '0.010' } });
+  });
+
+  it('hands out signed sample links that work', async () => {
+    const links = (await http.get('/v1/demo/links').expect(200)).body;
+    expect(links.account).toMatch(/^\/a\?t=/);
+    expect(links.record).toMatch(/^\/records\//);
+    await http.get(`/v1/account?t=${links.account.split('t=')[1]}`).expect(200);
+    await http.get(`/v1/records/${links.record.split('/records/')[1]}`).expect(200);
+    if (links.confirm) await http.get(`/v1/confirm/${links.confirm.split('/c/')[1]}`).expect(200);
+  });
+});

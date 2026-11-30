@@ -316,7 +316,7 @@ function seedWeighings(parties: Party[], lots: LotSeed[]): Weighing[] {
       cloudReading: `${s.cloud} g`,
       photoUrl: photo(s.phone),
       status: s.status,
-      cloud: { model: "sample-vision-model", simulated: true, confidence: 0.98 },
+      cloud: { model: "sample-vision-model", simulated: true, confidence: 98 },
       check: { ok: !blocked, findings: s.findings ?? [] },
       findings: s.findings ?? [],
       confirmations,
@@ -419,7 +419,7 @@ function seedSettlements(): Record<string, Settlement[]> {
 }
 
 function seedActions(): AgentAction[] {
-  const base = { status: "pending" as const, model: "otto-ai (sample)" };
+  const base = { status: "pending" as const, model: "otto-ai (sample)", source: "simulated" as const };
   return [
     {
       ...base,
@@ -431,7 +431,7 @@ function seedActions(): AgentAction[] {
       body: "Shafeeq sets the pendant stones from Wed 2 Dec. Biswajit keeps the chain and starts the pendant frame today. The due date, Thu 10 Dec, stays.",
       data: { newDueDate: "2026-12-10", helpers: ["Shafeeq"] },
       createdAt: at("2026-11-30", "08:01"),
-      confidence: 0.82,
+      confidence: 82,
     },
     {
       ...base,
@@ -443,7 +443,7 @@ function seedActions(): AgentAction[] {
       body: "रमेश जी, 6 अंगूठियाँ 28 नवंबर तक देनी थीं। कब तक ला पाएँगे? वॉइस नोट में बताइए।\n\nRamesh, the 6 rings were due on 28 Nov. When can you bring them? Reply with a voice note.",
       data: { language: "hi", channel: "whatsapp", note: "Hindi text is a draft for native-speaker review." },
       createdAt: at("2026-11-30", "08:03"),
-      confidence: 0.91,
+      confidence: 91,
     },
     {
       ...base,
@@ -455,7 +455,7 @@ function seedActions(): AgentAction[] {
       body: "Labour on 61.470 g at ₹200 a gram, less the ₹5,000.00 advance and 1% TDS: ₹7,171.06 to Manoj. Loss was 2.190 g against 1.613 g allowed, so 0.577 g is carried to December. Both sides approve before anything is paid.",
       data: { settlementId: "st-manoj-nov", totalPaise: 717106 },
       createdAt: at("2026-11-30", "08:05"),
-      confidence: 0.88,
+      confidence: 88,
     },
     {
       ...base,
@@ -467,7 +467,7 @@ function seedActions(): AgentAction[] {
       body: "Challan SW/DC/0193: 35.000 g of 22K studs sent to Shafeeq for stone setting. A draft only. Nothing is filed until you approve.",
       data: { challanNo: "SW/DC/0193", weight: "35.000" },
       createdAt: at("2026-11-30", "09:20"),
-      confidence: 0.95,
+      confidence: 95,
     },
     {
       ...base,
@@ -478,7 +478,7 @@ function seedActions(): AgentAction[] {
       body: "A pasted bank SMS shows ₹5,400.00 sent to Shafeeq on 29 Nov. It matches labour bill LB-0042 after TDS. Simulated bank feed.",
       data: { simulated: true, billNo: "LB-0042", amountPaise: 540000 },
       createdAt: at("2026-11-30", "09:45"),
-      confidence: 0.79,
+      confidence: 79,
     },
   ];
 }

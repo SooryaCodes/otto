@@ -327,8 +327,13 @@ export interface AgentAction {
   data: Record<string, unknown> & { simulated?: boolean };
   status: "pending" | "approved" | "rejected" | "sent";
   createdAt: IsoDateTime;
-  model: string;
-  confidence: number;
+  /** Which model wrote it; null for drafts made by rules or templates. */
+  model: string | null;
+  /** 0 to 100 when the model says how sure it is. */
+  confidence: number | null;
+  /** lyzr: written by Otto AI on Lyzr; rule: made by code; simulated: template, demo only. */
+  source?: 'lyzr' | 'rule' | 'simulated';
+  reason?: string | null;
 }
 
 // Disputes, consents, records

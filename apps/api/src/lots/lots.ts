@@ -88,6 +88,7 @@ export class LotsService {
   }
 
   async list(workshopId: string, filter: z.infer<typeof listSchema>) {
+    const allowed = new Map((await this.db.select({ id: parties.id, bp: parties.wastageBp }).from(parties).where(eq(parties.workshopId, workshopId))).map((p) => [p.id, p.bp]));
     const conds = [eq(lots.workshopId, workshopId)];
     if (filter.status) conds.push(eq(lots.status, filter.status));
     if (filter.karigarId) conds.push(eq(lots.karigarId, filter.karigarId));
@@ -98,7 +99,7 @@ export class LotsService {
       .where(and(...conds))
       .orderBy(asc(lots.dueDate), desc(lots.createdAt));
     const locked = await lockedWeighings(this.db, workshopId, { lotIds: rows.map((r) => r.lot.id) });
-    const views = rows.map((r) => this.view(r.lot, r.karigarName, locked.filter((w) => w.lotId === r.lot.id)));
+    const views = rows.map((r) => this.view(r.lot, r.karigarName, locked.filter((w) => w.lotId === r.lot.id), allowed.get(r.lot.karigarId)));
     const order: Record<RiskLevel, number> = { late: 0, watch: 1, on_track: 2 };
     return views.sort((a, b) => order[a.risk] - order[b.risk]);
   }
@@ -148,10 +149,24 @@ export class LotsService {
       status: lot.status,
       issued: formatWeight(loss.issuedMg),
       returned: formatWeight(loss.pieceMg + loss.scrapMg),
-      // Loss means something only once a piece has come back.
-      loss: loss.pieceMg === 0 ? null : { ...lossView(loss), verdict: allowedBp == null ? null : judgeLoss(loss, allowedBp) },
+      // Loss is final, and judged, only once the lot is closed (piece and scrap both back).
+      loss: lot.status !== 'closed' || loss.pieceMg === 0 ? null : { ...lossView(loss), verdict: allowedBp == null ? null : judgeLoss(loss, allowedBp) },
+      returnedSoFar: lot.status === 'closed' ? null : { piece: formatWeight(loss.pieceMg), scrap: formatWeight(loss.scrapMg) },
       risk: lot.status === 'closed' || !lot.dueDate ? ('on_track' as RiskLevel) : riskFor(lot.dueDate, todayIst(), lot.reportedDone || loss.pieceMg > 0),
     };
+  }
+
+  /** Closes a lot: its loss becomes final and is judged against terms. */
+  async close(workshopId: string, lotId: string, by: string, tx?: import('../db/db.module.js').DbOrTx) {
+    const run = async (db: import('../db/db.module.js').DbOrTx) => {
+      const [row] = await db.update(lots).set({ status: 'closed', closedAt: new Date() }).where(and(eq(lots.workshopId, workshopId), eq(lots.id, lotId), eq(lots.status, 'open'))).returning();
+      if (!row) return null;
+      const locked = await lockedWeighings(db, workshopId, { lotIds: [lotId] });
+      const loss = lotLoss(locked);
+      await this.events.append(db, workshopId, { type: 'lot.closed', lotId, data: { ...lossView(loss), by } });
+      return row;
+    };
+    return tx ? run(tx) : this.db.transaction(run);
   }
 
   async openLotIds(workshopId: string) {
@@ -200,6 +215,13 @@ export class LotsController {
   async lotEvents(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     const { events, verify } = await this.events.forLot(user.workshopId, id);
     return { events, verify };
+  }
+
+  @Post('lots/:id/close')
+  async close(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    const row = await this.lotsService.close(user.workshopId, id, user.id);
+    if (!row) throw new AppError('NOT_OPEN', 'This lot is already closed or does not exist');
+    return this.lotsService.get(user.workshopId, id);
   }
 
   @Get('events/verify')

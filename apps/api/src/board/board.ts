@@ -25,13 +25,13 @@ export class BoardService {
     const locked = await lockedWeighings(this.db, workshopId);
     const balances = balancesByParty(locked);
     const openLots = await this.lotsService.list(workshopId, { status: 'open' });
+    const closedLots = new Set((await this.lotsService.list(workshopId, { status: 'closed' })).map((l) => l.id));
     const needsYou = await this.db.$count(agentActions, and(eq(agentActions.workshopId, workshopId), eq(agentActions.status, 'pending')));
 
     const rows = karigars.map((k) => {
       const mine = openLots.filter((l) => l.karigar.id === k.id);
-      // Judge wastage only on lots where a piece has come back.
-      const returnedLots = new Set(locked.filter((w) => w.partyId === k.id && w.direction === 'return' && w.grossMg > 0).map((w) => w.lotId));
-      const lossAll = lotLoss(locked.filter((w) => w.partyId === k.id && returnedLots.has(w.lotId)));
+      // Judge wastage only on closed lots, where the loss is final.
+      const lossAll = lotLoss(locked.filter((w) => w.partyId === k.id && closedLots.has(w.lotId)));
       const nextDue = mine.map((l) => l.dueDate).filter((d): d is string => !!d).sort()[0] ?? null;
       const risk = mine.some((l) => l.risk === 'late') ? 'late' : mine.some((l) => l.risk === 'watch') ? 'watch' : 'on_track';
       return {

@@ -1,7 +1,7 @@
 import { Camera, CheckCheck, Lock, ScanSearch } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { sampleLinks } from "@/lib/demo";
+import { getSampleLinks } from "@/lib/demo";
 
 const steps = [
   { icon: Camera, title: "Photograph", text: "The owner photographs the scale. The phone reads the display." },
@@ -10,7 +10,8 @@ const steps = [
   { icon: Lock, title: "Locked", text: "The entry joins a hash-chained log. Change one gram and the chain breaks." },
 ];
 
-export default function Home() {
+export default async function Home() {
+  const sampleLinks = await getSampleLinks();
   return (
     <main className="grid-bg-dark flex min-h-dvh flex-col text-ivory">
       <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center px-4 py-14 text-center">

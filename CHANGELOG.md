@@ -24,6 +24,10 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 - Docs: `OTTO-AI.md` (how the agent works, its limits, Lyzr set-up), `WHATSAPP.md` (template, webhook).
 
 ### Changed
+- A lot's loss is final and judged only once the lot is closed; confirming the returned scrap closes it (or `POST /lots/:id/close`). Open lots show what has come back so far.
+- The sample workshop hands out signed links to its karigar views (`GET /demo/links`); the web landing and demo pages use them.
+- Drafts say who made them (Otto AI on Lyzr, rules, or a template) and confidence only when a model gives one.
+- `API.md` matches the running API.
 - Scheduler instead of BullMQ for delayed work (ADR 0007).
 
 ### Removed

@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
-import { Body, Controller, HttpStatus, Inject, Injectable, Logger, Module, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpStatus, Inject, Injectable, Logger, Module, Post } from '@nestjs/common';
 import { addDays, formatWeight, planBack } from '@otto/domain';
 import argon2 from 'argon2';
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { AuthModule, AuthService, Public } from '../auth/auth.js';
 import { ENV, type Env } from '../config/env.js';
@@ -14,6 +14,7 @@ import * as s from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
 import { todayIst } from '../lots/lots.js';
 import { FILE_STORE, type FileStore } from '../storage/storage.js';
+import { LinksService } from '../links/links.js';
 import { WeighingsModule } from '../weighings/weighings.js';
 
 export const DEMO_WORKSHOP_ID = 'ws_demo';
@@ -127,6 +128,8 @@ export class DemoService {
     await weigh('lot_demo_3', 'pty_demo_manoj', 'return', 'piece', 57_300, 'locked', 4);
     await weigh('lot_demo_3', 'pty_demo_manoj', 'return', 'scrap', 1_420, 'locked', 5);
     await weigh('lot_demo_4', 'pty_demo_shafeeq', 'issue', 'piece', 4_000, 'pending', 6);
+    await tx.update(s.lots).set({ status: 'closed', closedAt: new Date() }).where(eq(s.lots.id, 'lot_demo_3'));
+    await this.events.append(tx, w, { type: 'lot.closed', lotId: 'lot_demo_3', data: { issued: '59.082', piece: '57.300', scrap: '1.420', loss: '0.362', lossBp: 61, by: 'otto' } });
   }
 }
 
@@ -140,6 +143,7 @@ export class DemoController {
     private readonly demo: DemoService,
     private readonly auth: AuthService,
     private readonly confirmations: ConfirmationsService,
+    private readonly links: LinksService,
   ) {}
 
   private guard() {
@@ -162,6 +166,34 @@ export class DemoController {
     if (!owner) await this.demo.reset();
     const user = { id: 'usr_demo_owner', workshopId: DEMO_WORKSHOP_ID, name: 'Owner', role: 'owner' as const, language: 'en' };
     return { accessToken: this.auth.issueFor(user), user, simulated: true };
+  }
+
+  /** Signed sample links (paths on the web app) so anyone can open a karigar's views in the sample workshop. */
+  @Public()
+  @Get('links')
+  async sampleLinks() {
+    this.guard();
+    const [owner] = await this.db.select().from(s.users).where(eq(s.users.id, 'usr_demo_owner'));
+    if (!owner) await this.demo.reset();
+    const w = DEMO_WORKSHOP_ID;
+    const path = (url: string) => url.replace(this.env.PUBLIC_WEB_URL, '');
+    const [pending] = await this.db
+      .select({ id: s.weighings.id, partyId: s.lots.karigarId })
+      .from(s.weighings)
+      .innerJoin(s.lots, eq(s.lots.id, s.weighings.lotId))
+      .where(and(eq(s.weighings.workshopId, w), eq(s.weighings.status, 'pending')))
+      .limit(1);
+    const until = addDays(todayIst(), 30);
+    const [consent] = await this.db.select().from(s.consents).where(and(eq(s.consents.partyId, 'pty_demo_manoj'), eq(s.consents.viewer, 'Sample Co-operative Bank')));
+    const consentId = consent?.id ?? newId('cns');
+    if (!consent) await this.db.insert(s.consents).values({ id: consentId, partyId: 'pty_demo_manoj', viewer: 'Sample Co-operative Bank', until });
+    return {
+      account: path(this.links.accountUrl(this.links.sign({ kind: 'account', partyId: 'pty_demo_manoj', workshopId: w }, 30))),
+      confirm: pending ? path(this.links.confirmUrl(this.links.sign({ kind: 'confirm', partyId: pending.partyId, weighingId: pending.id, workshopId: w }, 7))) : null,
+      record: path(this.links.recordUrl(this.links.sign({ kind: 'record', partyId: 'pty_demo_manoj', consentId, workshopId: w }, 30))),
+      bench: `/bench?w=${w}`,
+      simulated: true,
+    };
   }
 
   /** Stands in for a WhatsApp tap in the sample workshop only. */

@@ -9,6 +9,7 @@ import { EventsService } from '../events/events.service.js';
 import { LinksService } from '../links/links.js';
 import { MESSENGER, type Messenger } from '../messaging/messenger.js';
 import { purityLabel } from '../messaging/texts.js';
+import { LotsService } from '../lots/lots.js';
 
 export type Via = 'app' | 'whatsapp' | 'link' | 'bench' | 'voice' | 'demo';
 
@@ -33,6 +34,7 @@ export class ConfirmationsService {
     private readonly events: EventsService,
     private readonly links: LinksService,
     @Inject(MESSENGER) private readonly messenger: Messenger,
+    private readonly lots: LotsService,
   ) {}
 
   /** The counterparty for a weighing: the karigar on the lot. */
@@ -97,6 +99,8 @@ export class ConfirmationsService {
           lotId: w.lotId,
           data: { weighingId, weight: formatWeight(w.weightMg!), via: d.via, partyId: d.partyId ?? null, userId: d.userId ?? null },
         });
+        // Scrap is weighed back last: once it is locked, the lot is complete.
+        if (w.direction === 'return' && w.kind === 'scrap') await this.lots.close(w.workshopId, w.lotId, 'otto', tx);
         return locked!;
       }
 

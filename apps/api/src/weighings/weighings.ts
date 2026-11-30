@@ -25,6 +25,7 @@ import { DB, type Db } from '../db/db.module.js';
 import { confirmations, lots, weighings } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
 import { SCALE_READER, type ScaleReader } from '../readers/scale-reader.js';
+import { LotsModule } from '../lots/lots.js';
 import { FILE_STORE, type FileStore } from '../storage/storage.js';
 
 export const weighingDataSchema = z.object({
@@ -215,5 +216,5 @@ export class WeighingsController {
   }
 }
 
-@Module({ controllers: [WeighingsController], providers: [WeighingsService, ConfirmationsService], exports: [WeighingsService, ConfirmationsService] })
+@Module({ imports: [LotsModule], controllers: [WeighingsController], providers: [WeighingsService, ConfirmationsService], exports: [WeighingsService, ConfirmationsService] })
 export class WeighingsModule {}
