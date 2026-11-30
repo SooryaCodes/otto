@@ -12,6 +12,7 @@ import { purityLabel } from '../messaging/texts.js';
 import { partyView } from '../parties/parties.js';
 import { FILE_STORE, type FileStore } from '../storage/storage.js';
 import { SettlementsModule, SettlementsService } from '../settlements/settlements.js';
+import { moneyWithConfirmations } from '../money/money-read.js';
 
 /** The karigar's own account, opened from a signed WhatsApp link. He sees everything about himself and nothing else. */
 @Injectable()
@@ -55,7 +56,9 @@ export class AccountService {
           };
         }),
     );
-    return { party: partyView(party, balance), balance: partyView(party, balance).balance, lots: lotViews, entries, settlements: await this.settlements.forParty(partyId) };
+    // Money he was given, signed or waiting, newest first. He sees every entry about himself.
+    const money = await moneyWithConfirmations(this.db, workshopId, { partyId });
+    return { party: partyView(party, balance), balance: partyView(party, balance).balance, lots: lotViews, entries, settlements: await this.settlements.forParty(partyId), money };
   }
 }
 

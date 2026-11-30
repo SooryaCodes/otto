@@ -6,7 +6,8 @@ import { Public } from '../auth/auth.js';
 import { AppError, notFound } from '../common/errors.js';
 import { newId } from '../common/ids.js';
 import { DB, type Db } from '../db/db.module.js';
-import { consents, disputes, lots, parties, settlements, weighings } from '../db/schema.js';
+import { consents, disputes, lots, parties, settlements, weighings, numberChanges } from '../db/schema.js';
+import { moneyWithConfirmations } from '../money/money-read.js';
 import { EventsService } from '../events/events.service.js';
 import { LinksService } from '../links/links.js';
 import { lockedWeighings } from '../lots/ledger-read.js';
@@ -150,6 +151,8 @@ export class RecordsService {
       disputes: disputeRows.map((d) => ({ id: d.id, weighingId: d.weighingId, reason: d.reason, stage: d.stage, outcome: d.outcome, closedAt: d.closedAt?.toISOString() ?? null })),
       settlements: settlementRows.map((s) => ({ id: s.id, status: s.status, karigarNote: s.karigarNote, sentAt: s.sentAt?.toISOString() ?? null, decidedAt: s.decidedAt?.toISOString() ?? null })),
       consents: (await this.listConsents(workshopId, partyId)).map(({ link: _link, ...c }) => c),
+      money: (await moneyWithConfirmations(this.db, workshopId, { partyId })).map(({ party: _p, ...m }) => m),
+      numberChanges: (await this.db.select().from(numberChanges).where(eq(numberChanges.partyId, partyId)).orderBy(numberChanges.createdAt)).map((c) => ({ id: c.id, from: c.fromNumber, to: c.toNumber, status: c.status, via: c.via, reason: c.reason, createdAt: c.createdAt.toISOString(), decidedAt: c.decidedAt?.toISOString() ?? null })),
       note: 'Entries are hash chained and the workshop must keep them for the period GST law requires, so this is a full copy rather than a deletion.',
     };
   }

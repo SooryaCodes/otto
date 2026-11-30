@@ -9,22 +9,35 @@ import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { ENV, type Env } from '../config/env.js';
 import { AppError, notFound } from '../common/errors.js';
 import { DB, type Db } from '../db/db.module.js';
-import { lots, messages, parties, weighings } from '../db/schema.js';
+import { lots, messages, moneyEntries, parties, weighings } from '../db/schema.js';
 import { LinksService } from '../links/links.js';
-import { parseButtonPayload, verifyMetaSignature } from '../messaging/messenger.js';
+import { parseConfirmPayload, verifyMetaSignature } from '../messaging/messenger.js';
 import { purityLabel } from '../messaging/texts.js';
 import { newId } from '../common/ids.js';
 import { FILE_STORE, type FileStore } from '../storage/storage.js';
 import { WeighingsModule } from '../weighings/weighings.js';
 import { ConfirmationsService } from './confirmations.service.js';
-import { classifyReply } from '@otto/domain';
+import { classifyReply, formatRupees, sameNumber } from '@otto/domain';
+import { MoneyModule, MoneyService } from '../money/money.js';
+import { NumberChangeService } from '../parties/number-change.js';
+import { PartiesModule } from '../parties/parties.js';
 import { AgentModule } from '../agent/agent.js';
 import { AgentActionsService } from '../agent/agent-actions.service.js';
 import { MESSENGER, type Messenger } from '../messaging/messenger.js';
 import { SPEECH, type SpeechToText } from '../speech/speech.js';
 
 const decisionSchema = z.object({ decision: z.enum(['ok', 'problem']), note: z.string().max(500).optional() });
-const benchSchema = z.object({ weighingId: z.string(), partyId: z.string(), pin: z.string().regex(/^[0-9]{4}$/), decision: z.enum(['ok', 'problem']).default('ok') });
+/** Exactly one of weighingId, moneyId or numberChangeId: the bench signs any of the three with his PIN. */
+const benchSchema = z
+  .object({
+    weighingId: z.string().optional(),
+    moneyId: z.string().optional(),
+    numberChangeId: z.string().optional(),
+    partyId: z.string(),
+    pin: z.string().regex(/^[0-9]{4}$/),
+    decision: z.enum(['ok', 'problem']).default('ok'),
+  })
+  .refine((b) => [b.weighingId, b.moneyId, b.numberChangeId].filter(Boolean).length === 1, { message: 'Send exactly one of weighingId, moneyId or numberChangeId' });
 
 @Controller()
 export class ConfirmationsController {
@@ -39,16 +52,20 @@ export class ConfirmationsController {
     private readonly actions: AgentActionsService,
     @Inject(MESSENGER) private readonly messenger: Messenger,
     @Inject(SPEECH) private readonly speech: SpeechToText,
+    private readonly money: MoneyService,
+    private readonly numbers: NumberChangeService,
   ) {}
 
-  /** What the karigar sees when he opens the confirm link. */
+  /** What the karigar sees when he opens the confirm link: a weighing, or money he was given. */
   @Public()
   @Get('confirm/:token')
   async view(@Param('token') token: string) {
-    const claims = this.links.verify(token, 'confirm');
+    const claims = this.links.verifyOneOf(token, ['confirm', 'money']);
+    if (claims.kind === 'money') return this.moneyView(claims);
     const { weighing, lot, party } = await this.confirmations.counterparty(claims.weighingId);
     if (party.id !== claims.partyId) throw new AppError('LINK_INVALID', 'This link is not for you', HttpStatus.FORBIDDEN);
     return {
+      subject: 'weighing' as const,
       party: { id: party.id, name: party.name, language: party.language },
       weighing: {
         id: weighing.id,
@@ -64,25 +81,85 @@ export class ConfirmationsController {
     };
   }
 
+  private async moneyView(claims: { partyId: string; moneyId: string; workshopId: string }) {
+    const { entry, party, workshopName } = await this.money.counterparty(claims.moneyId);
+    if (party.id !== claims.partyId || entry.workshopId !== claims.workshopId) throw new AppError('LINK_INVALID', 'This link is not for you', HttpStatus.FORBIDDEN);
+    return {
+      subject: 'money' as const,
+      party: { id: party.id, name: party.name, language: party.language },
+      money: { id: entry.id, kind: entry.kind, amountPaise: entry.amountPaise, amountText: formatRupees(entry.amountPaise), date: entry.date, note: entry.note, status: entry.status, createdAt: entry.createdAt },
+      workshop: { name: workshopName },
+      accountUrl: this.links.accountUrl(this.links.sign({ kind: 'account', partyId: party.id, workshopId: entry.workshopId }, 90)),
+    };
+  }
+
   @Public()
   @Post('confirm/:token')
   async decide(@Param('token') token: string, @Body({ schema: decisionSchema }) body: z.infer<typeof decisionSchema>) {
-    const claims = this.links.verify(token, 'confirm');
+    const claims = this.links.verifyOneOf(token, ['confirm', 'money']);
+    if (claims.kind === 'money') {
+      const e = await this.money.decide(claims.moneyId, { decision: body.decision, note: body.note ?? null, via: 'link', partyId: claims.partyId });
+      return { id: e.id, status: e.status };
+    }
     const w = await this.confirmations.decide(claims.weighingId, { decision: body.decision, note: body.note ?? null, via: 'link', partyId: claims.partyId });
     return { id: w.id, status: w.status };
   }
 
-  /** A worker at the workshop's bench tablet confirms with a PIN. */
+  private async pinOk(partyId: string, pin: string) {
+    const [p] = await this.db.select().from(parties).where(eq(parties.id, partyId));
+    return !!p?.benchPinHash && (await argon2.verify(p.benchPinHash, pin));
+  }
+
+  /** A worker at the workshop's bench tablet confirms a weighing, money he was given, or his new number, with his PIN. */
   @Public()
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post('bench/confirm')
   async bench(@Body({ schema: benchSchema }) body: z.infer<typeof benchSchema>) {
-    const { party } = await this.confirmations.counterparty(body.weighingId);
+    if (body.moneyId) {
+      const { party } = await this.money.counterparty(body.moneyId);
+      if (party.id !== body.partyId) throw new AppError('WRONG_PERSON', 'This entry is for someone else');
+      if (!(await this.pinOk(body.partyId, body.pin))) throw new AppError('BAD_PIN', 'Wrong PIN', HttpStatus.UNAUTHORIZED);
+      const e = await this.money.decide(body.moneyId, { decision: body.decision, via: 'bench', partyId: body.partyId });
+      return { id: e.id, status: e.status };
+    }
+    if (body.numberChangeId) {
+      const { party } = await this.numbers.get(body.numberChangeId);
+      if (party.id !== body.partyId) throw new AppError('WRONG_PERSON', 'This number change is for someone else');
+      const c = await this.numbers.decide(body.numberChangeId, { via: 'bench', decision: body.decision, pinOk: await this.pinOk(body.partyId, body.pin) }, { partyId: body.partyId });
+      return { id: c.id, status: c.status };
+    }
+    const weighingId = body.weighingId!;
+    const { party } = await this.confirmations.counterparty(weighingId);
     if (party.id !== body.partyId) throw new AppError('WRONG_PERSON', 'This weighing is for someone else');
-    const [p] = await this.db.select().from(parties).where(eq(parties.id, body.partyId));
-    if (!p?.benchPinHash || !(await argon2.verify(p.benchPinHash, body.pin))) throw new AppError('BAD_PIN', 'Wrong PIN', HttpStatus.UNAUTHORIZED);
-    const w = await this.confirmations.decide(body.weighingId, { decision: body.decision, via: 'bench', partyId: body.partyId });
+    if (!(await this.pinOk(body.partyId, body.pin))) throw new AppError('BAD_PIN', 'Wrong PIN', HttpStatus.UNAUTHORIZED);
+    const w = await this.confirmations.decide(weighingId, { decision: body.decision, via: 'bench', partyId: body.partyId });
     return { id: w.id, status: w.status };
+  }
+
+  /** Bench tablet: money entries waiting for a signature, for one workshop. */
+  @Public()
+  @Get('bench/:workshopId/money')
+  async waitingMoney(@Param('workshopId') workshopId: string) {
+    const rows = await this.db
+      .select({ entry: moneyEntries, party: parties })
+      .from(moneyEntries)
+      .innerJoin(parties, eq(parties.id, moneyEntries.partyId))
+      .where(and(eq(moneyEntries.workshopId, workshopId), eq(moneyEntries.status, 'pending')));
+    return rows.map((r) => ({
+      moneyId: r.entry.id,
+      party: { id: r.party.id, name: r.party.name, hasPin: r.party.benchPinHash != null },
+      kind: r.entry.kind,
+      amountPaise: r.entry.amountPaise,
+      amountText: formatRupees(r.entry.amountPaise),
+      date: r.entry.date,
+    }));
+  }
+
+  /** Bench tablet: number changes waiting for the person to confirm with his PIN. Numbers are masked. */
+  @Public()
+  @Get('bench/:workshopId/numbers')
+  waitingNumbers(@Param('workshopId') workshopId: string) {
+    return this.numbers.waitingAtBench(workshopId);
   }
 
   /** Bench tablet: names and weighings waiting, for one workshop. Needs the workshop's bench code. */
@@ -133,22 +210,39 @@ export class ConfirmationsController {
     const msgs = body.entry?.flatMap((e) => e.changes?.flatMap((c) => c.value?.messages ?? []) ?? []) ?? [];
     for (const m of msgs) {
       const payload = m.button?.payload ?? m.interactive?.button_reply?.id;
-      const parsed = payload ? parseButtonPayload(payload) : null;
+      const parsed = payload ? parseConfirmPayload(payload) : null;
       if (!parsed) {
         await this.freeReply(m);
         continue;
       }
-      const { party, weighing } = await this.confirmations.counterparty(parsed.weighingId).catch(() => ({ party: null, weighing: null }));
-      if (!party || !weighing) continue;
-      // The tap must come from the karigar's own number.
-      if (!party.whatsapp || party.whatsapp.replace(/[^0-9]/g, '') !== m.from) {
-        this.log.warn(`tap for ${parsed.weighingId} came from a different number and was ignored`);
+      const target = await this.tapTarget(parsed.subject, parsed.id).catch(() => null);
+      if (!target) continue;
+      // The tap must come from the karigar's own number. For a number change that is the old number,
+      // which is still the one on file until he confirms.
+      if (!sameNumber(target.party.whatsapp, m.from)) {
+        this.log.warn(`tap for ${parsed.id} came from a different number and was ignored`);
         continue;
       }
-      await this.db.insert(messages).values({ id: newId('msg'), workshopId: weighing.workshopId, partyId: party.id, weighingId: weighing.id, direction: 'in', channel: 'whatsapp', body: m.button?.text ?? parsed.decision, providerId: m.id, status: 'received' });
-      await this.confirmations.decide(parsed.weighingId, { decision: parsed.decision, via: 'whatsapp', partyId: party.id });
+      await this.db.insert(messages).values({ id: newId('msg'), workshopId: target.workshopId, partyId: target.party.id, weighingId: parsed.subject === 'weighing' ? parsed.id : null, direction: 'in', channel: 'whatsapp', body: m.button?.text ?? parsed.decision, providerId: m.id, status: 'received' });
+      if (parsed.subject === 'weighing') await this.confirmations.decide(parsed.id, { decision: parsed.decision, via: 'whatsapp', partyId: target.party.id });
+      else if (parsed.subject === 'money') await this.money.decide(parsed.id, { decision: parsed.decision, via: 'whatsapp', partyId: target.party.id });
+      else await this.numbers.decide(parsed.id, { via: 'whatsapp', decision: parsed.decision, fromNumber: m.from }, { partyId: target.party.id }).catch((error: unknown) => this.log.warn(`number change tap for ${parsed.id} ignored: ${error instanceof Error ? error.message : String(error)}`));
     }
     return { ok: true };
+  }
+
+  /** Whom a tap is about, whatever it signs: the person and the workshop. */
+  private async tapTarget(subject: 'weighing' | 'money' | 'number', id: string) {
+    if (subject === 'weighing') {
+      const { party, weighing } = await this.confirmations.counterparty(id);
+      return { party, workshopId: weighing.workshopId };
+    }
+    if (subject === 'money') {
+      const { party, entry } = await this.money.counterparty(id);
+      return { party, workshopId: entry.workshopId };
+    }
+    const { party, change } = await this.numbers.get(id);
+    return { party, workshopId: change.workshopId };
   }
 
   /**
@@ -173,15 +267,22 @@ export class ConfirmationsController {
         }
       }
       await this.db.insert(messages).values({ id: newId('msg'), workshopId: party.workshopId, partyId: party.id, weighingId: null, direction: 'in', channel: 'whatsapp', body: text ?? `[${m.type}]`, providerId: m.id, status: 'received' });
-      const waiting = await this.db
+      const weighingsWaiting = await this.db
         .select({ id: weighings.id, lotId: weighings.lotId })
         .from(weighings)
         .innerJoin(lots, eq(lots.id, weighings.lotId))
         .where(and(eq(lots.karigarId, party.id), eq(weighings.status, 'pending')));
+      // Money he was given waits for him too. A number change does not: only a tap or his PIN decides it.
+      const moneyWaiting = await this.db.select({ id: moneyEntries.id }).from(moneyEntries).where(and(eq(moneyEntries.partyId, party.id), eq(moneyEntries.status, 'pending')));
+      const waiting = [...weighingsWaiting.map((w) => ({ ...w, subject: 'weighing' as const })), ...moneyWaiting.map((e) => ({ id: e.id, lotId: null, subject: 'money' as const }))];
       const intent = classifyReply(text);
       if (waiting.length === 1 && intent !== 'unclear') {
-        if (via === 'voice') await this.confirmations.sendReadBack(waiting[0]!.id, text!, intent);
-        else await this.confirmations.decide(waiting[0]!.id, { decision: intent, via, partyId: party.id, note: text });
+        const only = waiting[0]!;
+        if (only.subject === 'money') {
+          if (via === 'voice') await this.money.sendReadBack(only.id, text!, intent);
+          else await this.money.decide(only.id, { decision: intent, via, partyId: party.id, note: text });
+        } else if (via === 'voice') await this.confirmations.sendReadBack(only.id, text!, intent);
+        else await this.confirmations.decide(only.id, { decision: intent, via, partyId: party.id, note: text });
         continue;
       }
       await this.actions.draft(party.workshopId, {
@@ -190,7 +291,7 @@ export class ConfirmationsController {
         partyId: party.id,
         title: `${party.name} replied${via === 'voice' ? ' by voice' : ''}`,
         body: text ? `"${text}"` : 'A voice note that could not be transcribed.',
-        reason: waiting.length > 1 ? `${waiting.length} weighings are waiting; the reply does not say which` : waiting.length === 0 ? 'Nothing is waiting for this person' : 'The reply is not a clear OK or Problem',
+        reason: waiting.length > 1 ? `${waiting.length} ${moneyWaiting.length ? 'entries' : 'weighings'} are waiting; the reply does not say which` : waiting.length === 0 ? 'Nothing is waiting for this person' : 'The reply is not a clear OK or Problem',
         data: { key: `reply:${m.id}`, messageId: m.id },
         source: 'rule',
       });
@@ -198,7 +299,7 @@ export class ConfirmationsController {
   }
 }
 
-@Module({ imports: [WeighingsModule, AgentModule], controllers: [ConfirmationsController] })
+@Module({ imports: [WeighingsModule, AgentModule, MoneyModule, PartiesModule], controllers: [ConfirmationsController] })
 export class ConfirmationsModule {}
 
 export { notFound };
