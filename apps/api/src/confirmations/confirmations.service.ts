@@ -87,7 +87,7 @@ export class ConfirmationsService {
     try {
       return await this.messenger.sendReadBack({ workshopId: weighing.workshopId, party: { id: party.id, name: party.name, language: party.language, whatsapp: party.whatsapp }, weighingId, body });
     } catch (error) {
-      this.log.warn(`read-back for ${weighingId} failed: ${error instanceof Error ? error.message : error}`);
+      this.log.warn(`read-back for ${weighingId} failed: ${error instanceof Error ? error.message : String(error)}`);
       return null;
     }
   }
@@ -146,7 +146,7 @@ export class ConfirmationsService {
       return disputed!;
     });
     if (lockedNow) {
-      await this.sendReceipt(weighingId).catch((error: unknown) => this.log.warn(`receipt for ${weighingId} failed: ${error instanceof Error ? error.message : error}`));
+      await this.sendReceipt(weighingId).catch((error: unknown) => this.log.warn(`receipt for ${weighingId} failed: ${error instanceof Error ? error.message : String(error)}`));
     }
     return row;
   }

@@ -12,6 +12,11 @@ import { LinksService } from '../links/links.js';
 import { lockedWeighings } from '../lots/ledger-read.js';
 import { todayIst } from '../lots/lots.js';
 
+/** Whole days from now to the end of `until` in India, at least one. */
+function daysUntil(until: string): number {
+  return Math.max(1, Math.ceil((Date.parse(`${until}T23:59:59+05:30`) - Date.now()) / 86_400_000));
+}
+
 const consentSchema = z.object({ viewer: z.string().min(2).max(120), until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) });
 
 /**
@@ -72,23 +77,27 @@ export class RecordsService {
       await tx.insert(consents).values({ id, partyId, viewer: input.viewer, until: input.until });
       await this.events.append(tx, workshopId, { type: 'consent.granted', data: { consentId: id, partyId, viewer: input.viewer, until: input.until } });
     });
-    const days = Math.max(1, Math.ceil((Date.parse(`${input.until}T23:59:59+05:30`) - Date.now()) / 86_400_000));
-    const token = this.links.sign({ kind: 'record', partyId, consentId: id, workshopId }, days);
+    const token = this.links.sign({ kind: 'record', partyId, consentId: id, workshopId }, daysUntil(input.until));
     return { consentId: id, viewer: input.viewer, until: input.until, link: this.links.recordUrl(token) };
   }
 
   /** Everyone the karigar has shared his record with, newest first, and whether each share is still live. */
-  async listConsents(partyId: string) {
+  async listConsents(workshopId: string, partyId: string) {
     const rows = await this.db.select().from(consents).where(eq(consents.partyId, partyId)).orderBy(desc(consents.createdAt));
     const today = todayIst();
-    return rows.map((c) => ({
-      id: c.id,
-      viewer: c.viewer,
-      until: c.until,
-      grantedAt: c.createdAt.toISOString(),
-      revokedAt: c.revokedAt?.toISOString() ?? null,
-      status: c.revokedAt ? 'revoked' : c.until < today ? 'ended' : 'active',
-    }));
+    return rows.map((c) => {
+      const status = c.revokedAt ? ('revoked' as const) : c.until < today ? ('ended' as const) : ('active' as const);
+      return {
+        id: c.id,
+        viewer: c.viewer,
+        until: c.until,
+        grantedAt: c.createdAt.toISOString(),
+        revokedAt: c.revokedAt?.toISOString() ?? null,
+        status,
+        // Links are signed, not stored, so an active share's link is signed again for him to resend.
+        link: status === 'active' ? this.links.recordUrl(this.links.sign({ kind: 'record', partyId, consentId: c.id, workshopId }, daysUntil(c.until))) : null,
+      };
+    });
   }
 
   /** Taking consent back is one tap, like giving it. The record link stops working at once. */
@@ -140,7 +149,7 @@ export class RecordsService {
       })),
       disputes: disputeRows.map((d) => ({ id: d.id, weighingId: d.weighingId, reason: d.reason, stage: d.stage, outcome: d.outcome, closedAt: d.closedAt?.toISOString() ?? null })),
       settlements: settlementRows.map((s) => ({ id: s.id, status: s.status, karigarNote: s.karigarNote, sentAt: s.sentAt?.toISOString() ?? null, decidedAt: s.decidedAt?.toISOString() ?? null })),
-      consents: await this.listConsents(partyId),
+      consents: (await this.listConsents(workshopId, partyId)).map(({ link: _link, ...c }) => c),
       note: 'Entries are hash chained and the workshop must keep them for the period GST law requires, so this is a full copy rather than a deletion.',
     };
   }
@@ -179,7 +188,7 @@ export class RecordsController {
   @Get('account/consents')
   consents(@Query('t') token: string) {
     const claims = this.recordsLinks(token);
-    return this.records.listConsents(claims.partyId);
+    return this.records.listConsents(claims.workshopId, claims.partyId);
   }
 
   @Public()

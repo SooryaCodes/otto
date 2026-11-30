@@ -209,10 +209,14 @@ describe('disputes and records (e2e)', () => {
     // He sees who he shared with, and can take it back in one tap.
     const list = await http.get(`/v1/account/consents?t=${accountToken}`).expect(200);
     expect(list.body.find((c: { id: string }) => c.id === grant.body.consentId)).toMatchObject({ viewer: 'Sample Co-operative Bank', status: 'active' });
+    const relink = list.body.find((c: { id: string }) => c.id === grant.body.consentId).link.split('/records/')[1];
+    await http.get(`/v1/records/${relink}`).expect(200);
     await http.post(`/v1/account/consents/${grant.body.consentId}/revoke?t=${accountToken}`).expect(201);
     await http.get(`/v1/records/${token}`).expect(403);
     const after = await http.get(`/v1/account/consents?t=${accountToken}`).expect(200);
     expect(after.body.find((c: { id: string }) => c.id === grant.body.consentId).status).toBe('revoked');
+    expect(after.body.find((c: { id: string }) => c.id === grant.body.consentId).link).toBeNull();
+    await http.get(`/v1/records/${relink}`).expect(403);
     await http.post(`/v1/account/consents/cns_nope/revoke?t=${accountToken}`).expect(404);
 
     // A copy of everything held about him.

@@ -164,7 +164,7 @@ export class PartiesService {
       }
       return r!;
     });
-    await this.tell(workshopId, row, before, changes).catch((error: unknown) => this.log.warn(`change notice for ${id} failed: ${error instanceof Error ? error.message : error}`));
+    await this.tell(workshopId, row, before, changes).catch((error: unknown) => this.log.warn(`change notice for ${id} failed: ${error instanceof Error ? error.message : String(error)}`));
     return partyView(row);
   }
 
@@ -182,9 +182,9 @@ export class PartiesService {
     const lines: string[] = [];
     if (changes.wastageBp) lines.push(`wastage ${pct(changes.wastageBp.from)} → ${pct(changes.wastageBp.to)}`);
     if (changes.labourPaisePerGram) lines.push(`labour ${rupees(changes.labourPaisePerGram.from)} → ${rupees(changes.labourPaisePerGram.to)}`);
-    if (changes.paymentDays) lines.push(`payment ${changes.paymentDays.from} → ${changes.paymentDays.to} days`);
+    if (changes.paymentDays) lines.push(`payment ${String(changes.paymentDays.from)} → ${String(changes.paymentDays.to)} days`);
     if (changes.scaleGapMg) lines.push(`scale gap ${Number(changes.scaleGapMg.from) / 1000} → ${Number(changes.scaleGapMg.to) / 1000} g`);
-    if (changes.purityPpt) lines.push(`purity ${changes.purityPpt.from} → ${changes.purityPpt.to}`);
+    if (changes.purityPpt) lines.push(`purity ${String(changes.purityPpt.from)} → ${String(changes.purityPpt.to)}`);
     if (changes.wastageIsWage) lines.push(`wastage as wage ${changes.wastageIsWage.from ? 'yes' : 'no'} → ${changes.wastageIsWage.to ? 'yes' : 'no'}`);
     if (lines.length && after.whatsapp) await this.messenger.sendText(workshopId, who(after.whatsapp), termsChangedText(after.language, name, lines));
   }
