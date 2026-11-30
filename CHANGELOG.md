@@ -5,6 +5,7 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 ## [Unreleased]
 
 ### Added
+- API: a karigar can list everyone he shared his record with, take a share back in one tap (`consent.revoked` event, the link stops at once) and download a copy of everything held about him (`GET /v1/account/export`).
 - Workshop settings (`GET`/`PATCH /workshop`): details for papers and the scale profile (2 or 3 decimals, capacity), which the Checker now uses for every weighing; recent weighings list (`GET /weighings`).
 - Monorepo layout: `apps/api` (NestJS), `apps/web` (Next.js), `apps/android` (Kotlin), `packages/domain` (shared rules), `eval/` (scale reading accuracy).
 - Engineering docs: architecture, decision records, learnings, contributing guide, API contract, mobile and web specs.

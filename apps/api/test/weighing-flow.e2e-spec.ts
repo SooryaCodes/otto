@@ -189,6 +189,23 @@ describe('disputes and records (e2e)', () => {
     const rec = await http.get(`/v1/records/${token}`).expect(200);
     expect(rec.body).toMatchObject({ party: { name: 'Manoj' }, goldHandled: '59.082', lotsDelivered: 1, lenderConnection: { simulated: true }, consent: { viewer: 'Sample Co-operative Bank' } });
     expect(rec.body.wastage).toEqual({ lossBp: 61, agreedBp: 250 });
+
+    // He sees who he shared with, and can take it back in one tap.
+    const list = await http.get(`/v1/account/consents?t=${accountToken}`).expect(200);
+    expect(list.body.find((c: { id: string }) => c.id === grant.body.consentId)).toMatchObject({ viewer: 'Sample Co-operative Bank', status: 'active' });
+    await http.post(`/v1/account/consents/${grant.body.consentId}/revoke?t=${accountToken}`).expect(201);
+    await http.get(`/v1/records/${token}`).expect(403);
+    const after = await http.get(`/v1/account/consents?t=${accountToken}`).expect(200);
+    expect(after.body.find((c: { id: string }) => c.id === grant.body.consentId).status).toBe('revoked');
+    await http.post(`/v1/account/consents/cns_nope/revoke?t=${accountToken}`).expect(404);
+
+    // A copy of everything held about him.
+    const exp = await http.get(`/v1/account/export?t=${accountToken}`).expect(200);
+    expect(exp.body.party).toMatchObject({ name: 'Manoj', type: 'karigar' });
+    expect(exp.body.lots.length).toBeGreaterThan(0);
+    expect(exp.body.weighings.every((w: { weight: string | null }) => w.weight === null || /^\d+\.\d{3}$/.test(w.weight))).toBe(true);
+    expect(exp.body.consents.some((c: { status: string }) => c.status === 'revoked')).toBe(true);
+    await http.get('/v1/account/export?t=bad').expect(401);
   });
 });
 

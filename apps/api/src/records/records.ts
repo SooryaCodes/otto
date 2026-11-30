@@ -1,12 +1,12 @@
 import { Body, Controller, Get, HttpStatus, Inject, Injectable, Module, Param, Post, Query } from '@nestjs/common';
 import { formatWeight, lotLoss } from '@otto/domain';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { Public } from '../auth/auth.js';
 import { AppError, notFound } from '../common/errors.js';
 import { newId } from '../common/ids.js';
 import { DB, type Db } from '../db/db.module.js';
-import { consents, disputes, lots, parties, weighings } from '../db/schema.js';
+import { consents, disputes, lots, parties, settlements, weighings } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
 import { LinksService } from '../links/links.js';
 import { lockedWeighings } from '../lots/ledger-read.js';
@@ -77,6 +77,74 @@ export class RecordsService {
     return { consentId: id, viewer: input.viewer, until: input.until, link: this.links.recordUrl(token) };
   }
 
+  /** Everyone the karigar has shared his record with, newest first, and whether each share is still live. */
+  async listConsents(partyId: string) {
+    const rows = await this.db.select().from(consents).where(eq(consents.partyId, partyId)).orderBy(desc(consents.createdAt));
+    const today = todayIst();
+    return rows.map((c) => ({
+      id: c.id,
+      viewer: c.viewer,
+      until: c.until,
+      grantedAt: c.createdAt.toISOString(),
+      revokedAt: c.revokedAt?.toISOString() ?? null,
+      status: c.revokedAt ? 'revoked' : c.until < today ? 'ended' : 'active',
+    }));
+  }
+
+  /** Taking consent back is one tap, like giving it. The record link stops working at once. */
+  async revoke(workshopId: string, partyId: string, consentId: string) {
+    const [c] = await this.db.select().from(consents).where(and(eq(consents.id, consentId), eq(consents.partyId, partyId)));
+    if (!c) throw notFound('Consent');
+    if (c.revokedAt) return { id: c.id, status: 'revoked' as const, revokedAt: c.revokedAt.toISOString() };
+    const now = new Date();
+    await this.db.transaction(async (tx) => {
+      await tx.update(consents).set({ revokedAt: now }).where(eq(consents.id, consentId));
+      await this.events.append(tx, workshopId, { type: 'consent.revoked', data: { consentId, partyId, viewer: c.viewer } });
+    });
+    return { id: c.id, status: 'revoked' as const, revokedAt: now.toISOString() };
+  }
+
+  /**
+   * A copy of everything the workshop holds about this person: profile, lots, weighings, disputes,
+   * settlements and shares. Weights are strings with three decimals.
+   */
+  async export(workshopId: string, partyId: string) {
+    const [party] = await this.db.select().from(parties).where(and(eq(parties.workshopId, workshopId), eq(parties.id, partyId)));
+    if (!party) throw notFound('Record');
+    const lotRows = await this.db.select().from(lots).where(and(eq(lots.workshopId, workshopId), eq(lots.karigarId, partyId))).orderBy(lots.createdAt);
+    const lotIds = lotRows.map((l) => l.id);
+    const weighingRows = lotIds.length ? await this.db.select().from(weighings).where(inArray(weighings.lotId, lotIds)).orderBy(weighings.capturedAt) : [];
+    const weighingIds = weighingRows.map((w) => w.id);
+    const disputeRows = weighingIds.length ? await this.db.select().from(disputes).where(inArray(disputes.weighingId, weighingIds)) : [];
+    const settlementRows = await this.db.select().from(settlements).where(and(eq(settlements.workshopId, workshopId), eq(settlements.partyId, partyId)));
+    return {
+      exportedAt: new Date().toISOString(),
+      party: {
+        name: party.name,
+        type: party.type,
+        language: party.language,
+        whatsapp: party.whatsapp,
+        terms: { wastageBp: party.wastageBp, labourPaisePerGram: party.labourPaisePerGram, paymentDays: party.paymentDays, purityPpt: party.purityPpt },
+      },
+      lots: lotRows.map((l) => ({ id: l.id, ref: l.ref, item: l.item, metal: l.metal, purityPpt: l.purityPpt, dueDate: l.dueDate, status: l.status, createdAt: l.createdAt.toISOString() })),
+      weighings: weighingRows.map((w) => ({
+        id: w.id,
+        lotId: w.lotId,
+        direction: w.direction,
+        kind: w.kind,
+        weight: w.weightMg === null ? null : formatWeight(w.weightMg),
+        status: w.status,
+        photoHash: w.photoHash,
+        capturedAt: w.capturedAt.toISOString(),
+        lockedAt: w.lockedAt?.toISOString() ?? null,
+      })),
+      disputes: disputeRows.map((d) => ({ id: d.id, weighingId: d.weighingId, reason: d.reason, stage: d.stage, outcome: d.outcome, closedAt: d.closedAt?.toISOString() ?? null })),
+      settlements: settlementRows.map((s) => ({ id: s.id, status: s.status, karigarNote: s.karigarNote, sentAt: s.sentAt?.toISOString() ?? null, decidedAt: s.decidedAt?.toISOString() ?? null })),
+      consents: await this.listConsents(partyId),
+      note: 'Entries are hash chained and the workshop must keep them for the period GST law requires, so this is a full copy rather than a deletion.',
+    };
+  }
+
   async view(token: string) {
     const claims = this.links.verify(token, 'record');
     const [c] = await this.db.select().from(consents).where(and(eq(consents.id, claims.consentId), isNull(consents.revokedAt)));
@@ -105,6 +173,28 @@ export class RecordsController {
   mine(@Query('t') token: string) {
     const claims = this.recordsLinks(token);
     return this.records.summary(claims.workshopId, claims.partyId);
+  }
+
+  @Public()
+  @Get('account/consents')
+  consents(@Query('t') token: string) {
+    const claims = this.recordsLinks(token);
+    return this.records.listConsents(claims.partyId);
+  }
+
+  @Public()
+  @Post('account/consents/:id/revoke')
+  revoke(@Query('t') token: string, @Param('id') id: string) {
+    const claims = this.recordsLinks(token);
+    return this.records.revoke(claims.workshopId, claims.partyId, id);
+  }
+
+  /** "Download my data": everything held about this person, as JSON. */
+  @Public()
+  @Get('account/export')
+  export(@Query('t') token: string) {
+    const claims = this.recordsLinks(token);
+    return this.records.export(claims.workshopId, claims.partyId);
   }
 
   @Public()

@@ -119,6 +119,9 @@ Owner and staff send `Authorization: Bearer <token>`. Karigars never log in: the
 | POST | /account/settlements/:id | karigar (`?t=`) | `{ decision: 'approve'\|'question', note? }` | Settlement (only when sent to him) |
 | GET | /account/record | karigar (`?t=`) | | his record summary |
 | POST | /account/consents | karigar (`?t=`) | `{ viewer, until }` | `{ consentId, link }` (only he can share) |
+| GET | /account/consents | karigar (`?t=`) | | `[{ id, viewer, until, grantedAt, revokedAt, status: active \| ended \| revoked }]` |
+| POST | /account/consents/:id/revoke | karigar (`?t=`) | | `{ id, status: 'revoked', revokedAt }`; the record link returns 403 from then on |
+| GET | /account/export | karigar (`?t=`) | | everything held about him: `{ party, lots, weighings, disputes, settlements, consents }` as JSON |
 | GET | /records/:token | lender | | `{ party, goldHandled, lotsDelivered, onTimePercent, wastage, disputes, since, consent, lenderConnection: { simulated: true } }` |
 
 ## Demo
