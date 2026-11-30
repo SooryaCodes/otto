@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronDown } from "lucide-react";
+import { ArrowLeft, ChevronDown, FileDown } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -85,6 +85,18 @@ export default async function LotPage({ params }: PageProps<"/lots/[id]">) {
       </div>
 
       <Replay events={chain.events} server={chain.verify} />
+
+      <a
+        href={`/lots/${encodeURIComponent(lot.id)}/evidence`}
+        download
+        className="flex items-center gap-4 rounded-[20px] bg-surface p-5 hover:bg-surface-2 sm:p-6"
+      >
+        <FileDown className="size-5 shrink-0 text-gold-deep" aria-hidden />
+        <span className="min-w-0">
+          <span className="block font-semibold">Download evidence file</span>
+          <span className="block text-sm text-ink-2">The lot, its photo hashes and its chain, with a SHA-256 anyone can check.</span>
+        </span>
+      </a>
     </div>
   );
 }

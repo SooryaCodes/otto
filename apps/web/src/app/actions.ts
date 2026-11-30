@@ -160,3 +160,42 @@ export async function logout(): Promise<void> {
   (await cookies()).delete(DEMO_COOKIE);
   redirect("/login");
 }
+
+// Karigar: who sees his record
+
+/** The date `months` from today in India, as YYYY-MM-DD. */
+function monthsFromToday(months: number): string {
+  const d = new Date(Date.now() + 5.5 * 3_600_000);
+  d.setUTCMonth(d.getUTCMonth() + months);
+  return d.toISOString().slice(0, 10);
+}
+
+export async function shareRecord(t: string, form: FormData): Promise<void> {
+  const viewer = text(form, "viewer").slice(0, 120);
+  const months = [1, 3, 6].includes(Number(text(form, "months"))) ? Number(text(form, "months")) : 3;
+  const lang = text(form, "lang");
+  let failed: string | null = null;
+  if (viewer.length < 2) {
+    failed = "VIEWER";
+  } else {
+    try {
+      await getApi().grantConsent(t, { viewer, until: monthsFromToday(months) });
+    } catch (error) {
+      failed = errorCode(error);
+    }
+  }
+  revalidatePath("/a");
+  redirect(`${withLang(`/a?t=${encodeURIComponent(t)}${failed ? `&error=${failed}` : ""}`, lang)}#record`);
+}
+
+export async function stopSharing(t: string, consentId: string, form: FormData): Promise<void> {
+  const lang = text(form, "lang");
+  let failed: string | null = null;
+  try {
+    await getApi().revokeConsent(t, consentId);
+  } catch (error) {
+    failed = errorCode(error);
+  }
+  revalidatePath("/a");
+  redirect(`${withLang(`/a?t=${encodeURIComponent(t)}${failed ? `&error=${failed}` : ""}`, lang)}#record`);
+}

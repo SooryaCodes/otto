@@ -340,6 +340,26 @@ export interface AgentAction {
 
 // Disputes, consents, records
 
+/** GET /account/consents: everyone the karigar shared his record with. */
+export interface Consent {
+  id: string;
+  viewer: string;
+  until: IsoDate;
+  grantedAt: string;
+  revokedAt: string | null;
+  status: "active" | "ended" | "revoked";
+  /** The record link for an active share, signed again so he can resend it. */
+  link: string | null;
+}
+
+/** POST /account/consents. */
+export interface ConsentGrant {
+  consentId: string;
+  viewer: string;
+  until: IsoDate;
+  link: string;
+}
+
 export interface Dispute {
   id: string;
   weighingId: string;

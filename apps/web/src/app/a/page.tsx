@@ -1,6 +1,7 @@
-import { Lock } from "lucide-react";
+import { Download, Lock } from "lucide-react";
 import type { Metadata } from "next";
-import { decideSettlement } from "@/app/actions";
+import { headers } from "next/headers";
+import { decideSettlement, shareRecord, stopSharing } from "@/app/actions";
 import { Dual, dualInline } from "@/components/otto/dual";
 import { Grams } from "@/components/otto/grams";
 import { LangSwitcher } from "@/components/otto/lang-switcher";
@@ -9,7 +10,7 @@ import { ScalePhoto } from "@/components/otto/scale-photo";
 import { Status } from "@/components/otto/status";
 import { pickLocale, type Locale } from "@/i18n/locales";
 import { translators, type Translators } from "@/i18n/server";
-import { ApiError, getApi, type AccountEntry, type Settlement } from "@/lib/api";
+import { ApiError, getApi, type AccountEntry, type Consent, type Settlement } from "@/lib/api";
 import { formatDay, karat } from "@/lib/format";
 import { riskTone, statusTone } from "@/lib/labels";
 import { load } from "@/lib/load";
@@ -44,6 +45,8 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
   const waiting = account.settlements.filter((s) => s.status === "pending");
   const settled = account.settlements.filter((s) => s.status !== "pending");
   const errorCode = typeof sp.error === "string" ? sp.error : null;
+  const shares = await load(() => getApi().listConsents(token));
+  const origin = await siteOrigin();
 
   return (
     <main lang={locale} className="mx-auto w-full max-w-md px-5 pb-16">
@@ -137,7 +140,154 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
           </ul>
         </Section>
       ) : null}
+
+      <MyRecord token={token} locale={locale} shares={shares.ok ? shares.data : []} origin={origin} t={t} gloss={gloss} />
     </main>
+  );
+}
+
+/** The site's own origin, so a share link sent on WhatsApp is a full URL. */
+async function siteOrigin(): Promise<string> {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3001";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  return `${proto}://${host}`;
+}
+
+/**
+ * His record: share it with one viewer until a date, see who has it, stop a share in one tap,
+ * and download everything the workshop keeps about him. Works without JavaScript.
+ */
+function MyRecord({
+  token,
+  locale,
+  shares,
+  origin,
+  t,
+  gloss,
+}: {
+  token: string;
+  locale: Locale;
+  shares: Consent[];
+  origin: string;
+  t: T;
+  gloss: (key: Parameters<T>[0]) => string | null;
+}) {
+  const active = shares.filter((s) => s.status === "active");
+  const earlier = shares.filter((s) => s.status !== "active");
+  const share = shareRecord.bind(null, token);
+  const absolute = (link: string) => (link.startsWith("/") ? `${origin}${link}` : link);
+  return (
+    <section aria-labelledby="record" className="mt-8">
+      <h2 id="record" className="mb-1 text-lg font-semibold">
+        {dualInline(t("record.title"), gloss("record.title"))}
+      </h2>
+      <p className="mb-4 text-[15px] text-ink-2">{t("record.why")}</p>
+
+      {active.length > 0 ? (
+        <ul className="space-y-3">
+          {active.map((s) => (
+            <li key={s.id} className="rounded-[20px] bg-surface p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-lg font-semibold">{s.viewer}</p>
+                  <p className="text-sm text-ink-2">{t("record.until", { date: formatDay(s.until, locale) })}</p>
+                </div>
+                <Status tone="good">{t("record.status.active")}</Status>
+              </div>
+              <div className="mt-4 flex flex-col gap-2">
+                {s.link ? (
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(t("record.whatsappText", { link: absolute(s.link) }))}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex min-h-12 items-center justify-center rounded-full bg-surface-2 px-5 font-semibold hover:bg-surface-3"
+                  >
+                    {t("record.sendWhatsApp")}
+                  </a>
+                ) : null}
+                <form action={stopSharing.bind(null, token, s.id)}>
+                  <input type="hidden" name="lang" value={locale} />
+                  <button className="flex min-h-12 w-full items-center justify-center rounded-full px-5 font-semibold text-bad hover:bg-surface-2">
+                    {t("record.stop")}
+                  </button>
+                </form>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="rounded-[20px] bg-surface p-5 text-ink-2">{t("record.none")}</p>
+      )}
+
+      <details className="group mt-3 rounded-[20px] bg-surface">
+        <summary className="flex min-h-14 cursor-pointer items-center justify-center rounded-[20px] px-5 text-center text-lg font-semibold text-gold-deep hover:bg-surface-2">
+          {dualInline(t("record.share"), gloss("record.share"))}
+        </summary>
+        <form action={share} className="space-y-4 px-5 pb-5">
+          <input type="hidden" name="lang" value={locale} />
+          <label className="block">
+            <span className="text-sm text-ink-2">{t("record.viewer")}</span>
+            <input
+              name="viewer"
+              required
+              minLength={2}
+              maxLength={120}
+              autoComplete="off"
+              placeholder={t("record.viewerPlaceholder")}
+              className="mt-1.5 h-13 w-full rounded-[14px] bg-surface-2 px-4 text-base placeholder:text-ink-3"
+            />
+          </label>
+          <fieldset>
+            <legend className="text-sm text-ink-2">{t("record.months")}</legend>
+            <div className="mt-1.5 grid grid-cols-3 gap-2">
+              {(["1", "3", "6"] as const).map((m) => (
+                <label key={m} className="cursor-pointer">
+                  <input type="radio" name="months" value={m} defaultChecked={m === "3"} className="peer sr-only" />
+                  <span className="flex h-12 items-center justify-center rounded-full bg-surface-2 text-[15px] font-medium peer-checked:bg-ink peer-checked:text-ground peer-focus-visible:ring-2 peer-focus-visible:ring-gold">
+                    {t(`record.m${m}`)}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <button className="min-h-14 w-full rounded-full bg-ink px-5 py-3 text-lg font-semibold text-ground active:translate-y-px">
+            {t("record.send")}
+          </button>
+        </form>
+      </details>
+
+      {earlier.length > 0 ? (
+        <details className="mt-3">
+          <summary className="flex min-h-12 cursor-pointer items-center justify-center rounded-full px-5 text-[15px] text-ink-2 hover:bg-surface">
+            {t("record.earlier", { n: earlier.length })}
+          </summary>
+          <ul className="mt-2 rounded-[20px] bg-surface p-2">
+            {earlier.map((s) => (
+              <li key={s.id} className="flex min-h-14 items-center justify-between gap-3 rounded-[14px] px-3 py-2">
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{s.viewer}</p>
+                  <p className="text-sm text-ink-2">{t("record.until", { date: formatDay(s.until, locale) })}</p>
+                </div>
+                <Status tone="quiet">{t(`record.status.${s.status}`)}</Status>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+
+      <a
+        href={`/a/export?t=${encodeURIComponent(token)}`}
+        className="mt-6 flex items-center gap-4 rounded-[20px] bg-surface p-5 hover:bg-surface-2"
+        download
+      >
+        <Download className="size-5 shrink-0 text-gold-deep" aria-hidden />
+        <span className="min-w-0">
+          <span className="block font-semibold">{t("record.download")}</span>
+          <span className="block text-sm text-ink-2">{t("record.downloadWhy")}</span>
+        </span>
+      </a>
+    </section>
   );
 }
 

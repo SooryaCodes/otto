@@ -12,6 +12,7 @@
 import {
   appendEvent,
   balancesByParty,
+  canonicalJson,
   formatWeight,
   judgeLoss,
   lotLoss,
@@ -31,6 +32,7 @@ import type {
   BoardRow,
   Confirmation,
   ConfirmView,
+  Consent,
   Decision,
   DecisionResult,
   Finding,
@@ -82,7 +84,7 @@ interface Store {
   chains: Record<string, ChainedEvent[]>;
   confirmTokens: Record<string, string>;
   accountTokens: Record<string, string>;
-  recordTokens: Record<string, { partyId: string; viewer: string; until: string; ended?: boolean }>;
+  recordTokens: Record<string, { partyId: string; viewer: string; until: string; ended?: boolean; grantedAt?: string; revokedAt?: string }>;
   settlements: Record<string, Settlement[]>;
   owedPaise: Record<string, number>;
   lossVerdictByParty: Record<string, LossVerdict | null>;
@@ -648,6 +650,20 @@ function toLotDetail(s: Store, seedLot: LotSeed): LotDetail {
   };
 }
 
+function consentOf(token: string, r: Store["recordTokens"][string]): Consent {
+  const today = new Date().toISOString().slice(0, 10);
+  const status = r.revokedAt ? "revoked" : r.ended || r.until < today ? "ended" : "active";
+  return {
+    id: token,
+    viewer: r.viewer,
+    until: r.until,
+    grantedAt: r.grantedAt ?? "2026-11-01T10:00:00.000Z",
+    revokedAt: r.revokedAt ?? null,
+    status,
+    link: status === "active" ? `/records/${token}` : null,
+  };
+}
+
 function entriesFor(s: Store, partyId: string): AccountEntry[] {
   return s.weighings
     .filter((w) => w.status !== "blocked")
@@ -785,6 +801,26 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
       const v = verifyChain(events);
       return { events, verify: v.ok ? { ok: true, length: v.length } : { ok: false, brokenAtSeq: v.brokenAtSeq, reason: v.reason } };
     },
+    async getLotEvidence(id) {
+      const lot = await this.getLot(id);
+      const chain = await this.getLotEvents(id);
+      const record = JSON.parse(
+        JSON.stringify({
+          lot: { id: lot.id, ref: lot.ref, item: lot.item, karigar: lot.karigar, purityPpt: lot.purityPpt, status: lot.status, issued: lot.issued, returned: lot.returned, loss: lot.loss },
+          weighings: lot.weighings.map((w) => ({ id: w.id, direction: w.direction, kind: w.kind, weight: w.weight, status: w.status, confirmations: w.confirmations })),
+          events: chain.events.map((e) => ({ seq: e.seq, prevHash: e.prevHash, hash: e.hash, payload: e.payload })),
+        }),
+      ) as unknown;
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonicalJson(record)));
+      const recordSha256 = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+      return {
+        format: "otto-evidence/1",
+        generatedAt: new Date().toISOString(),
+        record,
+        integrity: { algorithm: "SHA-256", recordSha256, workshopChain: { verify: chain.verify } },
+        producedFrom: "Sample data in the web's fixtures mode.",
+      };
+    },
 
     async getWeighing(id) {
       const w = store().weighings.find((x) => x.id === id);
@@ -857,6 +893,50 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
         settlements: s.settlements[partyId] ?? [],
       };
       return account;
+    },
+    async listConsents(t) {
+      const s = store();
+      const partyId = s.accountTokens[t];
+      if (!partyId) throw new ApiError(401, "LINK_INVALID", "This link is not valid");
+      return Object.entries(s.recordTokens)
+        .filter(([, r]) => r.partyId === partyId)
+        .map(([token, r]) => consentOf(token, r))
+        .sort((a, b) => b.grantedAt.localeCompare(a.grantedAt));
+    },
+    async grantConsent(t, body) {
+      const s = store();
+      const partyId = s.accountTokens[t];
+      if (!partyId) throw new ApiError(401, "LINK_INVALID", "This link is not valid");
+      if (body.until <= new Date().toISOString().slice(0, 10)) throw new ApiError(400, "BAD_DATE", "The end date must be after today");
+      const token = `demo-record-${Math.random().toString(36).slice(2, 10)}`;
+      s.recordTokens[token] = { partyId, viewer: body.viewer, until: body.until, grantedAt: new Date().toISOString() };
+      return { consentId: token, viewer: body.viewer, until: body.until, link: `/records/${token}` };
+    },
+    async revokeConsent(t, id) {
+      const s = store();
+      const partyId = s.accountTokens[t];
+      const r = s.recordTokens[id];
+      if (!partyId || !r || r.partyId !== partyId) throw new ApiError(404, "NOT_FOUND", "Consent not found");
+      r.ended = true;
+      r.revokedAt ??= new Date().toISOString();
+      return consentOf(id, r);
+    },
+    async exportAccount(t) {
+      const s = store();
+      const partyId = s.accountTokens[t];
+      if (!partyId) throw new ApiError(401, "LINK_INVALID", "This link is not valid");
+      const p = party(s, partyId);
+      return {
+        exportedAt: new Date().toISOString(),
+        party: { name: p.name, type: p.type, language: p.language, whatsapp: p.whatsapp, terms: p.terms },
+        lots: s.lots.filter((l) => l.karigarId === partyId).map((l) => toLot(s, l)),
+        weighings: entriesFor(s, partyId),
+        settlements: s.settlements[partyId] ?? [],
+        consents: Object.entries(s.recordTokens)
+          .filter(([, r]) => r.partyId === partyId)
+          .map(([token, r]) => ({ ...consentOf(token, r), link: undefined })),
+        note: "Sample data.",
+      };
     },
     async decideSettlement(t, id, body) {
       const s = store();

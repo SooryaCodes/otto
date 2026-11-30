@@ -5,6 +5,7 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 ## [Unreleased]
 
 ### Added
+- Web: the karigar's account has a My record section in five languages. He shares his record with a bank or a person for 1, 3 or 6 months, sends the link on WhatsApp, stops a share in one tap, sees earlier shares and downloads his data. The owner's lot page downloads the evidence file.
 - Evidence export for a lot (`GET /v1/lots/:id/evidence`): the lot, each weighing with its photo hash and confirmations, and its chained events, with the SHA-256 of the record and the head of the workshop chain. Anyone can recompute the hash; it gives the hash value and algorithm a section 63(4) certificate needs.
 - A receipt after every lock: the karigar gets a short message in his language with what was locked and the pure gold he now holds.
 - `docs/research/IMPROVEMENTS.md`: what to build next, ranked by value for effort, with sources.

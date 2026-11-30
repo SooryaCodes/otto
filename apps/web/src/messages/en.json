@@ -67,7 +67,32 @@
     "confirmedBy": "OK from {names}",
     "weighedOn": "Weighed {date}",
     "photoAlt": "Scale photo, {weight} g",
-    "noEntries": "No entries yet."
+    "noEntries": "No entries yet.",
+    "record": {
+      "title": "My record",
+      "why": "Show a signed summary of your work to a bank or a new jeweller. Only you can share it, and you can stop at any time.",
+      "share": "Share my record",
+      "viewer": "Who is it for?",
+      "viewerPlaceholder": "Bank or person",
+      "months": "For how long?",
+      "m1": "1 month",
+      "m3": "3 months",
+      "m6": "6 months",
+      "send": "Share",
+      "until": "Until {date}",
+      "sendWhatsApp": "Send on WhatsApp",
+      "stop": "Stop sharing",
+      "earlier": "Earlier shares ({n})",
+      "none": "Not shared with anyone.",
+      "download": "Download my data",
+      "downloadWhy": "A copy of everything this workshop keeps about you.",
+      "status": {
+        "active": "Sharing",
+        "ended": "Ended",
+        "revoked": "Stopped"
+      },
+      "whatsappText": "My work record from Otto, signed by both sides: {link}"
+    }
   },
   "confirm": {
     "title": "Check this weight",

@@ -4,11 +4,14 @@ import type {
   BenchWaiting,
   Board,
   ConfirmView,
+  Consent,
+  ConsentGrant,
   Decision,
   DecisionResult,
   DemoResetResult,
   DemoSession,
   Dispute,
+  IsoDate,
   LoginResult,
   Lot,
   LotDetail,
@@ -40,6 +43,8 @@ export interface OttoApi {
   listLots(query?: { status?: "open" | "closed"; karigarId?: string }): Promise<Lot[]>;
   getLot(id: string): Promise<LotDetail>;
   getLotEvents(id: string): Promise<LotEvents>;
+  /** The lot as an evidence file: record, photo hashes, chain, and a SHA-256 anyone can recompute. */
+  getLotEvidence(id: string): Promise<unknown>;
 
   // Weighings
   getWeighing(id: string): Promise<Weighing>;
@@ -58,6 +63,11 @@ export interface OttoApi {
     id: string,
     body: { decision: "approve" | "question"; note?: string },
   ): Promise<Settlement>;
+  listConsents(t: string): Promise<Consent[]>;
+  grantConsent(t: string, body: { viewer: string; until: IsoDate }): Promise<ConsentGrant>;
+  revokeConsent(t: string, id: string): Promise<Consent>;
+  /** Everything the workshop holds about this person, as JSON. */
+  exportAccount(t: string): Promise<unknown>;
 
   // Board
   getBoard(): Promise<Board>;
@@ -149,6 +159,7 @@ export function createHttpApi(options: { token?: string | null; baseUrl?: string
     listLots: (query) => call("GET", "/lots", undefined, query),
     getLot: (id) => call("GET", `/lots/${enc(id)}`),
     getLotEvents: (id) => call("GET", `/lots/${enc(id)}/events`),
+    getLotEvidence: (id) => call("GET", `/lots/${enc(id)}/evidence`),
 
     getWeighing: (id) => call("GET", `/weighings/${enc(id)}`),
 
@@ -159,6 +170,10 @@ export function createHttpApi(options: { token?: string | null; baseUrl?: string
 
     getAccount: (t) => call("GET", "/account", undefined, { t }),
     decideSettlement: (t, id, body) => call("POST", `/account/settlements/${enc(id)}`, body, { t }),
+    listConsents: (t) => call("GET", "/account/consents", undefined, { t }),
+    grantConsent: (t, body) => call("POST", "/account/consents", body, { t }),
+    revokeConsent: (t, id) => call("POST", `/account/consents/${enc(id)}/revoke`, {}, { t }),
+    exportAccount: (t) => call("GET", "/account/export", undefined, { t }),
 
     getBoard: () => call("GET", "/board"),
 
