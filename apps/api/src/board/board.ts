@@ -56,7 +56,13 @@ export class BoardService {
       },
       karigars: rows,
       lots: openLots,
-      alerts: openLots.filter((l) => l.risk === 'late').map((l) => ({ kind: 'late', lotId: l.id, text: `${l.ref} ${l.item} for ${l.karigar.name} is past its due date` })),
+      alerts: openLots
+        .filter((l) => l.risk === 'late')
+        .map((l) =>
+          l.away
+            ? { kind: 'away', lotId: l.id, text: `${l.ref} ${l.item} will run ${l.away.lateByDays} days past its due date: ${l.karigar.name} is away ${l.away.from} to ${l.away.to}` }
+            : { kind: 'late', lotId: l.id, text: `${l.ref} ${l.item} for ${l.karigar.name} is past its due date` },
+        ),
     };
   }
 }
