@@ -1,51 +1,88 @@
-import Link from "next/link";
+import { LogOut, Menu } from "lucide-react";
 import { logout } from "@/app/actions";
+import { Avatar } from "@/components/otto/avatar";
 import { Logo } from "@/components/otto/logo";
-import { Simulated } from "@/components/otto/simulated";
-import { isFakeApi } from "@/lib/api";
+import { DemoLine, OwnerNav } from "@/components/otto/owner-nav";
+import { getApi, isFakeApi, type User } from "@/lib/api";
 import { inDemo } from "@/lib/demo";
 import { getSessionToken } from "@/lib/session";
 
-const nav = [
-  { href: "/board", label: "Board" },
-  { href: "/approvals", label: "Otto AI" },
-  { href: "/bench", label: "Bench" },
-];
+const ROLE: Record<User["role"], string> = { owner: "Owner", staff: "Staff", jeweller: "Jeweller" };
+
+/** Who is signed in and how many drafts wait. Both optional: each page handles its own sign-in and errors. */
+async function shellData(token: string | null): Promise<{ me: User | null; pending: number | null }> {
+  if (!token) return { me: null, pending: null };
+  const api = getApi(token);
+  const [me, pending] = await Promise.allSettled([api.me(), api.listAgentActions("pending")]);
+  return {
+    me: me.status === "fulfilled" ? me.value : null,
+    pending: pending.status === "fulfilled" ? pending.value.length : null,
+  };
+}
 
 export default async function OwnerLayout({ children }: LayoutProps<"/">) {
   const demo = await inDemo();
-  const signedIn = !isFakeApi() && !!(await getSessionToken());
+  const token = await getSessionToken();
+  const signedIn = !isFakeApi() && !!token;
+  const { me, pending } = await shellData(token);
+  const workshop = demo ? "Sample workshop" : "Your workshop";
+
+  const signOut = signedIn ? (
+    <form action={logout}>
+      <button aria-label="Sign out" className="flex size-10 items-center justify-center rounded-full text-ink-2 hover:bg-surface-3 hover:text-ink">
+        <LogOut className="size-[18px]" />
+      </button>
+    </form>
+  ) : null;
+
+  const person = me ? (
+    <div className="flex items-center gap-3">
+      <Avatar name={me.name} id={me.id} className="size-9 text-sm" />
+      <div className="min-w-0 flex-1 leading-tight">
+        <p className="truncate text-[15px] font-medium">{me.name}</p>
+        <p className="text-sm text-ink-2">{ROLE[me.role] ?? me.role}</p>
+      </div>
+      {signOut}
+    </div>
+  ) : (
+    signOut
+  );
+
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="border-b bg-ivory/90 backdrop-blur">
-        <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between gap-4 px-4">
-          <Logo />
-          <nav className="flex items-center gap-1 text-sm">
-            {nav.map((item) => (
-              <Link key={item.href} href={item.href} className="rounded-full px-3 py-1.5 text-muted-foreground hover:bg-sand hover:text-foreground">
-                {item.label}
-              </Link>
-            ))}
-            {signedIn ? (
-              <form action={logout}>
-                <button className="rounded-full px-3 py-1.5 text-muted-foreground hover:bg-sand hover:text-foreground">Sign out</button>
-              </form>
-            ) : null}
-          </nav>
+    <div className="min-h-dvh lg:grid lg:grid-cols-[256px_minmax(0,1fr)]">
+      <div className="hidden bg-surface-2 lg:block">
+      <aside className="sticky top-0 flex h-dvh flex-col px-4 py-7">
+        <div className="px-3">
+          <Logo href="/board" />
+          <p className="mt-3 truncate text-sm text-ink-2">{workshop}</p>
         </div>
+        <nav aria-label="Main" className="mt-8">
+          <OwnerNav pending={pending} />
+        </nav>
+        <div className="mt-auto px-3">{person}</div>
+      </aside>
+      </div>
+
+      <header className="flex h-16 items-center justify-between gap-3 px-5 lg:hidden">
+        <Logo href="/board" />
+        <details className="group relative">
+          <summary aria-label="Menu" className="flex size-12 items-center justify-center rounded-full bg-surface-2 hover:bg-surface-3">
+            <Menu className="size-5" />
+          </summary>
+          <div className="absolute right-0 z-30 mt-2 w-72 rounded-[20px] bg-surface-2 p-3 shadow-float">
+            <p className="px-3 pt-1 pb-3 text-sm text-ink-2">{workshop}</p>
+            <nav aria-label="Main">
+              <OwnerNav pending={pending} />
+            </nav>
+            {person ? <div className="mt-3 px-3 pb-1">{person}</div> : null}
+          </div>
+        </details>
       </header>
-      {demo ? (
-        <div className="border-b border-dashed border-gold-accent/50 bg-gold-soft/25">
-          <p className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-center gap-2 px-4 py-2 text-center text-sm text-gold">
-            <Simulated />
-            {isFakeApi() ? "Fixtures mode: sample workshop, placeholder names and numbers." : "Sample workshop: placeholder names and numbers."}
-            <Link href="/demo" className="font-medium underline underline-offset-4">
-              Demo controls
-            </Link>
-          </p>
-        </div>
-      ) : null}
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:py-10">{children}</main>
+
+      <main className="mx-auto w-full max-w-[1100px] px-5 pt-4 pb-16 sm:px-8 lg:px-12 lg:pt-12">
+        {demo ? <DemoLine text={isFakeApi() ? "Fixtures mode. Names and numbers are placeholders." : "Sample workshop. Names and numbers are placeholders."} /> : null}
+        {children}
+      </main>
     </div>
   );
 }

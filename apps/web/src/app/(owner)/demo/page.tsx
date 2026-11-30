@@ -1,9 +1,9 @@
-import { MessageCircleReply, RotateCcw } from "lucide-react";
+import { ArrowRight, Landmark, MessageCircle, RotateCcw, Smartphone, Tablet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { resetDemo, simulateReply, startDemo } from "@/app/actions";
 import { ApiProblem } from "@/components/otto/api-problem";
-import { BoardView } from "@/components/otto/board-view";
+import { Avatar } from "@/components/otto/avatar";
 import { Grams } from "@/components/otto/grams";
 import { Simulated } from "@/components/otto/simulated";
 import { Button } from "@/components/ui/button";
@@ -26,97 +26,113 @@ export default async function DemoPage({ searchParams }: PageProps<"/demo">) {
   const api = getApi(token);
   const res = await load(() =>
     orLogin("/demo", async () => {
-      const [board, me] = await Promise.all([api.getBoard(), api.me()]);
-      const lots = board.lots ?? (await api.listLots({ status: "open" }));
-      const waiting = await api.benchWaiting(isFakeApi() ? FAKE_WORKSHOP_ID : me.workshopId);
-      return { board, lots, waiting };
+      const me = await api.me();
+      return api.benchWaiting(isFakeApi() ? FAKE_WORKSHOP_ID : me.workshopId);
     }),
   );
   if (!res.ok) return <ApiProblem error={res.error} title="The sample workshop could not load" />;
-  const { board, lots, waiting } = res.data;
+  const waiting = res.data;
+
+  const views = [
+    { href: sampleLinks.confirm, label: "The confirm link a karigar gets", icon: MessageCircle },
+    { href: sampleLinks.account, label: "A karigar's account", icon: Smartphone },
+    { href: "/bench", label: "The bench tablet", icon: Tablet },
+    { href: sampleLinks.record, label: "A lender's view", icon: Landmark },
+  ];
 
   return (
     <div className="space-y-10">
-      <section className="mx-auto max-w-3xl rounded-2xl border border-dashed border-gold-accent/60 bg-card p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-center gap-2 text-center">
-          <Simulated />
-          <h1 className="text-lg font-semibold">Demo mode: a sample workshop</h1>
+      <header className="flex flex-wrap items-end justify-between gap-6">
+        <div>
+          <h1 className="title">Sample workshop</h1>
+          <p className="mt-2 text-ink-2">Placeholder names and numbers. Karigar replies are simulated here.</p>
         </div>
-        <p className="mx-auto mt-2 max-w-xl text-center text-sm text-muted-foreground">
-          Placeholder names and numbers, nothing real. WhatsApp replies are simulated here: tap a button below and the karigar&apos;s
-          OK or Problem goes through the same path a real reply takes.
-        </p>
-        {reset ? <p className="mt-2 text-center text-sm text-gold">The sample workshop is back to its start.</p> : null}
-        {typeof error === "string" ? <p className="mt-2 text-center text-sm text-alert">That did not work ({error}). Try again.</p> : null}
+        <Button asChild>
+          <Link href="/board">
+            Open today&apos;s board <ArrowRight />
+          </Link>
+        </Button>
+      </header>
 
-        <div id="simulate" className="mt-5 space-y-2">
-          <h2 className="text-center text-sm font-medium">Simulate karigar reply</h2>
+      {reset ? <p className="text-good">The sample workshop is back to its start.</p> : null}
+      {typeof error === "string" ? <p className="text-bad">That did not work ({error}). Try again.</p> : null}
+
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <section aria-labelledby="simulate" className="rounded-[20px] bg-surface p-2 sm:p-3">
+          <div className="flex items-center justify-between gap-3 px-3 pt-3 pb-2">
+            <h2 id="simulate" className="text-lg font-semibold">
+              Waiting for a karigar
+            </h2>
+            <Simulated />
+          </div>
           {waiting.length === 0 ? (
-            <p className="text-center text-sm text-muted-foreground">Nothing is waiting for a reply. Start over to bring the sample back.</p>
+            <p className="px-3 pb-4 text-ink-2">Nothing is waiting. Start over to bring the sample back.</p>
           ) : (
-            <ul className="space-y-2">
+            <ul>
               {waiting.map((w) => (
-                <li key={w.weighingId} className="flex flex-col gap-3 rounded-xl bg-sand/60 p-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="text-sm">
-                    <span className="font-medium">{w.party.name}</span> · {directionLabel[w.direction]}, {kindLabel[w.kind].toLowerCase()} ·{" "}
-                    <Grams value={w.weight} /> · {w.lot.ref} {w.lot.item}
+                <li key={w.weighingId} className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[14px] px-3 py-3">
+                  <Avatar name={w.party.name} id={w.party.id} />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">
+                      <Grams value={w.weight} />
+                    </p>
+                    <p className="truncate text-sm text-ink-2">
+                      {w.party.name} · {directionLabel[w.direction]}, {kindLabel[w.kind].toLowerCase()} · {w.lot.item}
+                    </p>
                   </div>
-                  <form action={simulateReply} className="flex gap-2">
+                  <form action={simulateReply} className="flex w-full gap-2 pl-14 sm:w-auto sm:pl-0">
                     <input type="hidden" name="weighingId" value={w.weighingId} />
-                    <Button type="submit" name="decision" value="ok" size="sm" className="h-9 px-4">
-                      <MessageCircleReply /> Simulate OK
+                    <Button type="submit" name="decision" value="ok" variant="secondary" size="sm">
+                      Reply OK
                     </Button>
-                    <Button type="submit" name="decision" value="problem" size="sm" variant="outline" className="h-9 px-4">
-                      Simulate Problem
+                    <Button type="submit" name="decision" value="problem" variant="ghost" size="sm" className="text-ink-2">
+                      Problem
                     </Button>
                   </form>
                 </li>
               ))}
             </ul>
           )}
-        </div>
+        </section>
 
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm">
-          <Link href={sampleLinks.confirm} className="font-medium text-gold hover:underline">
-            The confirm link a karigar gets
-          </Link>
-          <Link href={sampleLinks.account} className="font-medium text-gold hover:underline">
-            A karigar&apos;s account
-          </Link>
-          <Link href="/bench" className="font-medium text-gold hover:underline">
-            Bench tablet
-          </Link>
-          <Link href={sampleLinks.record} className="font-medium text-gold hover:underline">
-            A lender&apos;s view
-          </Link>
-          <form action={resetDemo}>
-            <button className="inline-flex items-center gap-1 font-medium text-muted-foreground hover:text-foreground">
+        <section aria-labelledby="views" className="rounded-[20px] bg-surface p-2 sm:p-3">
+          <h2 id="views" className="px-3 pt-3 pb-2 text-lg font-semibold">
+            See it as
+          </h2>
+          <ul>
+            {views.map(({ href, label, icon: Icon }) => (
+              <li key={label}>
+                <Link href={href} className="flex min-h-14 items-center gap-3 rounded-[14px] px-3 py-2 transition-colors hover:bg-surface-2">
+                  <Icon aria-hidden className="size-[18px] text-ink-2" />
+                  <span className="flex-1">{label}</span>
+                  <ArrowRight aria-hidden className="size-4 text-ink-3" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <form action={resetDemo} className="px-3 pt-2 pb-2">
+            <button className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-gold-deep hover:underline hover:underline-offset-4">
               <RotateCcw className="size-3.5" /> Start over
             </button>
           </form>
-        </div>
-      </section>
-
-      <BoardView board={board} lots={lots} today={new Date().toISOString()} />
+        </section>
+      </div>
     </div>
   );
 }
 
 function StartDemo({ error }: { error?: string }) {
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center gap-4 py-10 text-center">
-      <h1 className="text-3xl font-semibold tracking-tight">Try the sample workshop</h1>
-      <p className="text-muted-foreground">
-        A workshop with placeholder karigars, lots and weighings. You sign in as its owner. Replies from karigars are simulated.
-      </p>
-      <Simulated />
-      {error ? <p className="text-sm text-alert">The sample workshop is not available right now ({error}).</p> : null}
-      <form action={startDemo}>
-        <Button type="submit" className="h-12 rounded-full px-6 text-base">
+    <div className="mx-auto flex max-w-md flex-col items-center py-12 text-center">
+      <h1 className="title">Try the sample workshop</h1>
+      <p className="mt-3 text-ink-2">Placeholder karigars, lots and weighings. You open it as its owner.</p>
+      {error ? <p className="mt-4 text-bad">The sample workshop is not available right now ({error}).</p> : null}
+      <form action={startDemo} className="mt-8 w-full sm:w-auto">
+        <Button type="submit" size="lg" className="w-full sm:w-auto">
           Open the sample workshop
         </Button>
       </form>
-      <p className="text-xs text-muted-foreground">If you are signed in to your own workshop, this signs you out of it.</p>
+      <p className="mt-4 text-sm text-ink-2">If you are signed in to your own workshop, this signs you out of it.</p>
     </div>
   );
 }

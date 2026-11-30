@@ -345,15 +345,24 @@ export interface Dispute {
   status: string;
 }
 
-/** GET /records/:token: "the karigar's record, if the consent is still valid". Our reading. */
+/**
+ * GET /records/:token: the karigar's record for a lender, while the consent lasts.
+ * Follows the running API (apps/api records.ts): a summary, not the entries.
+ */
 export interface RecordView {
-  party: Pick<Party, "id" | "name" | "language">;
-  balance: Balance;
+  party: { name: string; type?: PartyType };
+  /** Gross gold given to this karigar and confirmed, all time. */
+  goldHandled: WeightText;
+  lotsDelivered: number;
+  /** Share of delivered lots that came back by their due date; null before the first delivery. */
+  onTimePercent: number | null;
+  /** Loss on returned lots against the agreed wastage, in basis points; null before any return. */
+  wastage: { lossBp: number; agreedBp: number } | null;
+  disputes: { total: number; open: number };
+  since: IsoDate | null;
+  everyEntrySignedByBothSides?: boolean;
   consent: { viewer: string; until: IsoDate };
-  lots: Lot[];
-  entries: AccountEntry[];
-  summary?: { lockedWeighings: number; disputes: number; since: IsoDate };
-  simulated: true;
+  lenderConnection?: { simulated: boolean };
 }
 
 // Demo

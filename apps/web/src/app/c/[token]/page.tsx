@@ -10,6 +10,7 @@ import { translators } from "@/i18n/server";
 import { ApiError, getApi } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 import { load } from "@/lib/load";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Check this weight", robots: { index: false } };
 
@@ -25,8 +26,8 @@ export default async function ConfirmPage({ params, searchParams }: PageProps<"/
   if (!res.ok) {
     const invalid = res.error instanceof ApiError && res.error.status < 500 && res.error.code !== "NETWORK";
     return (
-      <main lang={locale} className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center gap-3 px-4 text-center">
-        <Lock className="size-6 text-gold" aria-hidden />
+      <main lang={locale} className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center gap-4 px-5 text-center">
+        <Lock className="size-7 text-gold" aria-hidden />
         <p className="text-lg font-medium">{invalid ? c("linkInvalid") : c("tryAgain")}</p>
       </main>
     );
@@ -37,92 +38,100 @@ export default async function ConfirmPage({ params, searchParams }: PageProps<"/
   const from = view.from?.name ?? c("channel.owner");
   const failed = typeof sp.error === "string";
   const action = confirmWeighing.bind(null, token);
+  const lang = sp.lang === locale ? locale : "";
+  const lotParts = [c("lot", { ref: view.lot.ref }), view.lot.item, view.lot.purity, view.lot.dueDate ? c("due", { date: formatDay(view.lot.dueDate, locale) }) : null].filter(
+    (x): x is string => !!x,
+  );
 
   return (
-    <main lang={locale} className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 pt-5 pb-10">
-      <div className="flex items-start justify-between gap-3">
-        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Lock className="size-3.5" aria-hidden /> {c("secureLink")}
+    <main lang={locale} className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pb-6">
+      <div className="flex h-16 items-center justify-between gap-3">
+        <p className="flex min-w-0 items-center gap-1.5 text-[13px] leading-tight text-ink-2">
+          <Lock className="size-3.5 shrink-0" aria-hidden /> <span className="line-clamp-2">{c("secureLink")}</span>
         </p>
-        <LangSwitcher current={locale} path={`/c/${encodeURIComponent(token)}`} className="max-w-[60%]" />
+        <LangSwitcher current={locale} path={`/c/${encodeURIComponent(token)}`} />
       </div>
 
-      <h1 className="mt-5 text-3xl font-bold tracking-tight">
-        <Dual main={t("title")} gloss={en?.confirm("title")} glossClassName="text-base" />
+      <h1 className="title mt-3">
+        <Dual main={t("title")} gloss={en?.confirm("title")} />
       </h1>
-      <p className="mt-1 text-sm text-muted-foreground">{t("subtitle", { from })}</p>
+      <p className="mt-2 text-ink-2">{t("subtitle", { from })}</p>
 
-      <ScalePhoto src={w.photoUrl} alt={t("photoAlt")} className="mt-5 aspect-[4/3] w-full" />
+      <ScalePhoto src={w.photoUrl} alt={t("photoAlt")} className="mt-5 aspect-[4/3] w-full rounded-[20px]" />
 
-      <div className="mt-5 rounded-2xl border bg-card p-5">
-        <p className="text-sm text-muted-foreground">
+      <div className="mt-6">
+        <p className="text-ink-2">
           {c(`direction.${w.direction}`)} · {c(`kind.${w.kind}`)}
         </p>
-        <p className="mt-1 text-5xl font-semibold tracking-tight">
+        <p className="figure mt-2">
           <Grams value={w.weight} empty={c("notRead")} />
         </p>
-        <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-          <div className="col-span-2">
-            <dt className="text-muted-foreground">{c("lot", { ref: view.lot.ref })}</dt>
-            <dd className="font-medium">{view.lot.item}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">{t("purity")}</dt>
-            <dd className="font-medium">{view.lot.purity}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">{t("dueDate")}</dt>
-            <dd className="font-medium">{view.lot.dueDate ? formatDay(view.lot.dueDate, locale) : "·"}</dd>
-          </div>
-        </dl>
+        <p className="mt-3 text-sm text-ink-2">
+          {lotParts.map((part, i) => (
+            <span key={i}>
+              <span className="whitespace-nowrap">
+                {part}
+                {i < lotParts.length - 1 ? " ·" : ""}
+              </span>{" "}
+            </span>
+          ))}
+        </p>
       </div>
 
-      {failed ? <p className="mt-4 rounded-lg bg-alert/10 p-3 text-sm text-alert">{c("tryAgain")}</p> : null}
+      {failed ? <p className="mt-5 rounded-[14px] bg-bad/10 p-4 text-bad">{c("tryAgain")}</p> : null}
 
-      <div className="mt-6 flex-1">
+      <div className="mt-auto pt-8">
         {w.status === "pending" ? (
           <div className="space-y-3">
             <form action={action}>
               <input type="hidden" name="decision" value="ok" />
-              <input type="hidden" name="lang" value={sp.lang === locale ? locale : ""} />
-              <button className="h-16 w-full rounded-full bg-ink text-xl font-semibold text-ivory active:translate-y-px">
+              <input type="hidden" name="lang" value={lang} />
+              <button className="min-h-14 w-full rounded-full bg-ink px-5 py-3 text-lg leading-snug font-semibold text-ground active:translate-y-px">
                 {dualInline(t("okButton"), en ? en.common("ok") : null)}
               </button>
             </form>
-            <details className="rounded-2xl border bg-card">
-              <summary className="flex h-16 cursor-pointer list-none items-center justify-center text-xl font-semibold text-gold">
+            <details className="group">
+              <summary className="flex min-h-14 items-center justify-center rounded-full bg-surface-2 px-5 py-3 text-center text-lg leading-snug font-semibold hover:bg-surface-3 group-open:bg-surface-3">
                 {dualInline(t("problemButton"), en ? en.common("problem") : null)}
               </summary>
-              <form action={action} className="space-y-3 px-4 pb-4">
+              <form action={action} className="mt-3 space-y-3 rounded-[20px] bg-surface p-4">
                 <input type="hidden" name="decision" value="problem" />
-                <input type="hidden" name="lang" value={sp.lang === locale ? locale : ""} />
-                <label htmlFor="note" className="block font-medium">
+                <input type="hidden" name="lang" value={lang} />
+                <label htmlFor="note" className="block font-semibold">
                   {t("problemTitle")}
                 </label>
-                <textarea id="note" name="note" rows={3} maxLength={500} placeholder={t("notePlaceholder")} className="w-full rounded-lg border bg-background p-3 text-base" />
-                <button className="h-12 w-full rounded-full border border-alert/40 font-semibold text-alert">{t("sendProblem")}</button>
+                <textarea
+                  id="note"
+                  name="note"
+                  rows={3}
+                  maxLength={500}
+                  placeholder={t("notePlaceholder")}
+                  className="w-full resize-none rounded-[14px] bg-surface-2 p-4 text-base placeholder:text-ink-3"
+                />
+                <button className="h-13 w-full rounded-full bg-surface-2 font-semibold text-bad hover:bg-surface-3">{t("sendProblem")}</button>
               </form>
             </details>
           </div>
         ) : (
           <Outcome status={w.status} text={{ locked: t("doneLocked"), disputed: t("doneProblem"), blocked: t("blocked") }} />
         )}
-      </div>
 
-      {view.accountUrl ? (
-        <a href={view.accountUrl} className="mt-8 block text-center font-semibold text-gold">
-          {dualInline(tr.account("title"), en ? en.account("title") : null)}
-        </a>
-      ) : null}
+        {view.accountUrl ? (
+          <a href={view.accountUrl} className="mt-4 flex h-12 items-center justify-center font-semibold text-gold-deep">
+            {dualInline(tr.account("title"), en ? en.account("title") : null)}
+          </a>
+        ) : null}
+      </div>
     </main>
   );
 }
 
 function Outcome({ status, text }: { status: "locked" | "disputed" | "blocked"; text: Record<"locked" | "disputed" | "blocked", string> }) {
-  const Icon = status === "locked" ? CircleCheck : TriangleAlert;
+  const ok = status === "locked";
+  const Icon = ok ? CircleCheck : TriangleAlert;
   return (
-    <div role="status" className={status === "locked" ? "flex items-start gap-3 rounded-2xl bg-ink p-5 text-ivory" : "flex items-start gap-3 rounded-2xl bg-alert/10 p-5 text-alert"}>
-      <Icon className="mt-0.5 size-6 shrink-0" aria-hidden />
+    <div role="status" className="flex items-start gap-3 rounded-[20px] bg-surface p-5">
+      <Icon className={cn("mt-0.5 size-6 shrink-0", ok ? "text-good" : "text-bad")} aria-hidden />
       <p className="text-lg font-medium">{text[status]}</p>
     </div>
   );

@@ -908,17 +908,34 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
       const s = store();
       const rec = s.recordTokens[t];
       if (!rec) throw new ApiError(401, "LINK_INVALID", "This link is not valid");
-      if (rec.ended) throw new ApiError(410, "CONSENT_ENDED", `The karigar's consent ended on ${rec.until}`);
+      if (rec.ended) throw new ApiError(403, "CONSENT_ENDED", "This record is no longer shared");
+      // The same summary the running API sends (apps/api records.ts), from the sample store.
       const p = party(s, rec.partyId);
-      const entries = entriesFor(s, rec.partyId).filter((e) => e.status === "locked");
+      const locked = lockedFor(s).filter((w) => w.partyId === rec.partyId);
+      const lots = s.lots.filter((l) => l.karigarId === rec.partyId);
+      const returns = s.weighings.filter((w) => w.status === "locked" && w.direction === "return" && w.kind === "piece");
+      let delivered = 0;
+      let onTime = 0;
+      for (const l of lots) {
+        const first = returns.filter((w) => w.lotId === l.id).map((w) => w.createdAt.slice(0, 10)).sort()[0];
+        if (!first) continue;
+        delivered += 1;
+        if (!l.dueDate || first <= l.dueDate) onTime += 1;
+      }
+      const returned = new Set(locked.filter((w) => w.direction === "return" && w.grossMg > 0).map((w) => w.lotId));
+      const loss = lotLoss(locked.filter((w) => returned.has(w.lotId)));
+      const disputed = entriesFor(s, rec.partyId).filter((e) => e.status === "disputed").length;
       const view: RecordView = {
-        party: { id: p.id, name: p.name, language: p.language },
-        balance: balanceOf(s, rec.partyId),
+        party: { name: p.name, type: p.type },
+        goldHandled: formatWeight(locked.filter((w) => w.direction === "issue").reduce((sum, w) => sum + w.grossMg, 0)),
+        lotsDelivered: delivered,
+        onTimePercent: delivered ? Math.round((onTime * 100) / delivered) : null,
+        wastage: loss.issuedMg ? { lossBp: loss.lossBp, agreedBp: p.terms.wastageBp } : null,
+        disputes: { total: disputed, open: disputed },
+        since: "2026-10-01",
+        everyEntrySignedByBothSides: true,
         consent: { viewer: rec.viewer, until: rec.until },
-        lots: s.lots.filter((l) => l.karigarId === rec.partyId).map((l) => toLot(s, l)),
-        entries,
-        summary: { lockedWeighings: entries.length, disputes: 0, since: "2026-10-01" },
-        simulated: true,
+        lenderConnection: { simulated: true },
       };
       return view;
     },

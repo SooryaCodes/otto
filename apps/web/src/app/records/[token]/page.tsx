@@ -1,13 +1,10 @@
-import { Landmark, Lock } from "lucide-react";
+import { Lock, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import { Grams } from "@/components/otto/grams";
 import { Logo } from "@/components/otto/logo";
-import { Pill } from "@/components/otto/pill";
-import { ScalePhoto } from "@/components/otto/scale-photo";
 import { Simulated } from "@/components/otto/simulated";
 import { ApiError, getApi, type RecordView } from "@/lib/api";
-import { formatDate, formatDay, karat } from "@/lib/format";
-import { directionLabel, riskLabel, riskTone, verdictLabel, verdictTone } from "@/lib/labels";
+import { formatDate, percentFromBp } from "@/lib/format";
 import { load } from "@/lib/load";
 
 export const metadata: Metadata = { title: "Signed record", robots: { index: false } };
@@ -17,15 +14,15 @@ export default async function RecordPage({ params }: PageProps<"/records/[token]
   const res = await load(() => getApi().getRecord(token));
 
   return (
-    <main className="mx-auto w-full max-w-2xl px-4 pt-5 pb-16">
-      <div className="flex items-center justify-between gap-3">
+    <main className="mx-auto w-full max-w-2xl px-5 pb-16">
+      <div className="flex h-16 items-center justify-between gap-3">
         <Logo />
         <Simulated>Simulated lender connection</Simulated>
       </div>
 
       {!res.ok ? (
-        <div className="mt-20 flex flex-col items-center gap-3 text-center">
-          <Lock className="size-6 text-gold" aria-hidden />
+        <div className="mt-24 flex flex-col items-center gap-4 text-center">
+          <Lock className="size-7 text-gold" aria-hidden />
           <p className="text-lg font-medium">
             {res.error instanceof ApiError && res.error.code === "CONSENT_ENDED"
               ? "This record link has ended. The karigar's consent is over."
@@ -33,7 +30,6 @@ export default async function RecordPage({ params }: PageProps<"/records/[token]
                 ? "This record link does not work."
                 : "The record could not load. Try again."}
           </p>
-          {res.error instanceof ApiError ? <p className="text-sm text-muted-foreground">{res.error.message}</p> : null}
         </div>
       ) : (
         <RecordBody data={res.data} />
@@ -43,84 +39,66 @@ export default async function RecordPage({ params }: PageProps<"/records/[token]
 }
 
 function RecordBody({ data }: { data: RecordView }) {
+  const disputes = data.disputes.total === 0 ? "None" : data.disputes.open > 0 ? `${data.disputes.total}, ${data.disputes.open} open` : `${data.disputes.total}, all closed`;
   return (
     <>
-      <div className="mt-10 text-center">
-        <Landmark className="mx-auto size-6 text-gold" aria-hidden />
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight">{data.party.name}&apos;s signed record</h1>
-        <p className="mt-2 text-muted-foreground">
-          Shared with {data.consent.viewer} until {formatDate(data.consent.until)}, with the karigar&apos;s consent. Every entry below was confirmed by both sides.
+      <header className="mt-8">
+        <h1 className="title">{data.party.name}</h1>
+        <p className="mt-2 text-ink-2">
+          Signed record, shared with {data.consent.viewer} until {formatDate(data.consent.until)}.
         </p>
-      </div>
+      </header>
 
-      <section aria-label="Summary" className="mt-8 grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-3">
-        <Stat label="Pure gold held now" value={<Grams value={data.balance.heldFine} />} />
-        <Stat label="Pure gold given, all time" value={<Grams value={data.balance.issuedFine} />} />
-        <Stat label="Pure gold returned, all time" value={<Grams value={data.balance.returnedFine} />} />
-        {data.summary ? (
-          <>
-            <Stat label="Locked weighings" value={<span className="num">{data.summary.lockedWeighings}</span>} />
-            <Stat label="Disputes" value={<span className="num">{data.summary.disputes}</span>} />
-            <Stat label="On Otto since" value={<span className="text-xl">{formatDate(data.summary.since)}</span>} />
-          </>
-        ) : null}
+      <section aria-label="Summary" className="mt-8 grid gap-8 rounded-[20px] bg-surface p-5 sm:grid-cols-2 sm:p-8">
+        <div>
+          <p className="text-ink-2">Gold handled</p>
+          <p className="figure mt-3">
+            <Grams value={data.goldHandled} />
+          </p>
+          <p className="mt-2 text-sm text-ink-2">Given and confirmed, all time</p>
+        </div>
+        <div>
+          <p className="text-ink-2">On time</p>
+          <p className="figure mt-3">{data.onTimePercent == null ? <span className="text-ink-3">None yet</span> : <span className="num">{data.onTimePercent}%</span>}</p>
+          <p className="mt-2 text-sm text-ink-2">
+            {data.lotsDelivered === 1 ? "Of 1 lot delivered" : `Of ${data.lotsDelivered} lots delivered`}
+          </p>
+        </div>
       </section>
 
-      <section aria-labelledby="lots" className="mt-10">
-        <h2 id="lots" className="text-lg font-semibold">
-          Lots
-        </h2>
-        <ul className="mt-2 divide-y rounded-xl border bg-card">
-          {data.lots.map((lot) => (
-            <li key={lot.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
-              <div className="min-w-0">
-                <p className="font-medium">{lot.item}</p>
-                <p className="text-muted-foreground">
-                  {lot.ref} · {karat(lot.purityPpt)} · issued <Grams value={lot.issued} /> · back <Grams value={lot.returned} />
-                </p>
-              </div>
-              <div className="flex gap-2">
-                {lot.loss?.verdict ? <Pill tone={verdictTone[lot.loss.verdict]}>{verdictLabel[lot.loss.verdict]}</Pill> : null}
-                {lot.status === "open" ? <Pill tone={riskTone[lot.risk]}>{riskLabel[lot.risk]}</Pill> : <Pill>Closed</Pill>}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <dl className="mt-6 rounded-[20px] bg-surface p-2 sm:p-3">
+        <Row label="Wastage">
+          {data.wastage ? (
+            <>
+              <span className="num">{percentFromBp(data.wastage.lossBp)}</span>
+              <span className="text-ink-2"> against </span>
+              <span className="num">{percentFromBp(data.wastage.agreedBp)}</span>
+              <span className="text-ink-2"> agreed</span>
+            </>
+          ) : (
+            <span className="text-ink-3">No piece back yet</span>
+          )}
+        </Row>
+        <Row label="Disputes">{disputes}</Row>
+        <Row label="On Otto since">{data.since ? formatDate(data.since) : <span className="text-ink-3">Not yet</span>}</Row>
+        <Row label="Shared until">{formatDate(data.consent.until)}</Row>
+      </dl>
 
-      <section aria-labelledby="entries" className="mt-10">
-        <h2 id="entries" className="text-lg font-semibold">
-          Signed entries
-        </h2>
-        <ul className="mt-2 divide-y">
-          {data.entries.map((e) => (
-            <li key={e.id} className="flex items-center gap-3 py-3 text-sm">
-              <ScalePhoto src={e.photoUrl} alt={`Scale photo, ${e.weight ?? ""} g`} className="size-14 shrink-0" />
-              <div className="min-w-0 flex-1">
-                <p className="font-medium">
-                  {directionLabel[e.direction]} · {e.lot.item}
-                </p>
-                <p className="text-muted-foreground">
-                  {e.lot.ref} · {formatDay(e.createdAt.slice(0, 10))}
-                </p>
-              </div>
-              <Grams value={e.weight} className="font-semibold" />
-            </li>
-          ))}
-        </ul>
-      </section>
-      <p className="mt-10 text-center text-xs text-muted-foreground">
-        A lender connection is simulated in this version. No data leaves Otto without the karigar&apos;s consent.
-      </p>
+      {data.everyEntrySignedByBothSides ? (
+        <p className="mt-6 flex items-center gap-2 text-ink-2">
+          <ShieldCheck aria-hidden className="size-5 shrink-0 text-good" />
+          Every entry was confirmed by both sides.
+        </p>
+      ) : null}
     </>
   );
 }
 
-function Stat({ label, value }: { label: string; value: React.ReactNode }) {
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="border-t-2 border-foreground/85 pt-3">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-semibold">{value}</p>
+    <div className="flex min-h-14 items-center justify-between gap-4 rounded-[14px] px-3">
+      <dt className="text-ink-2">{label}</dt>
+      <dd className="text-right font-medium">{children}</dd>
     </div>
   );
 }

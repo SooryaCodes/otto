@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { benchDecide, type BenchState } from "@/app/actions";
 import { cn } from "@/lib/utils";
+import { Avatar } from "./avatar";
 
 export interface BenchItem {
   weighingId: string;
@@ -34,7 +35,19 @@ const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "del"] as co
  * PIN pad, then the weighings waiting for this worker. The PIN is checked by
  * the API with each OK or Problem; nothing is decided here.
  */
-export function BenchPin({ partyId, items, labels, backHref }: { partyId: string; items: BenchItem[]; labels: BenchLabels; backHref: string }) {
+export function BenchPin({
+  partyId,
+  name,
+  items,
+  labels,
+  backHref,
+}: {
+  partyId: string;
+  name: string;
+  items: BenchItem[];
+  labels: BenchLabels;
+  backHref: string;
+}) {
   const [pin, setPin] = useState("");
   const [results, setResults] = useState<Record<string, string>>({});
   const [state, formAction, pending] = useActionState(async (prev: BenchState, form: FormData) => {
@@ -50,17 +63,28 @@ export function BenchPin({ partyId, items, labels, backHref }: { partyId: string
     else if (key) setPin((p) => (p.length < 4 ? p + key : p));
   };
 
+  const back = (
+    <p className="mt-8 text-center">
+      <Link href={backHref} className="inline-flex min-h-12 items-center font-medium text-gold-deep hover:underline hover:underline-offset-4">
+        {labels.back}
+      </Link>
+    </p>
+  );
+
   if (!unlocked) {
     return (
       <div className="mx-auto w-full max-w-xs">
-        <p className="text-center text-lg font-semibold">{labels.pinTitle}</p>
-        {state?.error === "BAD_PIN" ? <p className="mt-2 text-center text-sm text-alert">{labels.pinWrong}</p> : null}
-        <div className="mt-4 flex justify-center gap-3" aria-label={`${pin.length} of 4`}>
+        <div className="flex flex-col items-center text-center">
+          <Avatar name={name} id={partyId} className="size-14 text-xl" />
+          <h1 className="mt-4 font-serif text-[28px] leading-tight">{labels.pinTitle}</h1>
+          {state?.error === "BAD_PIN" ? <p className="mt-2 text-bad">{labels.pinWrong}</p> : null}
+        </div>
+        <div className="mt-6 flex justify-center gap-4" role="img" aria-label={`${pin.length} of 4`}>
           {[0, 1, 2, 3].map((i) => (
-            <span key={i} className={cn("size-4 rounded-full border-2 border-ink", i < pin.length && "bg-ink")} />
+            <span key={i} className={cn("size-4 rounded-full transition-colors", i < pin.length ? "bg-ink" : "bg-surface-3")} />
           ))}
         </div>
-        <div className="mt-6 grid grid-cols-3 gap-3">
+        <div className="mt-8 grid grid-cols-3 gap-3">
           {KEYS.map((key, i) =>
             key === "" ? (
               <span key={i} />
@@ -70,53 +94,69 @@ export function BenchPin({ partyId, items, labels, backHref }: { partyId: string
                 type="button"
                 onClick={() => press(key)}
                 aria-label={key === "del" ? labels.delete : key}
-                className="num flex h-16 items-center justify-center rounded-2xl bg-card text-2xl shadow-sm ring-1 ring-ink/5 active:bg-sand"
+                className={cn(
+                  "num flex h-16 items-center justify-center rounded-[20px] text-2xl font-medium transition-colors",
+                  key === "del" ? "text-ink-2 hover:bg-surface-2 active:bg-surface-3" : "bg-surface hover:bg-surface-2 active:bg-surface-3",
+                )}
               >
                 {key === "del" ? <Delete className="size-6" /> : key}
               </button>
             ),
           )}
         </div>
-        {labels.samplePin ? <p className="mt-4 text-center text-xs text-muted-foreground">{labels.samplePin}</p> : null}
-        <p className="mt-4 text-center">
-          <Link href={backHref} className="text-sm text-gold hover:underline">
-            {labels.back}
-          </Link>
-        </p>
+        {labels.samplePin ? (
+          <p className="mt-6 flex items-center justify-center gap-1.5 text-sm text-ink-2">
+            <span aria-hidden className="size-1.5 rounded-full bg-gold" />
+            {labels.samplePin}
+          </p>
+        ) : null}
+        {back}
       </div>
     );
   }
 
   return (
-    <div className="mx-auto w-full max-w-lg space-y-3">
-      <p className="text-center text-lg font-semibold">{labels.waiting}</p>
-      {items.length === 0 ? <p className="text-center text-muted-foreground">{labels.nothingWaiting}</p> : null}
-      {state?.error && state.error !== "BAD_PIN" ? <p className="text-center text-sm text-alert">{labels.tryAgain}</p> : null}
-      <ul className="space-y-3">
+    <div className="mx-auto w-full max-w-lg">
+      <div className="flex flex-col items-center text-center">
+        <Avatar name={name} id={partyId} className="size-14 text-xl" />
+        <h1 className="mt-4 font-serif text-[28px] leading-tight">{labels.waiting}</h1>
+      </div>
+      {items.length === 0 ? <p className="mt-6 rounded-[20px] bg-surface p-6 text-center text-ink-2">{labels.nothingWaiting}</p> : null}
+      {state?.error && state.error !== "BAD_PIN" ? <p className="mt-4 text-center text-bad">{labels.tryAgain}</p> : null}
+      <ul className="mt-6 space-y-4">
         {items.map((item) => {
           const done = results[item.weighingId];
           return (
-            <li key={item.weighingId} className="rounded-2xl border bg-card p-4">
-              <div className="flex items-baseline justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-medium">{item.what}</p>
-                  <p className="text-sm text-muted-foreground">{item.lot}</p>
-                </div>
-                <p className="num text-2xl font-semibold whitespace-nowrap">{item.weight ? `${item.weight} g` : ""}</p>
-              </div>
+            <li key={item.weighingId} className="rounded-[20px] bg-surface p-5">
+              <p className="text-ink-2">{item.what}</p>
+              <p className="figure mt-2">
+                {item.weight ? (
+                  <span className="num whitespace-nowrap">
+                    {item.weight}
+                    <span className="unit">{" "}g</span>
+                  </span>
+                ) : null}
+              </p>
+              <p className="mt-2 text-sm text-ink-2">{item.lot}</p>
               {done ? (
-                <p role="status" className={cn("mt-3 rounded-xl p-3 text-center font-medium", done === "locked" ? "bg-ink text-ivory" : "bg-alert/10 text-alert")}>
+                <p role="status" className="mt-5 flex items-center gap-2 rounded-[14px] bg-surface-2 p-4 font-medium">
+                  <span aria-hidden className={cn("size-2 rounded-full", done === "locked" ? "bg-good" : "bg-bad")} />
                   {done === "locked" ? labels.locked : labels.problemSent}
                 </p>
               ) : (
-                <form action={formAction} className="mt-3 grid grid-cols-2 gap-2">
+                <form action={formAction} className="mt-5 grid grid-cols-2 gap-3">
                   <input type="hidden" name="weighingId" value={item.weighingId} />
                   <input type="hidden" name="partyId" value={partyId} />
                   <input type="hidden" name="pin" value={pin} />
-                  <button name="decision" value="ok" disabled={pending} className="h-14 rounded-full bg-ink text-lg font-semibold text-ivory disabled:opacity-60">
+                  <button name="decision" value="ok" disabled={pending} className="h-14 rounded-full bg-ink text-lg font-semibold text-ground active:translate-y-px disabled:opacity-60">
                     {labels.ok}
                   </button>
-                  <button name="decision" value="problem" disabled={pending} className="h-14 rounded-full border border-alert/40 text-lg font-semibold text-alert disabled:opacity-60">
+                  <button
+                    name="decision"
+                    value="problem"
+                    disabled={pending}
+                    className="h-14 rounded-full bg-surface-2 text-lg font-semibold text-ink hover:bg-surface-3 disabled:opacity-60"
+                  >
                     {labels.problem}
                   </button>
                 </form>
@@ -125,11 +165,7 @@ export function BenchPin({ partyId, items, labels, backHref }: { partyId: string
           );
         })}
       </ul>
-      <p className="pt-2 text-center">
-        <Link href={backHref} className="text-sm text-gold hover:underline">
-          {labels.back}
-        </Link>
-      </p>
+      {back}
     </div>
   );
 }

@@ -3,17 +3,36 @@
 @import "shadcn/tailwind.css";
 
 /*
-  Otto look: warm ivory, one gold hue family, no gradients.
-  Background #F7F4EE, text #22170C, gold #7A5A16, accent #B8902F,
-  dark #1C130A, cards #FCFAF6 and #EEE8DD.
+  Otto design system (docs/engineering/DESIGN.md).
+  Warm neutral surfaces, one gold hue for the main data element, status
+  colours only for status. Separation by space and a step in tone: no grid
+  backgrounds, no hairlines, no outlined boxes, no shadows at rest.
 */
 
 @theme inline {
+  /* Faces: Instrument Serif for the big figure, titles and a person's name; Geist for everything else. */
+  --font-sans: var(--font-geist), var(--font-noto-ml), var(--font-noto-bn), var(--font-noto-dv), var(--font-noto-ta), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-instrument), var(--font-geist), var(--font-noto-ml), var(--font-noto-bn), var(--font-noto-dv), var(--font-noto-ta), Georgia, serif;
+  --font-heading: var(--font-sans);
+
+  /* Otto tokens */
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-gold: var(--gold);
+  --color-gold-deep: var(--gold-deep);
+  --color-gold-wash: var(--gold-wash);
+  --color-good: var(--good);
+  --color-watch: var(--watch);
+  --color-bad: var(--bad);
+
+  /* shadcn names, mapped onto the tokens so its components follow along. */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  --font-heading: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -30,89 +49,118 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --color-gold: var(--gold);
-  --color-gold-accent: var(--gold-accent);
-  --color-gold-soft: var(--gold-soft);
-  --color-ink: var(--ink);
-  --color-ivory: var(--ivory);
-  --color-sand: var(--sand);
-  --color-alert: var(--alert);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* Radius: 20 for cards and sheets, 14 for inputs and list rows, full round for buttons. */
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-2xl: 20px;
+  --radius-3xl: 28px;
+  --radius-4xl: 32px;
+
+  --shadow-float: 0 12px 32px rgba(28, 20, 11, 0.1);
 }
 
 :root {
-  --ivory: #f7f4ee;
-  --sand: #eee8dd;
-  --ink: #1c130a;
-  --gold: #7a5a16;
-  --gold-accent: #b8902f;
-  --gold-soft: #e9d9a8;
-  --alert: #a13c2a;
+  --ground: #f6f3ee;
+  --surface: #ffffff;
+  --surface-2: #efeae2;
+  --surface-3: #e6dfd3;
+  --ink: #1c140b;
+  --ink-2: #5f574d;
+  --ink-3: #948b7f;
+  --gold: #a8812a;
+  --gold-deep: #7a5a16;
+  --gold-wash: #f3ead6;
+  --good: #3e7a55;
+  --watch: #b07a12;
+  --bad: #b4412f;
 
-  --background: var(--ivory);
-  --foreground: #22170c;
-  --card: #fcfaf6;
-  --card-foreground: #22170c;
-  --popover: #fcfaf6;
-  --popover-foreground: #22170c;
+  --background: var(--ground);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
   --primary: var(--ink);
-  --primary-foreground: var(--ivory);
-  --secondary: var(--sand);
-  --secondary-foreground: #22170c;
-  --muted: var(--sand);
-  --muted-foreground: #6f604e;
-  --accent: var(--sand);
-  --accent-foreground: #22170c;
-  --destructive: var(--alert);
-  --border: #e3dacb;
-  --input: #ddd2c0;
-  --ring: var(--gold-accent);
-  --radius: 0.75rem;
+  --primary-foreground: var(--ground);
+  --secondary: var(--surface-2);
+  --secondary-foreground: var(--ink);
+  --muted: var(--surface-2);
+  --muted-foreground: var(--ink-2);
+  --accent: var(--surface-2);
+  --accent-foreground: var(--ink);
+  --destructive: var(--bad);
+  --border: var(--surface-3);
+  --input: var(--surface-2);
+  --ring: var(--gold);
+  --radius: 14px;
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
   html {
     @apply font-sans;
+    -webkit-text-size-adjust: 100%;
   }
   body {
     @apply bg-background text-foreground;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  :focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
   }
   button:not(:disabled),
-  [role="button"]:not(:disabled) {
+  [role="button"]:not(:disabled),
+  summary {
     cursor: pointer;
+  }
+  summary {
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
   }
 }
 
-@layer components {
-  /* A light, low-opacity grid behind every page. */
-  .grid-bg {
-    background-color: var(--ivory);
-    background-image:
-      linear-gradient(to right, rgb(34 23 12 / 0.045) 1px, transparent 1px),
-      linear-gradient(to bottom, rgb(34 23 12 / 0.045) 1px, transparent 1px);
-    background-size: 32px 32px;
+/* Numbers in lists and tables: Geist with even digits. No monospace anywhere. */
+@utility num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The screen's one big number: 48px on phones, 56px on wider screens. */
+@utility figure {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 48px;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  font-variant-numeric: lining-nums;
+  @media (width >= 40rem) {
+    font-size: 56px;
   }
-  /* The deck style: dark, with the same faint grid. */
-  .grid-bg-dark {
-    background-color: var(--ink);
-    background-image:
-      linear-gradient(to right, rgb(247 244 238 / 0.05) 1px, transparent 1px),
-      linear-gradient(to bottom, rgb(247 244 238 / 0.05) 1px, transparent 1px);
-    background-size: 48px 48px;
+}
+
+/* Page title and a person's name: 30px on phones, 36px wider. */
+@utility title {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 30px;
+  line-height: 1.1;
+  letter-spacing: -0.005em;
+  @media (width >= 40rem) {
+    font-size: 36px;
   }
-  /* Every weight and amount uses Geist Mono with even digits. */
-  .num {
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.01em;
-  }
+}
+
+/* The unit after a weight: ink-2 and smaller than the figure. */
+@utility unit {
+  color: var(--ink-2);
+  font-size: max(0.55em, 0.75rem);
+  letter-spacing: 0;
 }

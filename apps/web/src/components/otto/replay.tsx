@@ -1,7 +1,7 @@
 "use client";
 
 import { eventHash } from "@otto/domain";
-import { ShieldAlert, ShieldCheck } from "lucide-react";
+import { ChevronDown, ShieldAlert, ShieldCheck } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { ChainedEvent, EventPayload } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -128,79 +128,81 @@ function tampered(events: readonly ChainedEvent[]): { events: ChainedEvent[]; se
 }
 
 export function Replay({ events, server }: { events: ChainedEvent[]; server: { ok: boolean; brokenAtSeq?: number } }) {
+  const [open, setOpen] = useState(false);
   const [tamper, setTamper] = useState(false);
   const view = useMemo(() => (tamper ? tampered(events) : { events, seq: null }), [events, tamper]);
   const check = useMemo(() => checkInBrowser(view.events), [view.events]);
   const brokenSeq = check.ok ? null : check.seq;
 
   return (
-    <section aria-labelledby="replay" className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 id="replay" className="text-xl font-semibold">
-            Replay
+    <section aria-labelledby="chain" className="rounded-[20px] bg-surface p-5 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="status" className="flex min-w-0 items-center gap-3">
+          {check.ok ? <ShieldCheck aria-hidden className="size-6 shrink-0 text-good" /> : <ShieldAlert aria-hidden className="size-6 shrink-0 text-bad" />}
+          <h2 id="chain" className={cn("text-lg font-semibold", !check.ok && "text-bad")}>
+            {check.ok ? (
+              <>All {check.count} steps verified</>
+            ) : (
+              <>
+                Broken at step <span className="num">{check.seq}</span>: {check.reason}
+              </>
+            )}
           </h2>
-          <p className="text-sm text-muted-foreground">Every step on this lot, in order. Kept for good.</p>
         </div>
         <button
           type="button"
-          onClick={() => setTamper((t) => !t)}
-          className="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm hover:bg-sand"
+          aria-expanded={open}
+          aria-controls="chain-details"
+          onClick={() => setOpen((o) => !o)}
+          className="inline-flex min-h-10 items-center gap-1 text-sm font-medium text-gold-deep hover:underline hover:underline-offset-4"
         >
-          {tamper ? "Undo the change" : "Try changing one gram"} <Simulated>Simulated, nothing is saved</Simulated>
+          Details <ChevronDown aria-hidden className={cn("size-4 transition-transform", open && "rotate-180")} />
         </button>
       </div>
 
-      <div
-        role="status"
-        className={cn(
-          "flex items-start gap-3 rounded-xl border p-4",
-          check.ok ? "border-ink/15 bg-card" : "border-alert/40 bg-alert/5",
-        )}
-      >
-        {check.ok ? <ShieldCheck className="mt-0.5 size-5 shrink-0 text-gold" /> : <ShieldAlert className="mt-0.5 size-5 shrink-0 text-alert" />}
-        <div className="text-sm">
-          {check.ok ? (
-            <p className="font-medium">All {check.count} steps verified in your browser.</p>
-          ) : (
-            <p className="font-medium text-alert">
-              Broken at step <span className="num">{check.seq}</span>: {check.reason}.
+      {open ? (
+        <div id="chain-details" className="mt-5 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-[14px] bg-surface-2 p-4">
+            <p className="max-w-xl text-sm text-ink-2">
+              Each step&apos;s hash covers its contents and the step before it, re-checked here in your browser. The server&apos;s check of the
+              whole chain: {server.ok ? "verified" : `broken at step ${server.brokenAtSeq ?? "unknown"}`}.
             </p>
-          )}
-          <p className="mt-0.5 text-muted-foreground">
-            Each step&apos;s hash covers its contents and the hash of the step before it. The server&apos;s check of the whole chain:{" "}
-            {server.ok ? "verified." : `broken at step ${server.brokenAtSeq ?? "unknown"}.`}
-          </p>
-        </div>
-      </div>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setTamper((t) => !t)}
+                className="inline-flex h-10 items-center rounded-full bg-surface px-4 text-sm font-medium hover:bg-surface-3"
+              >
+                {tamper ? "Undo the change" : "Try changing one gram"}
+              </button>
+              <Simulated>Nothing is saved</Simulated>
+            </div>
+          </div>
 
-      <ol className="relative space-y-0 border-l-2 border-sand pl-5">
-        {view.events.map((e) => {
-          const broken = brokenSeq !== null && e.seq >= brokenSeq;
-          const changed = view.seq === e.seq;
-          return (
-            <li key={e.seq} className="relative pb-5 last:pb-0">
-              <span
-                aria-hidden
-                className={cn(
-                  "absolute top-1.5 -left-[27px] size-3 rounded-full border-2 border-background",
-                  broken ? "bg-alert" : "bg-gold-accent",
-                )}
-              />
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span className="num text-xs text-muted-foreground">#{e.seq}</span>
-                <span className="num text-xs text-muted-foreground">{timeOf(e)}</span>
-                <span className={cn("font-medium", broken && "text-alert")}>{label(typeOf(e))}</span>
-                {changed ? <span className="text-xs font-medium text-alert">changed here</span> : null}
-              </div>
-              <p className="mt-0.5 text-sm text-muted-foreground">{summary(e)}</p>
-              <p className="num mt-1 truncate text-[11px] text-muted-foreground/80">
-                hash {e.hash.slice(0, 16)} · after {e.prevHash.slice(0, 16)}
-              </p>
-            </li>
-          );
-        })}
-      </ol>
+          <ol className="space-y-1">
+            {view.events.map((e) => {
+              const broken = brokenSeq !== null && e.seq >= brokenSeq;
+              const changed = view.seq === e.seq;
+              return (
+                <li key={e.seq} className={cn("grid gap-x-4 gap-y-0.5 rounded-[14px] px-3 py-2.5 sm:grid-cols-[112px_minmax(0,1fr)]", changed && "bg-bad/8")}>
+                  <span className="num text-sm text-ink-2">{timeOf(e)}</span>
+                  <div className="min-w-0">
+                    <p className="flex flex-wrap items-center gap-x-2">
+                      <span aria-hidden className={cn("size-2 rounded-full", broken ? "bg-bad" : "bg-gold")} />
+                      <span className={cn("font-medium", broken && "text-bad")}>{label(typeOf(e))}</span>
+                      {changed ? <span className="text-sm font-medium text-bad">changed here</span> : null}
+                    </p>
+                    {summary(e) ? <p className="mt-0.5 text-sm text-ink-2">{summary(e)}</p> : null}
+                    <p className="num mt-0.5 truncate text-xs text-ink-3">
+                      Step {e.seq} · hash {e.hash.slice(0, 12)} · after {e.prevHash.slice(0, 12)}
+                    </p>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      ) : null}
     </section>
   );
 }

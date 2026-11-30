@@ -1,65 +1,75 @@
-import { Camera, CheckCheck, Lock, ScanSearch } from "lucide-react";
-import Image from "next/image";
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { ConfirmSample } from "@/components/otto/confirm-sample";
+import { Logo } from "@/components/otto/logo";
+import { Simulated } from "@/components/otto/simulated";
+import { Button } from "@/components/ui/button";
 import { getSampleLinks } from "@/lib/demo";
 
 const steps = [
-  { icon: Camera, title: "Photograph", text: "The owner photographs the scale. The phone reads the display." },
-  { icon: ScanSearch, title: "Check", text: "A second reading of the same photo must agree to the last digit. Plain code decides." },
-  { icon: CheckCheck, title: "Confirm", text: "The karigar says OK on WhatsApp, a web link or the bench tablet." },
-  { icon: Lock, title: "Locked", text: "The entry joins a hash-chained log. Change one gram and the chain breaks." },
+  { word: "Photograph", note: "The owner snaps the scale" },
+  { word: "Check", note: "Two readings must agree" },
+  { word: "Confirm", note: "The karigar says OK" },
+  { word: "Locked", note: "Kept, and no one can edit it" },
 ];
 
 export default async function Home() {
   const sampleLinks = await getSampleLinks();
   return (
-    <main className="grid-bg-dark flex min-h-dvh flex-col text-ivory">
-      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center px-4 py-14 text-center">
-        <Image src="/otto.png" alt="Otto AI, a gold owl holding a magnifying glass" width={120} height={110} priority />
-        <h1 className="mt-8 text-4xl font-semibold tracking-tight text-balance sm:text-6xl">
-          Gold moves on trust. We make it signed.
-        </h1>
-        <p className="mt-5 max-w-2xl text-base text-pretty text-ivory/70 sm:text-lg">
-          Otto records every gram of gold that changes hands between a jeweller, a workshop and a karigar, signed by
-          both sides. Otto AI drafts the reminders, new plans and bills. The owner approves them.
-        </p>
+    <main className="flex min-h-dvh flex-col">
+      <header className="mx-auto flex h-18 w-full max-w-6xl items-center justify-between px-5 sm:px-8">
+        <Logo />
+        <Link href="/login" className="inline-flex h-11 items-center rounded-full px-4 text-[15px] font-medium hover:bg-surface-2">
+          Sign in
+        </Link>
+      </header>
 
-        <ol className="mt-12 grid w-full grid-cols-1 gap-3 text-left sm:grid-cols-2 lg:grid-cols-4">
+      <section className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-12 px-5 py-8 sm:px-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-16 lg:py-6">
+        <div>
+          <h1 className="font-serif text-[46px] leading-[1.02] tracking-[-0.015em] sm:text-[60px] xl:text-[72px]">
+            <span className="block">Gold moves on trust.</span>
+            <span className="block">We make it signed.</span>
+          </h1>
+          <p className="mt-6 max-w-[30rem] text-lg text-ink-2">
+            Every gram between a workshop and its karigars, photographed on the scale and confirmed by both sides.
+          </p>
+          <Button asChild size="lg" className="mt-10 w-full sm:w-auto">
+            <Link href="/demo">
+              Try the sample workshop <ArrowRight />
+            </Link>
+          </Button>
+        </div>
+
+        <div className="flex flex-col items-center gap-4 rounded-[28px] bg-surface-2 px-5 py-8 sm:px-10">
+          <ConfirmSample />
+          <Simulated>A sample of what the karigar sees. Try it.</Simulated>
+        </div>
+      </section>
+
+      <section aria-label="How it works" className="mx-auto w-full max-w-6xl px-5 pt-6 pb-10 sm:px-8">
+        <ol className="grid grid-cols-2 gap-x-6 gap-y-6 lg:flex lg:items-start lg:justify-between">
           {steps.map((step, i) => (
-            <li key={step.title} className="rounded-2xl border border-ivory/10 bg-ivory/[0.04] p-5">
-              <div className="flex items-center gap-3">
-                <span className="num text-sm text-gold-accent">{i + 1}</span>
-                <step.icon className="size-5 text-gold-accent" aria-hidden />
-                <span className="font-medium">{step.title}</span>
+            <li key={step.word} className="flex items-start gap-6">
+              <div>
+                <p className="font-serif text-[26px] leading-tight">{step.word}</p>
+                <p className="mt-1 text-sm text-ink-2">{step.note}</p>
               </div>
-              <p className="mt-3 text-sm leading-relaxed text-ivory/65">{step.text}</p>
+              {i < steps.length - 1 ? <ArrowRight aria-hidden className="mt-2.5 hidden size-5 text-ink-3 lg:block" /> : null}
             </li>
           ))}
         </ol>
+      </section>
 
-        <div className="mt-10 flex w-full flex-col items-center justify-center gap-3 sm:flex-row">
-          <Link
-            href="/demo"
-            className="inline-flex h-12 items-center justify-center rounded-full bg-gold-accent px-6 font-medium text-ink transition-colors hover:bg-gold-soft"
-          >
-            Try the sample workshop
+      <footer className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 pb-8 text-sm text-ink-2 sm:px-8">
+        <p>Sample data only. Every name and number is a placeholder.</p>
+        <nav aria-label="More" className="flex flex-wrap gap-x-5 gap-y-1">
+          <Link href={sampleLinks.account} className="font-medium text-gold-deep hover:underline hover:underline-offset-4">
+            A karigar&apos;s account
           </Link>
-          <Link
-            href={sampleLinks.account}
-            className="inline-flex h-12 items-center justify-center rounded-full border border-ivory/20 px-6 font-medium transition-colors hover:bg-ivory/10"
-          >
-            See a karigar&apos;s account
+          <Link href="/accuracy" className="font-medium text-gold-deep hover:underline hover:underline-offset-4">
+            Reading accuracy
           </Link>
-          <Link
-            href="/accuracy"
-            className="inline-flex h-12 items-center justify-center rounded-full px-6 font-medium text-ivory/80 underline-offset-4 hover:underline"
-          >
-            How accurate is the reading?
-          </Link>
-        </div>
-      </div>
-      <footer className="px-4 pb-6 text-center text-xs text-ivory/45">
-        Sample data only. Every name and number is a placeholder.
+        </nav>
       </footer>
     </main>
   );

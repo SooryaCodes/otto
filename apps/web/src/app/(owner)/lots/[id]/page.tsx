@@ -1,26 +1,16 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronDown } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ApiProblem } from "@/components/otto/api-problem";
 import { Grams } from "@/components/otto/grams";
-import { Pill } from "@/components/otto/pill";
 import { Replay } from "@/components/otto/replay";
 import { ScalePhoto } from "@/components/otto/scale-photo";
 import { Simulated } from "@/components/otto/simulated";
+import { Status } from "@/components/otto/status";
 import { ApiError, type LotDetail, type Weighing } from "@/lib/api";
-import { formatDate, formatDateTime, formatDay, karat, percentFromBp } from "@/lib/format";
-import {
-  directionLabel,
-  kindLabel,
-  riskLabel,
-  riskTone,
-  statusTone,
-  verdictLabel,
-  verdictTone,
-  viaLabel,
-  weighingStatusLabel,
-} from "@/lib/labels";
+import { formatDate, formatDateTime, formatDay, gramsNumber, karat, percentFromBp } from "@/lib/format";
+import { directionLabel, kindLabel, riskLabel, riskTone, statusTone, verdictLabel, verdictTone, viaLabel, weighingStatusLabel } from "@/lib/labels";
 import { load } from "@/lib/load";
 import { orLogin, ownerApi } from "@/lib/session";
 
@@ -36,59 +26,63 @@ export default async function LotPage({ params }: PageProps<"/lots/[id]">) {
     return <ApiProblem error={res.error} />;
   }
   const [lot, chain] = res.data;
+  const note = [lot.ref, lot.karigar.name, `${karat(lot.purityPpt)} ${lot.metal}`, lot.dueDate ? `due ${formatDay(lot.dueDate)}` : null].filter(Boolean).join(" · ");
 
   return (
-    <div className="mx-auto max-w-4xl space-y-10">
-      <div className="space-y-4 text-center">
-        <Link href="/board" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="size-4" /> Board
+    <div className="space-y-10">
+      <div>
+        <Link href="/lots" className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-gold-deep hover:underline hover:underline-offset-4">
+          <ArrowLeft className="size-4" /> Lots
         </Link>
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{lot.item}</h1>
-        <p className="text-muted-foreground">
-          Lot {lot.ref} · {lot.karigar.name} · {karat(lot.purityPpt)} {lot.metal}
-          {lot.dueDate ? ` · due ${formatDay(lot.dueDate)}` : ""}
-        </p>
-        <div className="flex justify-center gap-2">
-          <Pill tone={riskTone[lot.risk]}>{riskLabel[lot.risk]}</Pill>
-          <Pill>{lot.status === "open" ? "Open" : "Closed"}</Pill>
-        </div>
+        <header className="mt-2 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0">
+            <h1 className="title">{lot.item}</h1>
+            <p className="mt-2 text-ink-2">{note}</p>
+          </div>
+          <div className="pt-2">
+            {lot.status === "open" ? <Status tone={riskTone[lot.risk]}>{riskLabel[lot.risk]}</Status> : <Status>Closed</Status>}
+          </div>
+        </header>
       </div>
 
       <Totals lot={lot} />
 
-      {lot.plan ? (
-        <section aria-labelledby="plan" className="space-y-3">
-          <h2 id="plan" className="text-xl font-semibold">
-            Plan
+      <div className={lot.plan ? "grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]" : ""}>
+        <section aria-labelledby="weighings" className="rounded-[20px] bg-surface p-2 sm:p-3">
+          <h2 id="weighings" className="px-3 pt-3 pb-2 text-lg font-semibold">
+            Weighings
           </h2>
-          <ol className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {[
-              ["Due from karigar", lot.plan.dueFromKarigar],
-              ["Hallmarking from", lot.plan.hallmarkFrom],
-              ["Fitting", lot.plan.fitting],
-              ["Occasion", lot.plan.occasion],
-            ].map(([label, date]) => (
-              <li key={label} className="rounded-xl border bg-card p-4">
-                <p className="text-sm text-muted-foreground">{label}</p>
-                <p className="mt-1 font-medium">{formatDate(date)}</p>
-              </li>
+          {lot.weighings.length === 0 ? <p className="px-3 pb-4 text-ink-2">Nothing weighed yet.</p> : null}
+          <ul>
+            {lot.weighings.map((w) => (
+              <WeighingRow key={w.id} w={w} />
             ))}
-          </ol>
-          <p className="text-xs text-muted-foreground">Worked back from the occasion by the planner in the API.</p>
+          </ul>
         </section>
-      ) : null}
 
-      <section aria-labelledby="weighings" className="space-y-3">
-        <h2 id="weighings" className="text-xl font-semibold">
-          Every weighing
-        </h2>
-        {lot.weighings.length === 0 ? <p className="text-sm text-muted-foreground">No weighings yet.</p> : null}
-        <ul className="space-y-3">
-          {lot.weighings.map((w) => (
-            <WeighingCard key={w.id} w={w} />
-          ))}
-        </ul>
-      </section>
+        {lot.plan ? (
+          <section aria-labelledby="plan" className="rounded-[20px] bg-surface p-5 sm:p-6">
+            <h2 id="plan" className="text-lg font-semibold">
+              Plan
+            </h2>
+            <dl className="mt-4 space-y-4">
+              {(
+                [
+                  ["Due from karigar", lot.plan.dueFromKarigar],
+                  ["Hallmarking from", lot.plan.hallmarkFrom],
+                  ["Fitting", lot.plan.fitting],
+                  ["Occasion", lot.plan.occasion],
+                ] as const
+              ).map(([label, date]) => (
+                <div key={label} className="flex items-baseline justify-between gap-3">
+                  <dt className="text-ink-2">{label}</dt>
+                  <dd className="font-medium whitespace-nowrap">{formatDate(date)}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ) : null}
+      </div>
 
       <Replay events={chain.events} server={chain.verify} />
     </div>
@@ -97,93 +91,106 @@ export default async function LotPage({ params }: PageProps<"/lots/[id]">) {
 
 function Totals({ lot }: { lot: LotDetail }) {
   const loss = lot.loss;
+  const issued = gramsNumber(lot.issued);
+  const share = issued > 0 ? Math.min(100, (gramsNumber(lot.returned) / issued) * 100) : 0;
   return (
-    <section aria-label="Totals" className="grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-4">
-      <Stat label="Issued" value={<Grams value={lot.issued} />} />
-      <Stat label="Returned" value={<Grams value={lot.returned} />} note={loss?.piece ? <>pieces <Grams value={loss.piece} /></> : null} />
-      <Stat label="Scrap" value={loss?.scrap ? <Grams value={loss.scrap} /> : <span className="text-muted-foreground">None yet</span>} />
-      {lot.status === "open" ? (
-        // While a lot is open, issued minus returned is gold still out, not loss. The verdict comes at close.
-        <Stat
-          label="Not back yet"
-          value={loss ? <Grams value={loss.loss} /> : <Grams value={lot.issued} />}
-          note="loss is judged when the lot closes"
-        />
-      ) : (
-        <Stat
-          label="Loss"
-          value={loss ? <Grams value={loss.loss} /> : <span className="text-base font-normal text-muted-foreground">No piece came back</span>}
-          note={
-            loss ? (
-              <span className="inline-flex flex-wrap items-center gap-2">
-                <span className="num">{percentFromBp(loss.lossBp)}</span>
-                {loss.verdict ? <Pill tone={verdictTone[loss.verdict]}>{verdictLabel[loss.verdict]}</Pill> : null}
-              </span>
-            ) : null
-          }
-        />
-      )}
+    <section aria-label="Weights" className="rounded-[20px] bg-surface p-5 sm:p-8">
+      <div className="grid gap-8 sm:grid-cols-2">
+        <div>
+          <p className="text-ink-2">Given</p>
+          <p className="figure mt-3">
+            <Grams value={lot.issued} />
+          </p>
+        </div>
+        <div>
+          <p className="text-ink-2">Back</p>
+          <p className="figure mt-3">
+            <Grams value={lot.returned} />
+          </p>
+        </div>
+      </div>
+      <div className="mt-8 h-2 overflow-hidden rounded-full bg-surface-2" role="img" aria-label={`${Math.round(share)}% back`}>
+        <div className="h-full rounded-full bg-gold" style={{ width: `${share}%` }} />
+      </div>
+      <dl className="mt-4 flex flex-wrap items-center gap-x-8 gap-y-2 text-[15px]">
+        <div className="flex gap-2">
+          <dt className="text-ink-2">Scrap</dt>
+          <dd>{loss?.scrap ? <Grams value={loss.scrap} /> : <span className="text-ink-3">None yet</span>}</dd>
+        </div>
+        {lot.status === "open" ? (
+          // While a lot is open, given minus back is gold still out, not loss. The verdict comes at close.
+          <div className="flex gap-2">
+            <dt className="text-ink-2">Not back yet</dt>
+            <dd>{loss ? <Grams value={loss.loss} /> : <Grams value={lot.issued} />}</dd>
+          </div>
+        ) : loss ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <dt className="text-ink-2">Loss</dt>
+            <dd className="flex items-center gap-3">
+              <Grams value={loss.loss} />
+              <span className="num text-ink-2">{percentFromBp(loss.lossBp)}</span>
+              {loss.verdict ? <Status tone={verdictTone[loss.verdict]}>{verdictLabel[loss.verdict]}</Status> : null}
+            </dd>
+          </div>
+        ) : (
+          <div className="text-ink-2">No piece came back</div>
+        )}
+      </dl>
     </section>
   );
 }
 
-function Stat({ label, value, note }: { label: string; value: React.ReactNode; note?: React.ReactNode }) {
-  return (
-    <div className="border-t-2 border-foreground/85 pt-3">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-semibold">{value}</p>
-      {note ? <div className="mt-1 text-xs text-muted-foreground">{note}</div> : null}
-    </div>
-  );
-}
-
-function WeighingCard({ w }: { w: Weighing }) {
+function WeighingRow({ w }: { w: Weighing }) {
   const findings = w.check?.findings ?? w.findings ?? [];
   const confirmations = w.confirmations ?? [];
   return (
-    <li className="flex flex-col gap-4 rounded-xl border bg-card p-4 sm:flex-row">
-      <a href={w.photoUrl} target="_blank" rel="noreferrer" className="shrink-0">
-        <ScalePhoto src={w.photoUrl} alt={`Scale photo for ${w.id}`} className="h-28 w-full sm:w-40" />
-      </a>
-      <div className="min-w-0 flex-1 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="font-medium">
-            {directionLabel[w.direction]} · {kindLabel[w.kind]}
+    <li>
+      <details className="group rounded-[14px] transition-colors open:bg-surface-2/60 hover:bg-surface-2">
+        <summary className="flex min-h-16 items-center gap-4 px-3 py-3">
+          <ScalePhoto src={w.photoUrl} alt={`Scale photo, ${w.weight ?? "not read"}`} className="size-14 shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="text-lg font-semibold">
+              <Grams value={w.weight} empty="No agreed weight" />
+            </p>
+            <p className="truncate text-sm text-ink-2">
+              {directionLabel[w.direction]} · {kindLabel[w.kind]} · {formatDateTime(w.createdAt)}
+            </p>
+          </div>
+          <Status tone={statusTone[w.status]} className="hidden sm:inline-flex">
+            {weighingStatusLabel[w.status]}
+          </Status>
+          <span aria-hidden className={`size-2 shrink-0 rounded-full sm:hidden ${dotClass[statusTone[w.status]]}`} />
+          <ChevronDown aria-hidden className="size-4 shrink-0 text-ink-2 transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="space-y-2 px-3 pb-4 pl-[88px] text-sm text-ink-2">
+          <p className="sm:hidden">
+            <Status tone={statusTone[w.status]}>{weighingStatusLabel[w.status]}</Status>
           </p>
-          <Pill tone={statusTone[w.status]}>{weighingStatusLabel[w.status]}</Pill>
+          <p>
+            Phone read <span className="num text-ink">{w.phoneReading ?? "nothing"}</span>, cloud read{" "}
+            <span className="num text-ink">{w.cloudReading ?? "nothing"}</span>
+            {w.cloud?.simulated ? <Simulated className="ml-2" /> : null}
+          </p>
+          {findings.map((f) => (
+            <p key={f.code} className={f.severity === "block" ? "text-bad" : "text-watch"}>
+              {f.message}
+            </p>
+          ))}
+          {confirmations.length > 0 ? (
+            <p>
+              {confirmations
+                .map((c) => `${c.decision === "ok" ? "OK" : "Problem"} from ${c.name ?? (c.side === "giver" ? "the workshop" : "the karigar")} on ${viaLabel[c.via] ?? c.via}`)
+                .join(". ")}
+              .
+            </p>
+          ) : null}
+          <a href={w.photoUrl} target="_blank" rel="noreferrer" className="inline-block font-medium text-gold-deep hover:underline hover:underline-offset-4">
+            Open the photo
+          </a>
         </div>
-        <p className="text-2xl font-semibold">
-          <Grams value={w.weight} empty="No agreed weight" />
-        </p>
-        <dl className="grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-          <div className="flex gap-2">
-            <dt className="text-muted-foreground">Phone read</dt>
-            <dd className="num">{w.phoneReading ?? "nothing"}</dd>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <dt className="text-muted-foreground">Cloud read</dt>
-            <dd className="num">{w.cloudReading ?? "nothing"}</dd>
-            {w.cloud?.simulated ? <Simulated /> : null}
-          </div>
-        </dl>
-        {findings.length > 0 ? (
-          <ul className="space-y-1 text-sm">
-            {findings.map((f) => (
-              <li key={f.code} className={f.severity === "block" ? "text-alert" : "text-gold"}>
-                <span className="num text-xs">{f.code}</span> {f.message}
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        <p className="text-xs text-muted-foreground">
-          Weighed {formatDateTime(w.createdAt)}
-          {confirmations.length > 0
-            ? ` · ${confirmations
-                .map((c) => `${c.decision === "ok" ? "OK" : "Problem"} from ${c.name ?? (c.side === "giver" ? "the workshop" : "the karigar")} (${viaLabel[c.via] ?? c.via})`)
-                .join(", ")}`
-            : ""}
-        </p>
-      </div>
+      </details>
     </li>
   );
 }
+
+const dotClass = { good: "bg-good", watch: "bg-watch", bad: "bg-bad", quiet: "bg-ink-3" } as const;

@@ -56,3 +56,15 @@ export function formatTime(iso: string | null | undefined): string {
   if (!iso) return "";
   return new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" }).format(new Date(iso));
 }
+
+/** "62.000" -> 62. For drawing shares in a bar only; every shown number stays the API's text. */
+export function gramsNumber(weight: string | null | undefined): number {
+  const n = Number.parseFloat(weight ?? "");
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** A single-hue gold ramp for parts of a whole: darkest first. */
+export function goldTone(index: number): string {
+  const steps = ["var(--gold-deep)", "var(--gold)", "color-mix(in oklab, var(--gold) 72%, var(--gold-wash))", "color-mix(in oklab, var(--gold) 50%, var(--gold-wash))", "color-mix(in oklab, var(--gold) 32%, var(--gold-wash))", "color-mix(in oklab, var(--gold) 18%, var(--gold-wash))"];
+  return steps[Math.min(index, steps.length - 1)]!;
+}

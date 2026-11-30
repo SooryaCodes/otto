@@ -1,160 +1,206 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import type { Board, Lot } from "@/lib/api";
+import type { AgentAction, Board, BoardRow } from "@/lib/api";
 import { localeNames } from "@/i18n/locales";
-import { formatDay, karat } from "@/lib/format";
-import { riskLabel, riskTone, verdictLabel, verdictTone } from "@/lib/labels";
+import { formatDay, goldTone, gramsNumber } from "@/lib/format";
+import { agentKindLabel, riskLabel, riskTone, verdictLabel } from "@/lib/labels";
+import { Avatar } from "./avatar";
+import { Disclosure } from "./disclosure";
 import { Grams } from "./grams";
 import { Money } from "./money";
-import { Pill } from "./pill";
 import { Simulated } from "./simulated";
+import { Status } from "./status";
 
-/** The owner's and jeweller's board: totals, one row per karigar, open lots. Shows only what GET /board returns. */
-export function BoardView({ board, lots, today }: { board: Board; lots: Lot[]; today: string }) {
+/**
+ * Today: how much gold is out, and what needs the owner. Shows only what GET /board returns;
+ * the bar's split is drawn from the API's own weights.
+ */
+export function BoardView({ board, drafts = [], today }: { board: Board; drafts?: AgentAction[]; today: string }) {
   const { totals } = board;
-  const needsYou = totals.needsYou;
+  const rows = [...board.karigars].sort((a, b) => gramsNumber(b.heldFine) - gramsNumber(a.heldFine));
+  const holders = rows.filter((r) => gramsNumber(r.heldFine) > 0);
+  const tone = new Map(holders.map((r, i) => [r.party.id, goldTone(i)]));
+  // Needs you: the board's alerts first, then Otto AI's drafts waiting for approval. Three at most.
+  const needs: Need[] = [
+    ...board.alerts.map((a, i) => ({
+      key: a.id ?? `${a.kind}-${i}`,
+      title: a.title ?? a.text ?? "",
+      body: a.title ? a.body : undefined,
+      href: a.lotId ? `/lots/${a.lotId}` : "/approvals",
+      action: a.lotId ? "Open lot" : "Open Otto AI",
+      simulated: a.simulated,
+    })),
+    ...drafts.map((d) => ({
+      key: d.id,
+      title: d.title,
+      body: `${agentKindLabel[d.kind] ?? d.kind} drafted by Otto AI. Nothing goes out until you approve.`,
+      href: `/approvals?d=${encodeURIComponent(d.id)}`,
+      action: "Review",
+      simulated: d.data?.simulated,
+    })),
+  ].slice(0, 3);
+  const needsYou = totals.needsYou ?? drafts.length;
+
   return (
-    <div className="space-y-10">
-      <div className="flex flex-col items-center gap-2 text-center">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Karigars</h1>
-        <p className="text-muted-foreground">
-          {formatDay(today)} · {board.karigars.length} karigars · {totals.openLots} open lots
-        </p>
-      </div>
+    <div className="space-y-12">
+      <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h1 className="title">Today</h1>
+        <p className="text-ink-2">{formatDay(today)}</p>
+      </header>
 
-      <section aria-label="Totals" className="grid grid-cols-2 gap-x-6 gap-y-6 lg:grid-cols-4">
-        <Stat label="Gold out with karigars, pure" value={<Grams value={totals.heldFine} />} note="every gram confirmed by both sides" />
-        <Stat label="Open lots" value={<span className="num">{totals.openLots}</span>} />
-        <Stat
-          label="At risk"
-          value={<span className={totals.atRisk > 0 ? "num text-alert" : "num"}>{totals.atRisk}</span>}
-          note="lots on watch or late"
-        />
-        <Stat label="Owed to karigars" value={<Money paise={totals.owedPaise} />} />
-      </section>
-
-      {board.alerts.length > 0 || needsYou ? (
-        <section aria-labelledby="needs-you" className="space-y-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="needs-you" className="text-xl font-semibold">
-              Needs you
-            </h2>
-            <Link href="/approvals" className="inline-flex items-center gap-1 text-sm font-medium text-gold hover:underline">
-              {needsYou ? `${needsYou} drafts from Otto AI` : "Otto AI drafts"} <ArrowRight className="size-4" />
-            </Link>
+      <section aria-label="Gold out" className="rounded-[20px] bg-surface p-5 sm:p-8">
+        <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <p className="text-ink-2">Gold out with karigars</p>
+            <p className="figure mt-3">
+              <Grams value={totals.heldFine} />
+            </p>
+            <p className="mt-3 text-sm text-ink-2">
+              Pure gold, with {holders.length} of {rows.length} karigars
+            </p>
           </div>
-          <p className="-mt-2 text-sm text-muted-foreground">Otto AI drafted these. Nothing goes out until you approve.</p>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {board.alerts.map((alert, i) => (
-              <li key={alert.id ?? `${alert.kind}-${i}`} className="rounded-xl border bg-card p-4">
-                <p className="font-medium">
-                  {alert.title ?? alert.text}
-                  {alert.simulated ? <Simulated className="ml-2" /> : null}
-                </p>
-                {alert.title && alert.body ? <p className="mt-1 text-sm text-muted-foreground">{alert.body}</p> : null}
-                {alert.lotId ? (
-                  <Link href={`/lots/${alert.lotId}`} className="mt-2 inline-block text-sm font-medium text-gold hover:underline">
-                    See the lot
-                  </Link>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      <section aria-labelledby="karigars" className="space-y-3">
-        <h2 id="karigars" className="sr-only">
-          One row per karigar
-        </h2>
-        <div className="overflow-x-auto rounded-xl border bg-card">
-          <table className="w-full min-w-[760px] text-sm">
-            <thead>
-              <tr className="border-b-2 border-foreground/80 text-left text-muted-foreground">
-                <th className="px-4 py-3 font-normal">Karigar</th>
-                <th className="px-4 py-3 text-right font-normal">Held, pure</th>
-                <th className="px-4 py-3 text-right font-normal">Open lots</th>
-                <th className="px-4 py-3 font-normal">Next due</th>
-                <th className="px-4 py-3 font-normal">Risk</th>
-                <th className="px-4 py-3 font-normal">Loss against terms</th>
-                <th className="px-4 py-3 text-right font-normal">Owed</th>
-              </tr>
-            </thead>
-            <tbody>
-              {board.karigars.map((row) => (
-                <tr key={row.party.id} className="border-b last:border-0">
-                  <td className="px-4 py-3">
-                    <div className="font-medium">{row.party.name}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {row.party.type === "specialist" ? "Specialist" : "Karigar"} · {localeNames[row.party.language] ?? row.party.language}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <Grams value={row.heldFine} />
-                  </td>
-                  <td className="num px-4 py-3 text-right">{row.openLots}</td>
-                  <td className="px-4 py-3">{row.nextDue ? formatDay(row.nextDue) : <span className="text-muted-foreground">None</span>}</td>
-                  <td className="px-4 py-3">
-                    <Pill tone={riskTone[row.risk]}>{riskLabel[row.risk]}</Pill>
-                  </td>
-                  <td className="px-4 py-3">
-                    {row.lossVerdict ? (
-                      <Pill tone={verdictTone[row.lossVerdict]}>{verdictLabel[row.lossVerdict]}</Pill>
-                    ) : (
-                      <span className="text-muted-foreground">No piece back yet</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    {row.owedPaise > 0 ? <Money paise={row.owedPaise} /> : <span className="text-muted-foreground">nil</span>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <dl className="flex flex-wrap gap-x-10 gap-y-5">
+            <Figure label="Open lots" value={<span className="num">{totals.openLots}</span>} />
+            <Figure label="At risk" value={<span className={totals.atRisk > 0 ? "num text-bad" : "num"}>{totals.atRisk}</span>} />
+            <Figure label="Owed to karigars" value={<Money paise={totals.owedPaise} />} />
+          </dl>
         </div>
-        <p className="text-center text-xs text-muted-foreground">
-          Each karigar sees only his own row, in his own language. Pure gold is weight × purity, worked out by the API.
-        </p>
+        {holders.length > 0 ? (
+          <div className="mt-8 flex h-3 gap-[3px] overflow-hidden rounded-full" role="img" aria-label="Gold out, split by karigar">
+            {holders.map((r) => (
+              <span
+                key={r.party.id}
+                title={`${r.party.name}: ${r.heldFine} g`}
+                className="h-full min-w-1 basis-0"
+                style={{ flexGrow: gramsNumber(r.heldFine), backgroundColor: tone.get(r.party.id) }}
+              />
+            ))}
+          </div>
+        ) : null}
+        <Disclosure label="Why pure gold?" className="mt-4">
+          Pure gold is weight times purity, worked out by the API. Every gram here was confirmed by both sides.
+        </Disclosure>
       </section>
 
-      <section aria-labelledby="open-lots" className="space-y-3">
-        <h2 id="open-lots" className="text-xl font-semibold">
-          Open lots
-        </h2>
-        {lots.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No open lots.</p>
+      <section aria-labelledby="needs-you" className="space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 id="needs-you" className="text-lg font-semibold">
+            Needs you
+          </h2>
+          <Link href="/approvals" className="inline-flex items-center gap-1 text-sm font-medium text-gold-deep hover:underline hover:underline-offset-4">
+            {needsYou ? `${needsYou} drafts waiting` : "Otto AI"} <ArrowRight className="size-4" />
+          </Link>
+        </div>
+        {needs.length === 0 ? (
+          <p className="rounded-[20px] bg-surface p-6 text-ink-2">Nothing needs you right now.</p>
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {lots.map((lot) => (
-              <li key={lot.id}>
-                <Link href={`/lots/${lot.id}`} className="flex items-center justify-between gap-4 rounded-xl border bg-card p-4 transition-colors hover:border-gold-accent">
-                  <div className="min-w-0">
-                    <p className="truncate font-medium">{lot.item}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {lot.ref} · {lot.karigar.name} · {karat(lot.purityPpt)}
-                      {lot.dueDate ? ` · due ${formatDay(lot.dueDate)}` : ""}
-                    </p>
-                    <p className="mt-1 text-sm">
-                      Issued <Grams value={lot.issued} /> · back <Grams value={lot.returned} />
-                    </p>
-                  </div>
-                  <Pill tone={riskTone[lot.risk]}>{riskLabel[lot.risk]}</Pill>
-                </Link>
+          <ul className={needs.length === 1 ? "grid gap-4" : needs.length === 2 ? "grid gap-4 md:grid-cols-2" : "grid gap-4 md:grid-cols-3"}>
+            {needs.map((n) => (
+              <li key={n.key} className="flex flex-col rounded-[20px] bg-surface p-5">
+                <p className="font-semibold">{n.title}</p>
+                {n.body ? <p className="mt-1.5 line-clamp-2 text-sm text-ink-2">{n.body}</p> : null}
+                <div className="mt-auto flex items-center justify-between gap-3 pt-4">
+                  <Link href={n.href} className="inline-flex min-h-10 items-center gap-1 text-sm font-medium text-gold-deep hover:underline hover:underline-offset-4">
+                    {n.action} <ArrowRight className="size-4" />
+                  </Link>
+                  {n.simulated ? <Simulated /> : null}
+                </div>
               </li>
             ))}
           </ul>
         )}
       </section>
+
+      <section aria-labelledby="karigars" className="space-y-4">
+        <h2 id="karigars" className="text-lg font-semibold">
+          Karigars
+        </h2>
+        <div className="rounded-[20px] bg-surface p-2 sm:p-3">
+          <div className="hidden grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.9fr)] gap-4 px-3 pt-2 pb-1 text-sm text-ink-2 md:grid">
+            <span>Karigar</span>
+            <span className="text-right">Gold held</span>
+            <span>Next due</span>
+            <span>Status</span>
+            <span className="text-right">Owed</span>
+          </div>
+          <ul>
+            {rows.map((row) => (
+              <KarigarRow key={row.party.id} row={row} tone={tone.get(row.party.id)} />
+            ))}
+          </ul>
+        </div>
+      </section>
     </div>
   );
 }
 
-function Stat({ label, value, note }: { label: string; value: React.ReactNode; note?: string }) {
+interface Need {
+  key: string;
+  title: string;
+  body?: string;
+  href: string;
+  action: string;
+  simulated?: boolean;
+}
+
+function Figure({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="border-t-2 border-foreground/85 pt-3">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-semibold sm:text-3xl">{value}</p>
-      {note ? <p className="mt-1 text-xs text-muted-foreground">{note}</p> : null}
+    <div>
+      <dt className="text-sm text-ink-2">{label}</dt>
+      <dd className="mt-1 text-2xl font-semibold">{value}</dd>
     </div>
+  );
+}
+
+function KarigarRow({ row, tone }: { row: BoardRow; tone?: string }) {
+  const due = row.nextDue ? formatDay(row.nextDue) : null;
+  const flagged = row.lossVerdict === "over_terms" || row.lossVerdict === "near_limit";
+  const role = `${row.party.type === "specialist" ? "Specialist" : "Karigar"} · ${localeNames[row.party.language] ?? row.party.language}`;
+  return (
+    <li className="rounded-[14px] px-3 py-3 transition-colors hover:bg-surface-2">
+      {/* Wide screens: aligned columns. */}
+      <div className="hidden min-h-12 grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.9fr)] items-center gap-4 md:grid">
+        <div className="flex min-w-0 items-center gap-3">
+          <Avatar name={row.party.name} id={row.party.id} />
+          <div className="min-w-0">
+            <p className="truncate font-medium">{row.party.name}</p>
+            <p className="truncate text-sm text-ink-2">{role}</p>
+          </div>
+        </div>
+        <p className="flex items-center justify-end gap-2 text-right font-semibold">
+          {tone ? <span aria-hidden className="size-2 rounded-full" style={{ backgroundColor: tone }} /> : null}
+          <Grams value={row.heldFine} />
+        </p>
+        <div className="text-[15px]">
+          {due ?? <span className="text-ink-3">None</span>}
+          <p className="text-sm text-ink-2">{row.openLots === 1 ? "1 open lot" : `${row.openLots} open lots`}</p>
+        </div>
+        <div>
+          <Status tone={riskTone[row.risk]}>{riskLabel[row.risk]}</Status>
+          {flagged && row.lossVerdict ? <p className="mt-0.5 text-sm text-ink-2">{verdictLabel[row.lossVerdict]}</p> : null}
+        </div>
+        <p className="text-right">{row.owedPaise > 0 ? <Money paise={row.owedPaise} /> : <span className="text-ink-3">Nil</span>}</p>
+      </div>
+
+      {/* Phones: one main line and one note line. */}
+      <div className="flex items-center gap-3 md:hidden">
+        <Avatar name={row.party.name} id={row.party.id} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-medium">{row.party.name}</p>
+          <p className="truncate text-sm text-ink-2">
+            {due ? `Due ${due}` : "Nothing due"}
+            {row.owedPaise > 0 ? <> · owed <Money paise={row.owedPaise} /></> : null}
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="font-semibold">
+            <Grams value={row.heldFine} />
+          </p>
+          <Status tone={riskTone[row.risk]} className="mt-0.5">
+            {riskLabel[row.risk]}
+          </Status>
+        </div>
+      </div>
+    </li>
   );
 }
