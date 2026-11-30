@@ -45,3 +45,6 @@ eval/runs/*.raw.json
 # Logs
 *.log
 logs/
+
+# API local files
+apps/api/var/

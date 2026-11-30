@@ -6,7 +6,13 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 
 ### Added
 - Monorepo layout: `apps/api` (NestJS), `apps/web` (Next.js), `apps/android` (Kotlin), `packages/domain` (shared rules), `eval/` (scale reading accuracy).
-- Engineering docs: architecture, decision records, learnings, contributing guide.
+- Engineering docs: architecture, decision records, learnings, contributing guide, API contract, mobile and web specs.
+- `@otto/domain`: weights in integer milligrams, the Checker (two readings must agree, fresh unused photo, possible weight and step), SHA-256 hash chain, balances and lot loss, labour and sale bill maths, planner.
+- API (NestJS 12, PostgreSQL, Drizzle): sign-in, parties, orders, lots with planned due dates, weighings with photo upload and the Checker, safe retries by client id, confirmations by signed link, bench PIN and WhatsApp quick replies, disputes on Problem, the karigar's own account, the owner's board, a hash-chained event log with verification, and a sample workshop for demos.
+- Adapters with simulated drivers for the cloud scale reading (OpenAI), WhatsApp, storage (local or Supabase); every model call is logged.
+
+### Removed
+- `@nestjs/observe` and `@nestjs/mau`, which `nest new` adds by default (no telemetry to outside services).
 
 ## [0.1.0] - 2026-11-20
 

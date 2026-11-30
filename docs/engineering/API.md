@@ -1,0 +1,108 @@
+# API contract (v1)
+
+Base URL: `/v1` (local: `http://localhost:4000/v1`; Android emulator: `http://10.0.2.2:4000/v1`). JSON in and out, except photo uploads (multipart). The live OpenAPI spec is served at `/docs` (UI) and `/docs-json`.
+
+Conventions:
+- Weights are strings with three decimals (`"62.000"`) in requests and responses. Inside, integer milligrams.
+- Money is integer paise (`"labourPaise": 1754200`) plus a formatted string where useful (`"labourText": "₹17,542.00"`).
+- Purity is parts per thousand (`916`).
+- Dates are `YYYY-MM-DD`; times are ISO 8601 with offset.
+- Errors: `{ "error": { "code": "READINGS_DISAGREE", "message": "...", "details": {...} } }`.
+- Anything simulated carries `"simulated": true`.
+
+## Auth
+
+| Method | Path | Who | Body / query | Returns |
+|---|---|---|---|---|
+| POST | /auth/login | owner, staff | `{ phone, password }` | `{ accessToken, user: { id, name, role, workshopId, language } }` |
+| GET | /auth/me | signed in | | user |
+
+Owner and staff send `Authorization: Bearer <token>`. Karigars never log in: they use signed links (`?t=<token>`) sent on WhatsApp. Lyzr tools use `x-api-key`.
+
+## Parties (karigars, shops, specialists)
+
+| Method | Path | Body / query | Returns |
+|---|---|---|---|
+| GET | /parties | `?type=karigar\|shop\|specialist` | `Party[]` with `balance` |
+| POST | /parties | `{ name, type, language, whatsapp, terms }` | Party |
+| GET | /parties/:id | | Party with `balance`, `openLots`, `recent` |
+| PATCH | /parties/:id | partial | Party |
+
+`Party = { id, name, type, language: 'ml'|'bn'|'hi'|'ta'|'en', whatsapp, terms: { wastageBp, labourPaisePerGram, paymentDays, whoHallmarks: 'shop'|'maker', scaleGapMg, purityPpt }, balance: { heldFine: "0.485", issuedFine, returnedFine } }`
+
+## Orders and lots
+
+| Method | Path | Body / query | Returns |
+|---|---|---|---|
+| POST | /orders | `{ shopId, ref, occasionDate?, lines: [{ item, qty, unit, targetWeight? }] }` | Order |
+| GET | /orders | `?status=open` | Order[] |
+| POST | /lots | `{ orderId?, karigarId, item, metal: 'gold'\|'silver', purityPpt, dueDate? }` | Lot (if no dueDate and the order has an occasionDate, the planner sets it) |
+| GET | /lots | `?status=open\|closed&karigarId=` | Lot[] with `risk` |
+| GET | /lots/:id | | Lot with `weighings`, `loss`, `plan`, `risk` |
+| GET | /lots/:id/events | | `{ events: ChainedEvent[], verify: { ok, brokenAtSeq? } }` |
+
+`Lot = { id, ref, karigar: { id, name }, item, metal, purityPpt, dueDate, status: 'open'|'closed', issued: "62.000", returned: "61.470", loss: { loss: "0.530", lossBp: 85, verdict }, risk: 'on_track'|'watch'|'late' }`
+
+## Weighings
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| POST | /weighings | multipart: `photo` (JPEG) + `data` JSON: `{ lotId, direction: 'issue'\|'return'\|'deliver'\|'metal_in', kind: 'piece'\|'scrap'\|'metal', phoneReading, photoHash, capturedAt, clientId }` | `Weighing` with `check` |
+| GET | /weighings/:id | | Weighing |
+
+- `clientId` is a UUID made on the phone; sending the same `clientId` twice returns the first result (safe retries from the offline queue).
+- `phoneReading` is the raw text the phone read (ML Kit). The API adds `cloudReading`.
+
+`Weighing = { id, lotId, direction, kind, weight: "62.000" | null, phoneReading, cloudReading, photoUrl, status: 'blocked'|'pending'|'locked'|'disputed', check: { ok, findings: [{ code, severity, message }] }, confirmations: [...], createdAt }`
+
+## Confirmations
+
+| Method | Path | Who | Body | Returns |
+|---|---|---|---|---|
+| GET | /confirm/:token | karigar (link) | | the weighing to confirm, photo, in his language |
+| POST | /confirm/:token | karigar (link) | `{ decision: 'ok'\|'problem', note? }` | Weighing |
+| POST | /bench/confirm | worker at bench tablet | `{ weighingId, partyId, pin }` | Weighing |
+| GET, POST | /webhooks/whatsapp | Meta | verification and messages | 200 |
+
+## Karigar's own account
+
+| Method | Path | Query | Returns |
+|---|---|---|---|
+| GET | /account | `?t=<token>` | `{ party, balance, lots, entries: [{ weighing, photoUrl, confirmations }], settlements }` |
+| POST | /account/settlements/:id | `?t=` + `{ decision: 'approve'\|'question', note? }` | Settlement |
+
+## Board
+
+| Method | Path | Returns |
+|---|---|---|
+| GET | /board | `{ totals: { heldFine, openLots, atRisk, owedPaise }, karigars: [{ party, heldFine, openLots, nextDue, risk, owedPaise, lossVerdict }], alerts: [...] }` |
+
+## Otto AI (approval queue)
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| GET | /agent/actions | `?status=pending` | AgentAction[] |
+| POST | /agent/actions/:id/approve | `{ editedText? }` | AgentAction (and the resulting send or document) |
+| POST | /agent/actions/:id/reject | `{ reason? }` | AgentAction |
+| POST | /agent/run | | starts a run now |
+
+`AgentAction = { id, kind: 'reminder'|'replan'|'settlement'|'challan'|'labour_bill'|'payment_match'|'alert', lotId?, partyId?, title, body, data, status: 'pending'|'approved'|'rejected'|'sent', createdAt, model, confidence }`
+
+## Tools for Lyzr (x-api-key)
+
+`GET /tools/open-lots`, `GET /tools/lots/:id/history`, `POST /tools/drafts/message`, `POST /tools/drafts/replan`, `POST /tools/drafts/settlement`, `POST /tools/drafts/challan`, `POST /tools/drafts/labour-bill`, `POST /tools/payments/match`, `POST /tools/alerts`. Every `drafts/*` call creates a pending AgentAction; nothing is sent.
+
+## Papers, payments, disputes, records
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| GET | /documents/:id/pdf | | PDF |
+| POST | /payments/parse | `{ smsText }` | a payment_match AgentAction (simulated bank feed) |
+| POST | /disputes | `{ weighingId, reason }` | Dispute |
+| POST | /disputes/:id/reweigh | multipart, like /weighings | Dispute |
+| POST | /consents | `{ partyId, viewer, until }` | `{ link }` |
+| GET | /records/:token | | the karigar's record, if the consent is still valid |
+
+## Demo
+
+`POST /demo/reset` loads the sample workshop (placeholder names and numbers). `POST /demo/simulate-reply` `{ weighingId, decision }` stands in for a WhatsApp tap.
