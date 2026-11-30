@@ -1,6 +1,8 @@
 package com.zevoralabs.otto.data.api
 
 import com.zevoralabs.otto.data.model.WeighingData
+import com.zevoralabs.otto.data.model.WorkshopPatch
+import com.zevoralabs.otto.data.model.WorkshopScale
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -117,6 +119,66 @@ class RetrofitOttoApiTest {
         assertEquals("POST", request.method)
         assertEquals("/v1/lots/l-1/close", request.path)
         assertEquals("closed", lot.status)
+    }
+
+    @Test
+    fun `workshop is read with GET and saved with PATCH, sending only what changes`() = runTest {
+        val body = """{"id":"ws_demo","name":"Sample Gold Works","gstin":"32AAAAA0000A1Z5","pan":null,"address":"Kerala",
+            "stateCode":"32","invoicePrefix":"SGW","isDemo":true,"scale":{"decimals":3,"capacityMg":6000000}}"""
+        server.enqueue(json(body))
+        server.enqueue(json(body.replace("Sample Gold Works", "New Name").replace("\"decimals\":3", "\"decimals\":2")))
+
+        val read = api.workshop()
+        val saved = api.updateWorkshop(WorkshopPatch(name = "New Name", scale = WorkshopScale(decimals = 2, capacityMg = 6_000_000)))
+
+        val get = server.takeRequest()
+        assertEquals("GET", get.method)
+        assertEquals("/v1/workshop", get.path)
+        assertEquals("Bearer test-token", get.getHeader("Authorization"))
+        assertEquals("Sample Gold Works", read.name)
+        assertEquals(6_000_000L, read.scale.capacityMg)
+        assertTrue(read.isDemo)
+        val patch = server.takeRequest()
+        assertEquals("PATCH", patch.method)
+        assertEquals("/v1/workshop", patch.path)
+        // gstin, pan and the rest are left out, so the API keeps them as they are.
+        assertEquals("""{"name":"New Name","scale":{"decimals":2,"capacityMg":6000000}}""", patch.body.readUtf8())
+        assertEquals("New Name", saved.name)
+        assertEquals(2, saved.scale.decimals)
+    }
+
+    @Test
+    fun `a staff PATCH of the workshop surfaces the API's OWNER_ONLY error`() = runTest {
+        server.enqueue(json("""{"error":{"code":"OWNER_ONLY","message":"Only the owner can change the workshop settings"}}""", code = 403))
+        try {
+            api.updateWorkshop(WorkshopPatch(name = "X Works"))
+            fail("expected ApiException")
+        } catch (e: ApiException) {
+            assertEquals(403, e.httpStatus)
+            assertEquals("OWNER_ONLY", e.code)
+        }
+        assertEquals("""{"name":"X Works"}""", server.takeRequest().body.readUtf8())
+    }
+
+    @Test
+    fun `recent weighings ask for the whole workshop and carry lot and karigar`() = runTest {
+        server.enqueue(
+            json(
+                """[{"id":"wgh_2","lotId":"lot_1","direction":"return","kind":"scrap","weight":"0.880","phoneReading":"0.880",
+                "cloudReading":"0.880","photoUrl":"http://localhost:4000/v1/files/p.svg","status":"pending",
+                "check":{"ok":true,"findings":[]},"confirmations":[],"replayed":false,"createdAt":"2026-11-30T07:50:38.922Z",
+                "lot":{"id":"lot_1","ref":"L1","item":"Bridal necklace"},"karigar":{"id":"pty_1","name":"Biswajit"}}]""",
+            ),
+        )
+
+        val recent = api.recentWeighings(limit = 20, mine = false)
+
+        assertEquals("/v1/weighings?limit=20&mine=false", server.takeRequest().path)
+        val w = recent.single()
+        assertEquals("0.880", w.weight)
+        assertEquals("L1", w.lot!!.ref)
+        assertEquals("Bridal necklace", w.lot.item)
+        assertEquals("Biswajit", w.karigar!!.name)
     }
 
     @Test

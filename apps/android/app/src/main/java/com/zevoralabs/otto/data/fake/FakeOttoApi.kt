@@ -38,6 +38,10 @@ import com.zevoralabs.otto.data.model.User
 import com.zevoralabs.otto.data.model.Weighing
 import com.zevoralabs.otto.data.model.WeighingData
 import com.zevoralabs.otto.data.model.WeighingStatus
+import com.zevoralabs.otto.data.model.Workshop
+import com.zevoralabs.otto.data.model.WorkshopPatch
+import com.zevoralabs.otto.data.model.WorkshopScale
+import com.zevoralabs.otto.data.model.LotRef
 import com.zevoralabs.otto.data.settings.FakeScenario
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -78,6 +82,13 @@ class FakeOttoApi(
     private val seenHashes = mutableSetOf<String>()
     private val actions = mutableListOf<AgentAction>()
     private var nextId = 100
+    private var workshop = Workshop(
+        id = "ws-1",
+        name = "Golden Hands Works",
+        invoicePrefix = "GHW",
+        isDemo = true,
+        scale = WorkshopScale(decimals = 3, capacityMg = 6_000_000),
+    )
 
     init {
         seed()
@@ -95,6 +106,21 @@ class FakeOttoApi(
     override suspend fun me(): User = io { owner }
 
     override suspend fun demoSession(): LoginResponse = io { LoginResponse("fake-token", owner) }
+
+    // Workshop
+
+    override suspend fun workshop(): Workshop = io { workshop }
+
+    /** Same rules as the API's PATCH /workshop: name 2 to 80 characters, 2 or 3 decimals, 1 g to 100 kg. */
+    override suspend fun updateWorkshop(patch: WorkshopPatch): Workshop = io {
+        patch.name?.let { if (it.trim().length !in 2..80) throw ApiException(400, "VALIDATION", "Name must be 2 to 80 characters.") }
+        patch.scale?.let {
+            if (it.decimals !in 2..3) throw ApiException(400, "VALIDATION", "Decimals must be 2 or 3.")
+            if (it.capacityMg !in 1_000L..100_000_000L) throw ApiException(400, "VALIDATION", "Capacity must be between 1 g and 100 kg.")
+        }
+        workshop = workshop.copy(name = patch.name?.trim() ?: workshop.name, scale = patch.scale ?: workshop.scale)
+        workshop
+    }
 
     // Board
 
@@ -298,6 +324,18 @@ class FakeOttoApi(
     override suspend fun weighing(id: String): Weighing = io {
         settleConfirmations()
         weighings[id] ?: throw ApiException(404, "WEIGHING_NOT_FOUND", "No weighing with this id.")
+    }
+
+    /** Newest first, with the lot and its karigar, like GET /weighings. Everyone here is the owner, so [mine] changes nothing. */
+    override suspend fun recentWeighings(limit: Int, mine: Boolean): List<Weighing> = io {
+        settleConfirmations()
+        weighings.values
+            .sortedByDescending { w -> w.createdAt?.let { runCatching { OffsetDateTime.parse(it).toInstant() }.getOrNull() } }
+            .take(limit.coerceIn(1, 100))
+            .map { w ->
+                val lot = lots[w.lotId]
+                w.copy(lot = lot?.let { LotRef(it.id, it.ref, it.item) }, karigar = lot?.karigar)
+            }
     }
 
     // Otto AI

@@ -2,10 +2,14 @@ package com.zevoralabs.otto
 
 import android.app.Application
 import android.util.Log
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.svg.SvgDecoder
 import com.zevoralabs.otto.data.queue.SendWeighingsWorker
 import kotlinx.coroutines.launch
 
-class OttoApp : Application() {
+class OttoApp : Application(), SingletonImageLoader.Factory {
     lateinit var container: AppContainer
         private set
 
@@ -21,4 +25,8 @@ class OttoApp : Application() {
             }
         }
     }
+
+    /** Scale photos are JPEGs from phones; the sample workshop's drawn photos are SVG. */
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader.Builder(context).components { add(SvgDecoder.Factory()) }.build()
 }

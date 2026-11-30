@@ -95,8 +95,11 @@ interface QueueDao {
     @Query("SELECT * FROM queued_weighings ORDER BY seq DESC LIMIT :limit")
     fun recent(limit: Int): Flow<List<QueuedWeighing>>
 
-    @Query("SELECT * FROM queued_weighings WHERE state = 'SENT' ORDER BY seq DESC LIMIT :limit")
-    suspend fun recentSent(limit: Int): List<QueuedWeighing>
+    @Query("SELECT * FROM queued_weighings ORDER BY seq ASC")
+    suspend fun all(): List<QueuedWeighing>
+
+    @Query("DELETE FROM queued_weighings")
+    suspend fun deleteAll()
 }
 
 @Dao

@@ -5,6 +5,7 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 ## [Unreleased]
 
 ### Added
+- Android: workshop settings from the API (name, scale decimals and capacity; owner only, cached offline), recent weighings from `GET /weighings` with unsent ones on top, switching between sample and real data clears every cached thing and the session, an R8 release build signed from `keystore.properties` (made by `scripts/make-keystore.sh`, which asks for every password) with a debug-key fallback, SVG sample photos shown, and 10 more tests (51).
 - Landing page (`/`): the promise beside a live confirm card, the four steps, a working **Try the Checker** built on `@otto/domain` (also without JavaScript), the three sides, Otto AI asking first, five languages, pricing and fair questions. Share image, sitemap, robots, owl icon, and credited Wikimedia Commons photographs (`public/landing/CREDITS.md`).
 - Web: the karigar's account has a My record section in five languages. He shares his record with a bank or a person for 1, 3 or 6 months, sends the link on WhatsApp, stops a share in one tap, sees earlier shares and downloads his data. The owner's lot page downloads the evidence file.
 - Evidence export for a lot (`GET /v1/lots/:id/evidence`): the lot, each weighing with its photo hash and confirmations, and its chained events, with the SHA-256 of the record and the head of the workshop chain. Anyone can recompute the hash; it gives the hash value and algorithm a section 63(4) certificate needs.

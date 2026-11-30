@@ -1,8 +1,30 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
+}
+
+// Release signing. apps/android/keystore.properties (git-ignored, made by scripts/make-keystore.sh)
+// holds storeFile, storePassword, keyAlias and keyPassword. Without it, release builds are signed
+// with the debug key so they still build and install for testing, and Gradle says so.
+val keystorePropsFile: File = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+    if (keystorePropsFile.exists()) keystorePropsFile.inputStream().use { load(it) }
+}
+val hasReleaseKey = keystorePropsFile.exists()
+if (hasReleaseKey) {
+    val missing = listOf("storeFile", "storePassword", "keyAlias", "keyPassword").filter { keystoreProps.getProperty(it).isNullOrBlank() }
+    if (missing.isNotEmpty()) throw GradleException("keystore.properties is missing: ${missing.joinToString()}")
+    val store = rootProject.file(keystoreProps.getProperty("storeFile"))
+    if (!store.exists()) throw GradleException("keystore.properties points at ${store.path}, which does not exist")
+} else if (gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) || it.contains("bundle", ignoreCase = true) }) {
+    logger.warn(
+        "WARNING: apps/android/keystore.properties not found. This release build is signed with the DEBUG key: " +
+            "fine for testing, not for the Play Store. Run scripts/make-keystore.sh to make a release key.",
+    )
 }
 
 android {
@@ -23,15 +45,30 @@ android {
         buildConfigField("String", "DEFAULT_BASE_URL", "\"http://10.0.2.2:4000/v1\"")
     }
 
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                // storeFile is relative to apps/android (or absolute).
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         debug {
-            // The API does not exist yet, so debug builds start on the in-memory fake.
+            // Debug builds start on the in-memory sample workshop; Settings switches to a real server.
             buildConfigField("boolean", "DEFAULT_USE_FAKE", "true")
         }
         release {
             buildConfigField("boolean", "DEFAULT_USE_FAKE", "false")
-            isMinifyEnabled = false
+            // R8: shrink, optimise and obfuscate code, then drop unused resources.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
         }
     }
 
@@ -100,6 +137,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+    implementation(libs.coil.svg)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

@@ -23,4 +23,14 @@ object Units {
     fun percentToBp(text: String): Int? = scaled(text, 2)?.toInt()
     fun rupeesToPaise(text: String): Long? = scaled(text, 2)
     fun gramsToMg(text: String): Int? = scaled(text, 3)?.toInt()
+
+    /** A scale capacity typed in grams ("6000", "6000.5") -> milligrams, as a Long so 100 kg fits. */
+    fun capacityToMg(text: String): Long? = scaled(text, 3)
+
+    /** 6000000 mg -> "6000"; 6000500 -> "6000.5". For showing a capacity in a gram field; no rounding. */
+    fun mgToGramsText(mg: Long): String {
+        val whole = mg / 1000
+        val frac = (mg % 1000).toString().padStart(3, '0').trimEnd('0')
+        return if (frac.isEmpty()) whole.toString() else "$whole.$frac"
+    }
 }

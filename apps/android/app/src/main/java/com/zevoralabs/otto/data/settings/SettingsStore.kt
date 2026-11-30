@@ -6,9 +6,11 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.zevoralabs.otto.BuildConfig
+import com.zevoralabs.otto.data.SourceSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,25 +24,28 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 /** What the sample (fake) API does with the next weighing. Debug only. */
 enum class FakeScenario { PASS, BLOCK, WARN }
 
-/** Scale profile: how many decimals the display shows and its capacity. Display only. */
-data class ScaleProfile(val decimals: Int = 3, val capacityGrams: Int = 6000)
+/** Scale profile: how many decimals the display shows and its capacity. The workshop's, from the API. */
+data class ScaleProfile(val decimals: Int = 3, val capacityMg: Long = 6_000_000)
 
 data class AppSettings(
     val token: String? = null,
     val userName: String = "",
     val userRole: String = "",
+    /** Last copy of the workshop's name from GET /workshop, so Today has it offline and at start. */
     val workshopName: String = "",
     val baseUrl: String = BuildConfig.DEFAULT_BASE_URL,
     val useFake: Boolean = BuildConfig.DEFAULT_USE_FAKE,
+    /** Last copy of the workshop's scale from GET /workshop. */
     val scale: ScaleProfile = ScaleProfile(),
     val fakeScenario: FakeScenario = FakeScenario.PASS,
     val demoReading: String = "62.000",
 ) {
     val signedIn: Boolean get() = !token.isNullOrBlank()
+    val isOwner: Boolean get() = userRole == "owner"
 }
 
 /** Token and settings in DataStore. The app language is kept by AppCompat, not here. */
-class SettingsStore(context: Context, scope: CoroutineScope) {
+class SettingsStore(context: Context, scope: CoroutineScope) : SourceSettings {
     private val store = context.applicationContext.dataStore
 
     private object Keys {
@@ -51,7 +56,9 @@ class SettingsStore(context: Context, scope: CoroutineScope) {
         val baseUrl = stringPreferencesKey("base_url")
         val useFake = booleanPreferencesKey("use_fake")
         val scaleDecimals = intPreferencesKey("scale_decimals")
-        val scaleCapacity = intPreferencesKey("scale_capacity_g")
+        /** Grams, from before the scale came from the API. Read once as a fallback. */
+        val scaleCapacityG = intPreferencesKey("scale_capacity_g")
+        val scaleCapacityMg = longPreferencesKey("scale_capacity_mg")
         val fakeScenario = stringPreferencesKey("fake_scenario")
         val demoReading = stringPreferencesKey("demo_reading")
     }
@@ -65,7 +72,7 @@ class SettingsStore(context: Context, scope: CoroutineScope) {
         useFake = if (BuildConfig.DEBUG) this[Keys.useFake] ?: BuildConfig.DEFAULT_USE_FAKE else false,
         scale = ScaleProfile(
             decimals = this[Keys.scaleDecimals] ?: 3,
-            capacityGrams = this[Keys.scaleCapacity] ?: 6000,
+            capacityMg = this[Keys.scaleCapacityMg] ?: this[Keys.scaleCapacityG]?.let { it * 1000L } ?: 6_000_000,
         ),
         fakeScenario = this[Keys.fakeScenario]?.let { runCatching { FakeScenario.valueOf(it) }.getOrNull() }
             ?: FakeScenario.PASS,
@@ -80,31 +87,42 @@ class SettingsStore(context: Context, scope: CoroutineScope) {
 
     val current: AppSettings get() = settings.value
 
-    suspend fun saveSession(token: String, userName: String, role: String, workshopName: String?) {
+    suspend fun saveSession(token: String, userName: String, role: String) {
         store.edit {
             it[Keys.token] = token
             it[Keys.userName] = userName
             it[Keys.userRole] = role
-            if (!workshopName.isNullOrBlank() && it[Keys.workshopName].isNullOrBlank()) {
-                it[Keys.workshopName] = workshopName
-            }
         }
     }
 
+    /** Signs out and forgets the workshop copy, which belongs to that session's workshop. */
     suspend fun signOut() {
         store.edit {
             it.remove(Keys.token)
             it.remove(Keys.userName)
             it.remove(Keys.userRole)
+            it.remove(Keys.workshopName)
+            it.remove(Keys.scaleDecimals)
+            it.remove(Keys.scaleCapacityG)
+            it.remove(Keys.scaleCapacityMg)
         }
     }
 
+    override val usingFake: Boolean get() = current.useFake
+
+    override suspend fun forgetSession() = signOut()
+
     suspend fun setBaseUrl(url: String) = store.edit { it[Keys.baseUrl] = url.trim() }
-    suspend fun setUseFake(value: Boolean) = store.edit { it[Keys.useFake] = value }
-    suspend fun setWorkshopName(name: String) = store.edit { it[Keys.workshopName] = name.trim() }
-    suspend fun setScale(profile: ScaleProfile) = store.edit {
-        it[Keys.scaleDecimals] = profile.decimals
-        it[Keys.scaleCapacity] = profile.capacityGrams
+    override suspend fun setUseFake(value: Boolean) {
+        store.edit { it[Keys.useFake] = value }
+    }
+
+    /** Keeps the workshop's name and scale from the API, for Today and for Settings offline. */
+    suspend fun saveWorkshop(name: String, scale: ScaleProfile) = store.edit {
+        it[Keys.workshopName] = name.trim()
+        it[Keys.scaleDecimals] = scale.decimals
+        it[Keys.scaleCapacityMg] = scale.capacityMg
+        it.remove(Keys.scaleCapacityG)
     }
     suspend fun setFakeScenario(value: FakeScenario) = store.edit { it[Keys.fakeScenario] = value.name }
     suspend fun setDemoReading(value: String) = store.edit { it[Keys.demoReading] = value.trim() }

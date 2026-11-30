@@ -3,6 +3,7 @@ package com.zevoralabs.otto
 import android.content.Context
 import com.zevoralabs.otto.camera.ScaleTextReader
 import com.zevoralabs.otto.data.Connectivity
+import com.zevoralabs.otto.data.DataSourceSwitch
 import com.zevoralabs.otto.data.OttoRepository
 import com.zevoralabs.otto.data.api.OttoApi
 import com.zevoralabs.otto.data.api.OttoJson
@@ -29,8 +30,18 @@ class AppContainer(context: Context) {
     val database = OttoDatabase.create(app)
     val photosDir = File(app.filesDir, "weighings").apply { mkdirs() }
 
-    private val fakeApi by lazy {
-        FakeOttoApi(photoDir = File(app.cacheDir, "fake-server-photos"), scenario = { settings.current.fakeScenario })
+    private val fakePhotos = File(app.cacheDir, "fake-server-photos")
+    @Volatile private var fake: FakeOttoApi? = null
+
+    /** The in-memory sample workshop, made on first use and dropped by [resetFake]. */
+    private fun fakeApi(): FakeOttoApi = fake ?: synchronized(this) {
+        fake ?: FakeOttoApi(photoDir = fakePhotos, scenario = { settings.current.fakeScenario }).also { fake = it }
+    }
+
+    /** Forgets the sample workshop and its photos; the next use starts from fresh sample data. */
+    private fun resetFake() {
+        synchronized(this) { fake = null }
+        fakePhotos.deleteRecursively()
     }
 
     @Volatile private var realApi: Pair<String, OttoApi>? = null
@@ -38,7 +49,7 @@ class AppContainer(context: Context) {
     /** The API for this moment: the fake (debug setting) or the real server at the configured URL. */
     fun api(): OttoApi {
         val s = settings.current
-        if (s.useFake) return fakeApi
+        if (s.useFake) return fakeApi()
         realApi?.let { (url, api) -> if (url == s.baseUrl) return api }
         return RetrofitOttoApi.create(
             baseUrl = s.baseUrl,
@@ -54,6 +65,14 @@ class AppContainer(context: Context) {
         encodeResult = { OttoJson.encodeToString(Weighing.serializer(), it) },
     )
 
+    private val sourceSwitch = DataSourceSwitch(
+        settings = settings,
+        queue = weighingQueue,
+        cache = database.cacheDao(),
+        cancelSending = { SendWeighingsWorker.cancel(app) },
+        resetFake = ::resetFake,
+    )
+
     val repository: OttoRepository = OttoRepository(
         api = ::api,
         settings = settings,
@@ -62,6 +81,7 @@ class AppContainer(context: Context) {
         queue = weighingQueue,
         scheduleSend = { SendWeighingsWorker.schedule(app) },
         json = OttoJson,
+        sourceSwitch = sourceSwitch,
     )
 
     fun newScaleReader(): ScaleTextReader = ScaleTextReader()

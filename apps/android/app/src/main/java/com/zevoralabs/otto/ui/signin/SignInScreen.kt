@@ -149,11 +149,11 @@ fun SignInScreen(onSignedIn: () -> Unit) {
         }
     }
 
-    if (showServer) ServerDialog(container.settings, settings.baseUrl, settings.useFake) { showServer = false }
+    if (showServer) ServerDialog(container.settings, container.repository, settings.baseUrl, settings.useFake) { showServer = false }
 }
 
 @Composable
-fun ServerDialog(store: SettingsStore, currentUrl: String, useFake: Boolean, onDismiss: () -> Unit) {
+fun ServerDialog(store: SettingsStore, repo: OttoRepository, currentUrl: String, useFake: Boolean, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var url by remember { mutableStateOf(currentUrl) }
     var fake by remember { mutableStateOf(useFake) }
@@ -169,6 +169,9 @@ fun ServerDialog(store: SettingsStore, currentUrl: String, useFake: Boolean, onD
                         Text(stringResource(R.string.settings_fake_api), Modifier.weight(1f))
                         Switch(fake, { fake = it }, colors = SwitchDefaults.colors(checkedTrackColor = OttoColors.Ink))
                     }
+                    if (fake != useFake) {
+                        Text(stringResource(R.string.server_dialog_clears), style = OttoType.Note)
+                    }
                 }
             }
         },
@@ -176,7 +179,8 @@ fun ServerDialog(store: SettingsStore, currentUrl: String, useFake: Boolean, onD
             TextAction(stringResource(R.string.action_save), {
                 scope.launch {
                     store.setBaseUrl(url)
-                    store.setUseFake(fake)
+                    // Same path as Settings: clears this phone's data from the other source.
+                    repo.switchDataSource(fake)
                     onDismiss()
                 }
             })

@@ -18,6 +18,8 @@ import com.zevoralabs.otto.data.model.RejectRequest
 import com.zevoralabs.otto.data.model.User
 import com.zevoralabs.otto.data.model.Weighing
 import com.zevoralabs.otto.data.model.WeighingData
+import com.zevoralabs.otto.data.model.Workshop
+import com.zevoralabs.otto.data.model.WorkshopPatch
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okhttp3.Interceptor
@@ -42,6 +44,10 @@ class RetrofitOttoApi(
     override suspend fun me(): User = call { service.me() }
 
     override suspend fun demoSession(): LoginResponse = call { service.demoSession() }
+
+    override suspend fun workshop(): Workshop = call { service.workshop() }
+
+    override suspend fun updateWorkshop(patch: WorkshopPatch): Workshop = call { service.updateWorkshop(patch) }
 
     override suspend fun board(): Board = call { service.board() }
 
@@ -70,6 +76,9 @@ class RetrofitOttoApi(
     }
 
     override suspend fun weighing(id: String): Weighing = call { service.weighing(id) }
+
+    override suspend fun recentWeighings(limit: Int, mine: Boolean): List<Weighing> =
+        call { service.recentWeighings(limit, mine) }
 
     override suspend fun agentActions(status: String?): List<AgentAction> =
         call { service.agentActions(status) }

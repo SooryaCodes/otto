@@ -15,10 +15,13 @@ import com.zevoralabs.otto.data.model.Party
 import com.zevoralabs.otto.data.model.RejectRequest
 import com.zevoralabs.otto.data.model.User
 import com.zevoralabs.otto.data.model.Weighing
+import com.zevoralabs.otto.data.model.Workshop
+import com.zevoralabs.otto.data.model.WorkshopPatch
 import okhttp3.MultipartBody
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Multipart
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Part
 import retrofit2.http.Path
@@ -36,6 +39,12 @@ interface OttoService {
 
     @POST("demo/session")
     suspend fun demoSession(): LoginResponse
+
+    @GET("workshop")
+    suspend fun workshop(): Workshop
+
+    @PATCH("workshop")
+    suspend fun updateWorkshop(@Body body: WorkshopPatch): Workshop
 
     @GET("board")
     suspend fun board(): Board
@@ -71,6 +80,9 @@ interface OttoService {
 
     @GET("weighings/{id}")
     suspend fun weighing(@Path("id") id: String): Weighing
+
+    @GET("weighings")
+    suspend fun recentWeighings(@Query("limit") limit: Int, @Query("mine") mine: Boolean): List<Weighing>
 
     @GET("agent/actions")
     suspend fun agentActions(@Query("status") status: String?): List<AgentAction>

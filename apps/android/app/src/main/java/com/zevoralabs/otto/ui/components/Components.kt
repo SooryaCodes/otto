@@ -336,7 +336,7 @@ fun IconDisc(@DrawableRes icon: Int, modifier: Modifier = Modifier, background: 
 
 /** Filter or choice chips: the chosen one on surface-3 with a gold mark, the rest on surface-2. They wrap. */
 @Composable
-fun <T> Chips(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+fun <T> Chips(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (value, label) ->
             val on = value == selected
@@ -345,7 +345,7 @@ fun <T> Chips(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit
                     .heightIn(min = 44.dp)
                     .clip(OttoShapes.Round)
                     .background(if (on) OttoColors.Surface3 else OttoColors.Surface2)
-                    .clickable(role = Role.RadioButton) { onSelect(value) }
+                    .clickable(enabled = enabled, role = Role.RadioButton) { onSelect(value) }
                     .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -376,12 +376,14 @@ fun OttoField(
     singleLine: Boolean = true,
     error: String? = null,
     placeholder: String? = null,
+    enabled: Boolean = true,
 ) {
     TextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
         modifier = modifier.fillMaxWidth(),
+        enabled = enabled,
         singleLine = singleLine,
         isError = error != null,
         supportingText = error?.let { { Text(it, color = OttoColors.Bad) } },
@@ -400,6 +402,10 @@ fun OttoField(
             focusedLabelColor = OttoColors.GoldDeep,
             unfocusedLabelColor = OttoColors.Ink2,
             cursorColor = OttoColors.Ink,
+            disabledContainerColor = OttoColors.Surface2,
+            disabledIndicatorColor = Color.Transparent,
+            disabledTextColor = OttoColors.Ink2,
+            disabledLabelColor = OttoColors.Ink3,
         ),
     )
 }

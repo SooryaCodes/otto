@@ -13,6 +13,8 @@ import com.zevoralabs.otto.data.model.Party
 import com.zevoralabs.otto.data.model.User
 import com.zevoralabs.otto.data.model.Weighing
 import com.zevoralabs.otto.data.model.WeighingData
+import com.zevoralabs.otto.data.model.Workshop
+import com.zevoralabs.otto.data.model.WorkshopPatch
 
 /**
  * Everything the app asks of the Otto API (docs/engineering/API.md). Two implementations:
@@ -28,6 +30,12 @@ interface OttoApi {
 
     /** POST /demo/session: a session for the sample workshop owner (testing only). */
     suspend fun demoSession(): LoginResponse
+
+    /** GET /workshop: name, paper details and the scale profile. */
+    suspend fun workshop(): Workshop
+
+    /** PATCH /workshop (owner only). The Checker uses the new scale for every new weighing. */
+    suspend fun updateWorkshop(patch: WorkshopPatch): Workshop
 
     suspend fun board(): Board
 
@@ -46,6 +54,9 @@ interface OttoApi {
     /** Multipart POST /weighings. Same `clientId` twice returns the first result. */
     suspend fun postWeighing(data: WeighingData, photoJpeg: ByteArray): Weighing
     suspend fun weighing(id: String): Weighing
+
+    /** GET /weighings: the workshop's recent weighings (or only mine), newest first, with lot and karigar. */
+    suspend fun recentWeighings(limit: Int = 20, mine: Boolean = false): List<Weighing>
 
     suspend fun agentActions(status: String? = "pending"): List<AgentAction>
     suspend fun approveAction(id: String, editedText: String? = null): AgentAction

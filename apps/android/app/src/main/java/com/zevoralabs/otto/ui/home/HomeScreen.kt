@@ -36,13 +36,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zevoralabs.otto.R
-import com.zevoralabs.otto.data.LocalWeighing
 import com.zevoralabs.otto.data.OttoRepository
+import com.zevoralabs.otto.data.RecentItem
+import com.zevoralabs.otto.data.RecentWeighings
 import com.zevoralabs.otto.data.model.AgentAction
 import com.zevoralabs.otto.data.model.Board
 import com.zevoralabs.otto.data.model.BoardKarigar
 import com.zevoralabs.otto.data.model.Lot
 import com.zevoralabs.otto.data.model.Risk
+import com.zevoralabs.otto.data.model.Weighing
 import com.zevoralabs.otto.ui.components.Avatar
 import com.zevoralabs.otto.ui.components.CardHeading
 import com.zevoralabs.otto.ui.components.EmptyState
@@ -71,7 +73,12 @@ import com.zevoralabs.otto.ui.nav.LocalContainer
 import com.zevoralabs.otto.ui.theme.OttoColors
 import com.zevoralabs.otto.ui.theme.OttoType
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 data class HomeData(val board: Board, val atRisk: List<Lot>, val drafts: List<AgentAction>)
@@ -82,12 +89,25 @@ class HomeViewModel(private val repo: OttoRepository) : ViewModel() {
     var refreshing by mutableStateOf(false)
         private set
 
-    val recent = repo.recentWeighings
+    /** The API's recent weighings (every phone), last good copy. */
+    private val serverRecent = MutableStateFlow<List<Weighing>>(emptyList())
+
+    /** The API's list, with weighings still waiting on this phone on top. */
+    val recent: Flow<List<RecentItem>> =
+        combine(serverRecent, repo.localWeighings) { server, local -> RecentWeighings.merge(server, local) }
     val waiting = repo.waitingCount
     val needsYou: StateFlow<Int> = repo.needsYouCount
 
     init {
         refresh()
+        // When the queue sends something (or takes a new one), the API's list has changed.
+        viewModelScope.launch { repo.waitingCount.distinctUntilChanged().drop(1).collect { loadRecent() } }
+    }
+
+    private suspend fun loadRecent() {
+        runCatching { repo.recentWeighings() }
+            .onSuccess { serverRecent.value = it.value }
+            .onFailure { android.util.Log.i("OttoHome", "Recent weighings not loaded: ${it.message}") }
     }
 
     /** [pulled]: the person pulled to refresh, so the indicator shows. */
@@ -95,8 +115,12 @@ class HomeViewModel(private val repo: OttoRepository) : ViewModel() {
         viewModelScope.launch {
             refreshing = pulled
             val actions = async { runCatching { repo.pendingActions().value }.getOrDefault(emptyList()) }
-            runCatching { repo.refreshRecentStatuses() }
+            // The workshop's name on Today comes from the API (kept in settings for offline).
+            val workshop = async { runCatching { repo.workshop() } }
+            val recent = async { loadRecent() }
             val board = load { repo.board() }
+            workshop.await()
+            recent.await()
             state = when (board) {
                 is LoadState.Ready -> {
                     val lots = board.value.lots.ifEmpty { runCatching { repo.lots("open").value }.getOrDefault(emptyList()) }
@@ -277,18 +301,19 @@ private fun AtRiskCard(lots: List<Lot>, onLot: (String) -> Unit) {
 }
 
 @Composable
-private fun RecentCard(recent: List<LocalWeighing>, onLot: (String) -> Unit) {
+private fun RecentCard(recent: List<RecentItem>, onLot: (String) -> Unit) {
     OttoCard {
         CardHeading(stringResource(R.string.home_recent))
         if (recent.isEmpty()) EmptyState(stringResource(R.string.home_recent_empty))
         recent.take(5).forEach { w ->
+            val time = w.createdAtMillis?.let(Dates::updated) ?: Dates.dayTime(w.createdAt)
             WeighingRow(
-                weight = w.weighing?.weight,
-                note = weighingTitle(w.direction, w.kind, w.partyName) + " · " + Dates.updated(w.createdAtMillis),
-                photoUrl = w.weighing?.photoUrl,
-                localPath = w.photoPath,
-                onClick = { onLot(w.lotId) },
-            ) { WeighingStatus(w.weighing?.status, w.queueState) }
+                weight = w.weight,
+                note = weighingTitle(w.direction, w.kind, w.partyName) + " · " + time,
+                photoUrl = w.photoUrl,
+                localPath = w.localPhotoPath,
+                onClick = if (w.lotId.isNotBlank()) ({ onLot(w.lotId) }) else null,
+            ) { WeighingStatus(w.status, w.queueState) }
         }
     }
 }

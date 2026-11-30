@@ -29,6 +29,30 @@ data class User(
 @Serializable
 data class LoginResponse(val accessToken: String, val user: User)
 
+// Workshop
+
+/** The scale the Checker uses for every new weighing: decimals on the display and capacity in mg. */
+@Serializable
+data class WorkshopScale(val decimals: Int = 3, val capacityMg: Long = 6_000_000)
+
+/** GET /workshop. Details for papers, and the scale profile. */
+@Serializable
+data class Workshop(
+    val id: String,
+    val name: String,
+    val gstin: String? = null,
+    val pan: String? = null,
+    val address: String? = null,
+    val stateCode: String? = null,
+    val invoicePrefix: String? = null,
+    val isDemo: Boolean = false,
+    val scale: WorkshopScale = WorkshopScale(),
+)
+
+/** PATCH /workshop (owner only). Null fields are left out of the body, so they stay as they are. */
+@Serializable
+data class WorkshopPatch(val name: String? = null, val scale: WorkshopScale? = null)
+
 // Parties
 
 object PartyType {
@@ -77,6 +101,10 @@ data class NewParty(
 
 @Serializable
 data class PartyRef(val id: String, val name: String)
+
+/** The lot a weighing belongs to, as GET /weighings sends it. */
+@Serializable
+data class LotRef(val id: String, val ref: String = "", val item: String = "")
 
 // Orders and lots
 
@@ -265,6 +293,10 @@ data class Weighing(
     val replayed: Boolean = false,
     val createdAt: String? = null,
     val lockedAt: String? = null,
+    /** GET /weighings (recent) only. */
+    val lot: LotRef? = null,
+    /** GET /weighings (recent) only: the lot's karigar. */
+    val karigar: PartyRef? = null,
 ) {
     val allFindings: List<Finding> get() = check?.findings ?: findings
 

@@ -42,5 +42,10 @@ class SendWeighingsWorker(context: Context, params: WorkerParameters) : Coroutin
             WorkManager.getInstance(context)
                 .enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
         }
+
+        /** Stops any scheduled send (switching data source empties the queue it would drain). */
+        fun cancel(context: Context) {
+            WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
+        }
     }
 }

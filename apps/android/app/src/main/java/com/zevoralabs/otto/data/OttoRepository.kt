@@ -19,10 +19,13 @@ import com.zevoralabs.otto.data.model.OrderLine
 import com.zevoralabs.otto.data.model.Party
 import com.zevoralabs.otto.data.model.Weighing
 import com.zevoralabs.otto.data.model.WeighingData
-import com.zevoralabs.otto.data.model.WeighingStatus
+import com.zevoralabs.otto.data.model.Workshop
+import com.zevoralabs.otto.data.model.WorkshopPatch
+import com.zevoralabs.otto.data.model.WorkshopScale
 import com.zevoralabs.otto.data.queue.DrainResult
 import com.zevoralabs.otto.data.queue.SendOutcome
 import com.zevoralabs.otto.data.queue.WeighingQueue
+import com.zevoralabs.otto.data.settings.ScaleProfile
 import com.zevoralabs.otto.data.settings.SettingsStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -72,29 +75,61 @@ class OttoRepository(
     private val queue: WeighingQueue,
     private val scheduleSend: () -> Unit,
     private val json: Json,
+    private val sourceSwitch: DataSourceSwitch,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     // Session
 
     suspend fun signIn(phone: String, password: String) {
         val response = api().login(phone.trim(), password)
-        settings.saveSession(response.accessToken, response.user.name, response.user.role, defaultWorkshopName())
+        settings.saveSession(response.accessToken, response.user.name, response.user.role)
         Log.i(TAG, "Signed in as ${response.user.role}")
+        loadWorkshopQuietly()
     }
 
     /** Signs in as the sample workshop owner (POST /demo/session). Debug builds only. */
     suspend fun signInDemo() {
         val response = api().demoSession()
-        settings.saveSession(response.accessToken, response.user.name, response.user.role, defaultWorkshopName())
+        settings.saveSession(response.accessToken, response.user.name, response.user.role)
         Log.i(TAG, "Signed in to the sample workshop")
+        loadWorkshopQuietly()
     }
 
-    private fun defaultWorkshopName(): String? = if (settings.current.useFake) "Golden Hands Works" else null
+    /** The workshop's name for Today, straight after sign in. Today asks again if this fails. */
+    private suspend fun loadWorkshopQuietly() {
+        runCatching { workshop() }.onFailure { Log.w(TAG, "Workshop not loaded after sign in: ${it.message}") }
+    }
 
     suspend fun signOut() {
         settings.signOut()
         cache.clear()
+        _needsYouCount.value = 0
     }
+
+    /**
+     * Sample data on or off. Clears everything on the phone that belongs to the other source
+     * (see [DataSourceSwitch]) and signs out. Null when nothing changed.
+     */
+    suspend fun switchDataSource(useFake: Boolean): DataSourceSwitch.Cleared? =
+        sourceSwitch.switchTo(useFake).also { if (it != null) _needsYouCount.value = 0 }
+
+    // Workshop (cached; name and scale also kept in settings for Today and offline)
+
+    suspend fun workshop(): Loaded<Workshop> =
+        cached(WORKSHOP_KEY, Workshop.serializer()) { api().workshop() }
+            .also { if (!it.fromCache) keepWorkshop(it.value) }
+
+    /** PATCH /workshop with the name and the scale. Owner only; the API refuses anyone else. */
+    suspend fun saveWorkshop(name: String, scale: ScaleProfile): Workshop = withContext(Dispatchers.IO) {
+        val updated = api().updateWorkshop(WorkshopPatch(name = name.trim(), scale = WorkshopScale(scale.decimals, scale.capacityMg)))
+        cache.put(CacheEntry(WORKSHOP_KEY, json.encodeToString(Workshop.serializer(), updated), clock()))
+        keepWorkshop(updated)
+        Log.i(TAG, "Workshop saved: ${updated.scale.decimals} decimals, ${updated.scale.capacityMg} mg")
+        updated
+    }
+
+    private suspend fun keepWorkshop(w: Workshop) =
+        settings.saveWorkshop(w.name, ScaleProfile(w.scale.decimals, w.scale.capacityMg))
 
     // Lists (cached)
 
@@ -168,7 +203,12 @@ class OttoRepository(
 
     val waitingCount: Flow<Int> = queueDao.waitingCount()
 
-    val recentWeighings: Flow<List<LocalWeighing>> = queueDao.recent(20).map { list -> list.map { it.toLocal() } }
+    /** Weighings taken on this phone, newest first. Today shows the ones the API does not have yet. */
+    val localWeighings: Flow<List<LocalWeighing>> = queueDao.recent(20).map { list -> list.map { it.toLocal() } }
+
+    /** GET /weighings: the workshop's recent weighings from every phone, newest first (cached). */
+    suspend fun recentWeighings(limit: Int = 20): Loaded<List<Weighing>> =
+        cached("weighings:recent", ListSerializer(Weighing.serializer())) { api().recentWeighings(limit, mine = false) }
 
     fun observeWeighing(clientId: String): Flow<LocalWeighing?> = queueDao.observe(clientId).map { it?.toLocal() }
 
@@ -201,14 +241,6 @@ class OttoRepository(
         val latest = api().weighing(weighingId)
         queueDao.updateResult(weighingId, json.encodeToString(Weighing.serializer(), latest))
         return latest
-    }
-
-    /** Refreshes the status of recent weighings still waiting for the other side. */
-    suspend fun refreshRecentStatuses() {
-        queueDao.recentSent(20)
-            .mapNotNull { it.resultJson?.let(::decodeWeighing) }
-            .filter { it.status == WeighingStatus.PENDING }
-            .forEach { runCatching { refreshWeighing(it.id) } }
     }
 
     /** The sender the queue uses: the same `clientId` on every attempt. Off the main thread: it reads the photo file. */
@@ -245,5 +277,6 @@ class OttoRepository(
 
     private companion object {
         const val TAG = "OttoRepo"
+        const val WORKSHOP_KEY = "workshop"
     }
 }

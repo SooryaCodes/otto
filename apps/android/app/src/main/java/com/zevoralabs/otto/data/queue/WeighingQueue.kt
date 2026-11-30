@@ -17,6 +17,9 @@ interface QueueStore {
     suspend fun markSent(seq: Long, weighingId: String, resultJson: String)
     suspend fun markRetry(seq: Long, error: String)
     suspend fun markFailed(seq: Long, error: String)
+
+    /** Removes every row, sent or not, and returns what was removed (for its photo files). */
+    suspend fun deleteAll(): List<QueuedWeighing>
 }
 
 class RoomQueueStore(private val dao: QueueDao) : QueueStore {
@@ -26,6 +29,7 @@ class RoomQueueStore(private val dao: QueueDao) : QueueStore {
         dao.markSent(seq, weighingId, resultJson)
     override suspend fun markRetry(seq: Long, error: String) = dao.markRetry(seq, error)
     override suspend fun markFailed(seq: Long, error: String) = dao.markFailed(seq, error)
+    override suspend fun deleteAll(): List<QueuedWeighing> = dao.all().also { dao.deleteAll() }
 }
 
 /** What happened when one queued weighing was sent. */
@@ -120,6 +124,14 @@ class WeighingQueue(
             }
         }
         DrainResult.RetryLater(sent, failed, "batch limit")
+    }
+
+    /**
+     * Empties the queue under the same lock as [drain], so nothing is half sent while it goes.
+     * Only for switching between sample data and a real server: those weighings belong to the other API.
+     */
+    suspend fun clear(): List<QueuedWeighing> = lock.withLock {
+        store.deleteAll().also { Log.i(TAG, "Cleared ${it.size} weighings from the queue") }
     }
 
     private companion object {
