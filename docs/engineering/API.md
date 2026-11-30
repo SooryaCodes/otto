@@ -36,6 +36,7 @@ Owner and staff send `Authorization: Bearer <token>`. Karigars never log in: the
 |---|---|---|---|
 | POST | /orders | `{ shopId, ref, occasionDate?, lines: [{ item, qty, unit, targetWeight? }] }` | Order |
 | GET | /orders | `?status=open` | Order[] |
+| POST | /orders/voice | multipart `audio` | `{ transcript, draft: { shopId, ref, occasionDate, lines, unclear }, simulated }` (nothing is created; the owner checks it, then POST /orders) |
 | POST | /lots | `{ orderId?, karigarId, item, metal: 'gold'\|'silver', purityPpt, dueDate? }` | Lot (if no dueDate and the order has an occasionDate, the planner sets it) |
 | GET | /lots | `?status=open\|closed&karigarId=` | Lot[] with `risk` |
 | GET | /lots/:id | | Lot with `weighings`, `loss`, `plan`, `risk` |
