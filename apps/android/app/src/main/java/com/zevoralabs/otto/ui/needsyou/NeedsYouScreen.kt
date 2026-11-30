@@ -1,0 +1,301 @@
+package com.zevoralabs.otto.ui.needsyou
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.zevoralabs.otto.R
+import com.zevoralabs.otto.data.OttoRepository
+import com.zevoralabs.otto.data.model.ActionSource
+import com.zevoralabs.otto.data.model.AgentAction
+import com.zevoralabs.otto.ui.components.CardHeading
+import com.zevoralabs.otto.ui.components.Disclosure
+import com.zevoralabs.otto.ui.components.EmptyState
+import com.zevoralabs.otto.ui.components.IconDisc
+import com.zevoralabs.otto.ui.components.ListRow
+import com.zevoralabs.otto.ui.components.LoadState
+import com.zevoralabs.otto.ui.components.LoadingBox
+import com.zevoralabs.otto.ui.components.OttoCard
+import com.zevoralabs.otto.ui.components.OttoField
+import com.zevoralabs.otto.ui.components.PrimaryButton
+import com.zevoralabs.otto.ui.components.ScreenPadding
+import com.zevoralabs.otto.ui.components.ScreenTitle
+import com.zevoralabs.otto.ui.components.SecondaryButton
+import com.zevoralabs.otto.ui.components.SimulatedTag
+import com.zevoralabs.otto.ui.components.TextAction
+import com.zevoralabs.otto.ui.components.UiText
+import com.zevoralabs.otto.ui.components.UpdatedNote
+import com.zevoralabs.otto.ui.components.kindLabel
+import com.zevoralabs.otto.ui.components.load
+import com.zevoralabs.otto.ui.format.Dates
+import com.zevoralabs.otto.ui.nav.LocalContainer
+import com.zevoralabs.otto.ui.theme.OttoColors
+import com.zevoralabs.otto.ui.theme.OttoShapes
+import com.zevoralabs.otto.ui.theme.OttoType
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
+
+class NeedsYouViewModel(private val repo: OttoRepository) : ViewModel() {
+    var state by mutableStateOf<LoadState<List<AgentAction>>>(LoadState.Loading)
+        private set
+    var refreshing by mutableStateOf(false)
+        private set
+    var openId by mutableStateOf<String?>(null)
+    var busyId by mutableStateOf<String?>(null)
+        private set
+    val messages = MutableSharedFlow<UiText>(extraBufferCapacity = 4)
+
+    init {
+        refresh()
+    }
+
+    /** [pulled]: the person pulled to refresh, so the indicator shows. */
+    fun refresh(pulled: Boolean = false) {
+        viewModelScope.launch {
+            refreshing = pulled
+            state = load { repo.pendingActions() }
+            refreshing = false
+        }
+    }
+
+    fun approve(action: AgentAction, editedText: String?) = act(action, R.string.otto_approved) { repo.approve(action.id, editedText) }
+
+    fun reject(action: AgentAction, reason: String?) = act(action, R.string.otto_rejected) { repo.reject(action.id, reason) }
+
+    private fun act(action: AgentAction, done: Int, block: suspend () -> Unit) {
+        if (busyId != null) return
+        viewModelScope.launch {
+            busyId = action.id
+            try {
+                block()
+                // Take it off the list; the API holds its new state.
+                (state as? LoadState.Ready)?.let { s -> state = s.copy(value = s.value.filterNot { it.id == action.id }) }
+                if (openId == action.id) openId = null
+                messages.emit(UiText.Res(done, listOf(action.title)))
+            } catch (e: Exception) {
+                messages.emit(UiText.of(e))
+            } finally {
+                busyId = null
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NeedsYouScreen() {
+    val container = LocalContainer.current
+    val vm: NeedsYouViewModel = viewModel { NeedsYouViewModel(container.repository) }
+    val snackbar = remember { SnackbarHostState() }
+    var editing by remember { mutableStateOf<AgentAction?>(null) }
+    var rejecting by remember { mutableStateOf<AgentAction?>(null) }
+    val context = LocalContext.current
+
+    LaunchedEffect(Unit) {
+        vm.messages.collect { msg ->
+            snackbar.showSnackbar(
+                when (msg) {
+                    is UiText.Raw -> msg.text
+                    is UiText.Res -> context.getString(msg.id, *msg.args.toTypedArray())
+                },
+            )
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        PullToRefreshBox(vm.refreshing, { vm.refresh(true) }, Modifier.fillMaxSize()) {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                val count = (vm.state as? LoadState.Ready)?.value?.size
+                item {
+                    ScreenTitle(
+                        stringResource(R.string.otto_title),
+                        note = count?.let { stringResource(R.string.otto_subtitle, it.toString()) },
+                    )
+                }
+                when (val s = vm.state) {
+                    LoadState.Loading -> item { LoadingBox() }
+                    is LoadState.Failed -> item {
+                        OttoCard(Modifier.padding(horizontal = ScreenPadding)) {
+                            EmptyState(s.message.asString(), actionLabel = stringResource(R.string.action_retry), onAction = { vm.refresh() })
+                        }
+                    }
+                    is LoadState.Ready -> {
+                        val next = s.value.firstOrNull { it.id == vm.openId } ?: s.value.firstOrNull()
+                        if (next == null) {
+                            item { OttoCard(Modifier.padding(horizontal = ScreenPadding)) { EmptyState(stringResource(R.string.otto_empty)) } }
+                        } else {
+                            item(key = "next-" + next.id) {
+                                DraftCard(
+                                    next,
+                                    busy = vm.busyId == next.id,
+                                    onApprove = { vm.approve(next, null) },
+                                    onEdit = { editing = next },
+                                    onReject = { rejecting = next },
+                                    modifier = Modifier.padding(horizontal = ScreenPadding),
+                                )
+                            }
+                        }
+                        val rest = s.value.filter { it.id != next?.id }
+                        if (rest.isNotEmpty()) {
+                            item {
+                                OttoCard(Modifier.padding(horizontal = ScreenPadding)) {
+                                    CardHeading(stringResource(R.string.otto_also_waiting))
+                                    Spacer(Modifier.height(4.dp))
+                                    rest.forEach { action ->
+                                        ListRow(
+                                            title = action.title,
+                                            note = kindLabel(action.kind) + " · " + Dates.dayTime(action.createdAt),
+                                            leading = { IconDisc(R.drawable.ic_ledger) },
+                                            trailing = { Icon(painterResource(R.drawable.ic_chevron), null, tint = OttoColors.Ink3) },
+                                            onClick = { vm.openId = action.id },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        item { UpdatedNote(s) }
+                    }
+                }
+            }
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
+
+    editing?.let { action ->
+        TextDialog(
+            title = stringResource(R.string.otto_edit_title),
+            initial = action.body,
+            label = stringResource(R.string.otto_edit_label),
+            confirm = stringResource(R.string.otto_approve),
+            onDismiss = { editing = null },
+            onConfirm = { text ->
+                editing = null
+                vm.approve(action, text.takeIf { it != action.body })
+            },
+        )
+    }
+    rejecting?.let { action ->
+        TextDialog(
+            title = stringResource(R.string.otto_reject_title),
+            initial = "",
+            label = stringResource(R.string.otto_reject_reason),
+            confirm = stringResource(R.string.otto_reject),
+            onDismiss = { rejecting = null },
+            onConfirm = { text ->
+                rejecting = null
+                vm.reject(action, text.ifBlank { null })
+            },
+        )
+    }
+}
+
+/** The next draft: its title and its effect, then Approve; the reason behind "Why?". */
+@Composable
+private fun DraftCard(
+    action: AgentAction,
+    busy: Boolean,
+    onApprove: () -> Unit,
+    onEdit: () -> Unit,
+    onReject: () -> Unit,
+    modifier: Modifier,
+) {
+    val reason = action.reason ?: action.data?.get("why")?.jsonPrimitive?.contentOrNull
+    val simulated = action.source == ActionSource.SIMULATED ||
+        action.data?.get("simulated")?.jsonPrimitive?.booleanOrNull == true
+    OttoCard(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(kindLabel(action.kind), style = OttoType.Note, modifier = Modifier.weight(1f))
+            if (simulated) SimulatedTag()
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(action.title, style = OttoType.Title.copy(fontSize = OttoType.Title.fontSize * 0.85f))
+        Spacer(Modifier.height(14.dp))
+        // The draft as it will go out.
+        Text(
+            action.body,
+            style = OttoType.Body,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(OttoShapes.Row)
+                .background(OttoColors.Surface2)
+                .padding(16.dp),
+        )
+        Disclosure(stringResource(R.string.why)) {
+            reason?.let { Text(it, style = OttoType.Body) }
+            Spacer(Modifier.height(6.dp))
+            Text(sourceLine(action), style = OttoType.Note)
+        }
+        Spacer(Modifier.height(8.dp))
+        PrimaryButton(stringResource(R.string.otto_approve), onClick = onApprove, loading = busy)
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SecondaryButton(stringResource(R.string.otto_edit), onEdit, Modifier.weight(1f), enabled = !busy)
+            SecondaryButton(stringResource(R.string.otto_reject), onReject, Modifier.weight(1f), enabled = !busy)
+        }
+    }
+}
+
+@Composable
+private fun sourceLine(action: AgentAction): String {
+    val model = action.model
+    val confidence = action.confidence?.contentOrNull
+    return when {
+        model != null && confidence != null -> stringResource(R.string.otto_model, model, confidence)
+        model != null -> stringResource(R.string.otto_model_only, model)
+        action.source == ActionSource.RULE -> stringResource(R.string.otto_source_rule)
+        action.source == ActionSource.SIMULATED -> stringResource(R.string.otto_source_simulated)
+        else -> stringResource(R.string.otto_source_ai)
+    }
+}
+
+@Composable
+private fun TextDialog(title: String, initial: String, label: String, confirm: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    var text by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = OttoColors.Surface,
+        title = { Text(title, style = OttoType.Title) },
+        text = { OttoField(text, { text = it }, label, singleLine = false) },
+        confirmButton = { TextAction(confirm, { onConfirm(text) }) },
+        dismissButton = { TextAction(stringResource(R.string.action_cancel), onDismiss) },
+    )
+}

@@ -1,0 +1,83 @@
+package com.zevoralabs.otto.data.api
+
+import com.zevoralabs.otto.data.model.AgentAction
+import com.zevoralabs.otto.data.model.ApproveRequest
+import com.zevoralabs.otto.data.model.Board
+import com.zevoralabs.otto.data.model.LoginRequest
+import com.zevoralabs.otto.data.model.LoginResponse
+import com.zevoralabs.otto.data.model.Lot
+import com.zevoralabs.otto.data.model.LotEvents
+import com.zevoralabs.otto.data.model.NewLot
+import com.zevoralabs.otto.data.model.NewOrder
+import com.zevoralabs.otto.data.model.NewParty
+import com.zevoralabs.otto.data.model.Order
+import com.zevoralabs.otto.data.model.Party
+import com.zevoralabs.otto.data.model.RejectRequest
+import com.zevoralabs.otto.data.model.User
+import com.zevoralabs.otto.data.model.Weighing
+import okhttp3.MultipartBody
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.Multipart
+import retrofit2.http.POST
+import retrofit2.http.Part
+import retrofit2.http.Path
+import retrofit2.http.Query
+
+/**
+ * Retrofit description of API.md v1. Paths are relative to the base URL, which ends in `/v1/`.
+ */
+interface OttoService {
+    @POST("auth/login")
+    suspend fun login(@Body body: LoginRequest): LoginResponse
+
+    @GET("auth/me")
+    suspend fun me(): User
+
+    @POST("demo/session")
+    suspend fun demoSession(): LoginResponse
+
+    @GET("board")
+    suspend fun board(): Board
+
+    @GET("parties")
+    suspend fun parties(@Query("type") type: String?): List<Party>
+
+    @POST("parties")
+    suspend fun createParty(@Body body: NewParty): Party
+
+    @POST("orders")
+    suspend fun createOrder(@Body body: NewOrder): Order
+
+    @GET("lots")
+    suspend fun lots(@Query("status") status: String?, @Query("karigarId") karigarId: String?): List<Lot>
+
+    @POST("lots")
+    suspend fun createLot(@Body body: NewLot): Lot
+
+    @GET("lots/{id}")
+    suspend fun lot(@Path("id") id: String): Lot
+
+    @GET("lots/{id}/events")
+    suspend fun lotEvents(@Path("id") id: String): LotEvents
+
+    @POST("lots/{id}/close")
+    suspend fun closeLot(@Path("id") id: String): Lot
+
+    /** multipart: `data` (JSON) first so the server has it before the file, then `photo` (JPEG). */
+    @Multipart
+    @POST("weighings")
+    suspend fun postWeighing(@Part data: MultipartBody.Part, @Part photo: MultipartBody.Part): Weighing
+
+    @GET("weighings/{id}")
+    suspend fun weighing(@Path("id") id: String): Weighing
+
+    @GET("agent/actions")
+    suspend fun agentActions(@Query("status") status: String?): List<AgentAction>
+
+    @POST("agent/actions/{id}/approve")
+    suspend fun approveAction(@Path("id") id: String, @Body body: ApproveRequest): AgentAction
+
+    @POST("agent/actions/{id}/reject")
+    suspend fun rejectAction(@Path("id") id: String, @Body body: RejectRequest): AgentAction
+}

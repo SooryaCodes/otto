@@ -1,0 +1,351 @@
+package com.zevoralabs.otto.data.model
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+/*
+ * Shapes from docs/engineering/API.md (v1). The app never computes with these values:
+ * weights stay strings with three decimals ("62.000"), money stays paise or the API's text.
+ * Fields the contract does not pin down (plan, confirmations, event payloads, the reason behind
+ * an Otto AI draft) are read leniently so a richer API response never breaks the app.
+ */
+
+// Auth
+
+@Serializable
+data class LoginRequest(val phone: String, val password: String)
+
+@Serializable
+data class User(
+    val id: String,
+    val name: String,
+    val role: String,
+    val workshopId: String,
+    val language: String = "en",
+)
+
+@Serializable
+data class LoginResponse(val accessToken: String, val user: User)
+
+// Parties
+
+object PartyType {
+    const val KARIGAR = "karigar"
+    const val SHOP = "shop"
+    const val SPECIALIST = "specialist"
+    val all = listOf(KARIGAR, SHOP, SPECIALIST)
+}
+
+@Serializable
+data class Terms(
+    val wastageBp: Int,
+    val labourPaisePerGram: Long,
+    val paymentDays: Int,
+    val whoHallmarks: String,
+    val scaleGapMg: Int,
+    val purityPpt: Int,
+)
+
+@Serializable
+data class Balance(
+    val heldFine: String,
+    val issuedFine: String? = null,
+    val returnedFine: String? = null,
+)
+
+@Serializable
+data class Party(
+    val id: String,
+    val name: String,
+    val type: String,
+    val language: String = "en",
+    val whatsapp: String = "",
+    val terms: Terms? = null,
+    val balance: Balance? = null,
+)
+
+@Serializable
+data class NewParty(
+    val name: String,
+    val type: String,
+    val language: String,
+    val whatsapp: String,
+    val terms: Terms,
+)
+
+@Serializable
+data class PartyRef(val id: String, val name: String)
+
+// Orders and lots
+
+@Serializable
+data class OrderLine(val item: String, val qty: Int, val unit: String, val targetWeight: String? = null)
+
+@Serializable
+data class NewOrder(
+    val shopId: String,
+    val ref: String,
+    val occasionDate: String? = null,
+    val lines: List<OrderLine>,
+)
+
+@Serializable
+data class Order(
+    val id: String,
+    val shopId: String? = null,
+    val ref: String = "",
+    val occasionDate: String? = null,
+)
+
+@Serializable
+data class NewLot(
+    val orderId: String? = null,
+    val karigarId: String,
+    val item: String,
+    val metal: String,
+    val purityPpt: Int,
+    val dueDate: String? = null,
+)
+
+/** Set only once the lot is closed: issued = piece + scrap + loss, worked out by the API. */
+@Serializable
+data class Loss(
+    val issued: String? = null,
+    val piece: String? = null,
+    val scrap: String? = null,
+    val loss: String,
+    val lossBp: Int = 0,
+    val verdict: String = "",
+)
+
+/** While a lot is open: what has come back so far. */
+@Serializable
+data class ReturnedSoFar(val piece: String = "0.000", val scrap: String = "0.000")
+
+/** Dates the API's planner worked back from the occasion (planner.ts `Plan`). */
+@Serializable
+data class Plan(
+    val occasion: String? = null,
+    val fitting: String? = null,
+    val hallmarkFrom: String? = null,
+    val dueFromKarigar: String? = null,
+)
+
+@Serializable
+data class Lot(
+    val id: String,
+    val ref: String,
+    val karigar: PartyRef,
+    val item: String,
+    val metal: String,
+    val purityPpt: Int,
+    val occasionDate: String? = null,
+    val dueDate: String? = null,
+    val status: String,
+    val issued: String = "0.000",
+    val returned: String = "0.000",
+    /** Null until the lot is closed. */
+    val loss: Loss? = null,
+    /** Null once the lot is closed. */
+    val returnedSoFar: ReturnedSoFar? = null,
+    val risk: String = Risk.ON_TRACK,
+    /** Present on GET /lots/:id only. */
+    val weighings: List<Weighing> = emptyList(),
+    /** Present on GET /lots/:id when the lot belongs to an order with an occasion date. */
+    val plan: Plan? = null,
+)
+
+object Risk {
+    const val ON_TRACK = "on_track"
+    const val WATCH = "watch"
+    const val LATE = "late"
+}
+
+/** One event of the workshop's hash chain. A lot's events are a slice of it, so `seq` has gaps. */
+@Serializable
+data class ChainedEvent(
+    val seq: Long,
+    val prevHash: String,
+    val hash: String,
+    /** `{ type, lotId, data, at }` */
+    val payload: JsonElement? = null,
+    val type: String? = null,
+    val lotId: String? = null,
+    val createdAt: String? = null,
+)
+
+/** Covers the whole workshop chain: `{ ok, length }` or `{ ok: false, brokenAtSeq, reason }`. */
+@Serializable
+data class ChainVerify(
+    val ok: Boolean,
+    val length: Int? = null,
+    val brokenAtSeq: Long? = null,
+    val reason: String? = null,
+)
+
+@Serializable
+data class LotEvents(val events: List<ChainedEvent>, val verify: ChainVerify)
+
+// Weighings
+
+object Direction {
+    const val ISSUE = "issue"
+    const val RETURN = "return"
+    const val DELIVER = "deliver"
+    const val METAL_IN = "metal_in"
+}
+
+object Kind {
+    const val PIECE = "piece"
+    const val SCRAP = "scrap"
+    const val METAL = "metal"
+}
+
+object WeighingStatus {
+    const val BLOCKED = "blocked"
+    const val PENDING = "pending"
+    const val LOCKED = "locked"
+    const val DISPUTED = "disputed"
+}
+
+/** The `data` part of the multipart POST /weighings. */
+@Serializable
+data class WeighingData(
+    val lotId: String,
+    val direction: String,
+    val kind: String,
+    val phoneReading: String,
+    val photoHash: String,
+    val capturedAt: String,
+    val clientId: String,
+)
+
+@Serializable
+data class Finding(val code: String, val severity: String, val message: String = "")
+
+@Serializable
+data class Check(val ok: Boolean, val findings: List<Finding> = emptyList())
+
+/** Which cloud model gave the second reading. */
+@Serializable
+data class CloudInfo(
+    val model: String? = null,
+    val simulated: Boolean = false,
+    val confidence: JsonPrimitive? = null,
+)
+
+/** One side's answer: `side` giver or receiver, `via` app, whatsapp, link, bench, voice or demo. */
+@Serializable
+data class Confirmation(
+    val side: String? = null,
+    val via: String? = null,
+    val decision: String? = null,
+    val at: String? = null,
+)
+
+@Serializable
+data class Weighing(
+    val id: String,
+    /** Missing inside GET /lots/:id, where every weighing belongs to that lot. */
+    val lotId: String = "",
+    val direction: String,
+    val kind: String,
+    val weight: String? = null,
+    val phoneReading: String? = null,
+    val cloudReading: String? = null,
+    val cloud: CloudInfo? = null,
+    val photoUrl: String? = null,
+    val status: String,
+    val check: Check? = null,
+    /** GET /lots/:id lists findings directly instead of inside `check`. */
+    val findings: List<Finding> = emptyList(),
+    val confirmations: List<Confirmation> = emptyList(),
+    val replayed: Boolean = false,
+    val createdAt: String? = null,
+    val lockedAt: String? = null,
+) {
+    val allFindings: List<Finding> get() = check?.findings ?: findings
+
+    /** A confirmation that stood in for a real tap (demo) or a cloud reading that was simulated. */
+    val simulated: Boolean get() = cloud?.simulated == true || confirmations.any { it.via == "demo" }
+}
+
+// Board
+
+@Serializable
+data class BoardTotals(
+    val heldFine: String,
+    val openLots: Int = 0,
+    val atRisk: Int = 0,
+    val owedPaise: Long = 0,
+    /** Pending Otto AI drafts. */
+    val needsYou: Int? = null,
+)
+
+@Serializable
+data class BoardAlert(val kind: String = "", val lotId: String? = null, val text: String = "")
+
+@Serializable
+data class BoardKarigar(
+    val party: PartyRef,
+    val heldFine: String,
+    val openLots: Int = 0,
+    val nextDue: String? = null,
+    val risk: String = Risk.ON_TRACK,
+    val owedPaise: Long = 0,
+    val lossVerdict: String? = null,
+)
+
+@Serializable
+data class Board(
+    val totals: BoardTotals,
+    val karigars: List<BoardKarigar> = emptyList(),
+    val lots: List<Lot> = emptyList(),
+    val alerts: List<BoardAlert> = emptyList(),
+)
+
+// Otto AI approval queue
+
+@Serializable
+data class AgentAction(
+    val id: String,
+    val kind: String,
+    val lotId: String? = null,
+    val partyId: String? = null,
+    val title: String,
+    val body: String,
+    /** Why Otto AI suggested it. */
+    val reason: String? = null,
+    val data: JsonObject? = null,
+    val status: String,
+    /** lyzr (a model drafted it), rule (plain code) or simulated. */
+    val source: String? = null,
+    val model: String? = null,
+    /** 0 to 100, shown exactly as the API sends it. */
+    val confidence: JsonPrimitive? = null,
+    val createdAt: String = "",
+    val decidedAt: String? = null,
+    val decidedBy: String? = null,
+)
+
+object ActionSource {
+    const val LYZR = "lyzr"
+    const val RULE = "rule"
+    const val SIMULATED = "simulated"
+}
+
+@Serializable
+data class ApproveRequest(val editedText: String? = null)
+
+@Serializable
+data class RejectRequest(val reason: String? = null)
+
+// Errors
+
+@Serializable
+data class ApiErrorBody(val error: ApiErrorDetail)
+
+@Serializable
+data class ApiErrorDetail(val code: String, val message: String = "", val details: JsonElement? = null)

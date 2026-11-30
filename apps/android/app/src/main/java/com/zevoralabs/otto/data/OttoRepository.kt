@@ -1,0 +1,249 @@
+package com.zevoralabs.otto.data
+
+import android.util.Log
+import com.zevoralabs.otto.data.api.OfflineException
+import com.zevoralabs.otto.data.api.OttoApi
+import com.zevoralabs.otto.data.local.CacheDao
+import com.zevoralabs.otto.data.local.CacheEntry
+import com.zevoralabs.otto.data.local.QueueDao
+import com.zevoralabs.otto.data.local.QueueState
+import com.zevoralabs.otto.data.local.QueuedWeighing
+import com.zevoralabs.otto.data.model.AgentAction
+import com.zevoralabs.otto.data.model.Board
+import com.zevoralabs.otto.data.model.Lot
+import com.zevoralabs.otto.data.model.LotEvents
+import com.zevoralabs.otto.data.model.NewLot
+import com.zevoralabs.otto.data.model.NewOrder
+import com.zevoralabs.otto.data.model.NewParty
+import com.zevoralabs.otto.data.model.OrderLine
+import com.zevoralabs.otto.data.model.Party
+import com.zevoralabs.otto.data.model.Weighing
+import com.zevoralabs.otto.data.model.WeighingData
+import com.zevoralabs.otto.data.model.WeighingStatus
+import com.zevoralabs.otto.data.queue.DrainResult
+import com.zevoralabs.otto.data.queue.SendOutcome
+import com.zevoralabs.otto.data.queue.WeighingQueue
+import com.zevoralabs.otto.data.settings.SettingsStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/** A value from the API, or the last saved copy when the phone is offline. */
+data class Loaded<T>(val value: T, val updatedAtMillis: Long, val fromCache: Boolean)
+
+/** A weighing taken on this phone, as Home and the result screen show it. */
+data class LocalWeighing(
+    val clientId: String,
+    val lotId: String,
+    val lotLabel: String,
+    val partyName: String?,
+    val direction: String,
+    val kind: String,
+    val photoPath: String,
+    val queueState: String,
+    val lastError: String?,
+    val weighing: Weighing?,
+    val createdAtMillis: Long,
+)
+
+sealed interface SubmitResult {
+    data class Sent(val weighing: Weighing) : SubmitResult
+    data class Queued(val reason: String) : SubmitResult
+    data class Refused(val reason: String) : SubmitResult
+}
+
+/**
+ * The one place screens get data from. Lists go through a small cache so they still show,
+ * with their time, when the phone is offline. Weighings always go through the offline queue.
+ */
+class OttoRepository(
+    private val api: () -> OttoApi,
+    private val settings: SettingsStore,
+    private val cache: CacheDao,
+    private val queueDao: QueueDao,
+    private val queue: WeighingQueue,
+    private val scheduleSend: () -> Unit,
+    private val json: Json,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    // Session
+
+    suspend fun signIn(phone: String, password: String) {
+        val response = api().login(phone.trim(), password)
+        settings.saveSession(response.accessToken, response.user.name, response.user.role, defaultWorkshopName())
+        Log.i(TAG, "Signed in as ${response.user.role}")
+    }
+
+    /** Signs in as the sample workshop owner (POST /demo/session). Debug builds only. */
+    suspend fun signInDemo() {
+        val response = api().demoSession()
+        settings.saveSession(response.accessToken, response.user.name, response.user.role, defaultWorkshopName())
+        Log.i(TAG, "Signed in to the sample workshop")
+    }
+
+    private fun defaultWorkshopName(): String? = if (settings.current.useFake) "Golden Hands Works" else null
+
+    suspend fun signOut() {
+        settings.signOut()
+        cache.clear()
+    }
+
+    // Lists (cached)
+
+    suspend fun board(): Loaded<Board> = cached("board", Board.serializer()) { api().board() }
+
+    suspend fun parties(type: String? = null): Loaded<List<Party>> =
+        cached("parties:${type ?: "all"}", ListSerializer(Party.serializer())) { api().parties(type) }
+
+    suspend fun lots(status: String?): Loaded<List<Lot>> =
+        cached("lots:${status ?: "all"}", ListSerializer(Lot.serializer())) { api().lots(status) }
+
+    suspend fun lot(id: String): Loaded<Lot> = cached("lot:$id", Lot.serializer()) { api().lot(id) }
+
+    suspend fun lotEvents(id: String): Loaded<LotEvents> =
+        cached("events:$id", LotEvents.serializer()) { api().lotEvents(id) }
+
+    private val _needsYouCount = MutableStateFlow(0)
+
+    /** Count of pending Otto AI drafts, for the badge on the bottom bar. */
+    val needsYouCount: StateFlow<Int> = _needsYouCount.asStateFlow()
+
+    suspend fun pendingActions(): Loaded<List<AgentAction>> =
+        cached("actions:pending", ListSerializer(AgentAction.serializer())) {
+            // Newest first, as the approval queue shows them.
+            api().agentActions("pending").sortedByDescending { it.createdAt }
+        }.also { loaded -> _needsYouCount.value = loaded.value.count { it.status == "pending" } }
+
+    private suspend fun <T> cached(key: String, serializer: KSerializer<T>, fetch: suspend () -> T): Loaded<T> = withContext(Dispatchers.IO) {
+        try {
+            val value = fetch()
+            val now = clock()
+            cache.put(CacheEntry(key, json.encodeToString(serializer, value), now))
+            Loaded(value, now, fromCache = false)
+        } catch (e: OfflineException) {
+            val saved = cache.get(key) ?: throw e
+            Log.i(TAG, "Offline: showing cached $key from ${saved.updatedAtMillis}")
+            Loaded(json.decodeFromString(serializer, saved.json), saved.updatedAtMillis, fromCache = true)
+        }
+    }
+
+    // Changes (online only)
+
+    suspend fun createParty(party: NewParty): Party = api().createParty(party)
+
+    /**
+     * Creates a lot. With an occasion date, an order is created first so the API's planner
+     * sets the due date; the returned lot carries the plan.
+     */
+    suspend fun createLot(lot: NewLot, shopId: String?, occasionDate: String?): Lot {
+        val orderId = if (shopId != null && !occasionDate.isNullOrBlank()) {
+            api().createOrder(
+                NewOrder(shopId = shopId, ref = lot.item, occasionDate = occasionDate, lines = listOf(OrderLine(lot.item, 1, "piece"))),
+            ).id
+        } else {
+            null
+        }
+        val created = api().createLot(lot.copy(orderId = orderId))
+        // Fetch the detail so the plan and due date are the API's.
+        return runCatching { api().lot(created.id) }.getOrDefault(created)
+    }
+
+    suspend fun closeLot(id: String): Lot = api().closeLot(id)
+
+    suspend fun approve(id: String, editedText: String?): AgentAction =
+        api().approveAction(id, editedText).also { _needsYouCount.value = (_needsYouCount.value - 1).coerceAtLeast(0) }
+
+    suspend fun reject(id: String, reason: String?): AgentAction =
+        api().rejectAction(id, reason).also { _needsYouCount.value = (_needsYouCount.value - 1).coerceAtLeast(0) }
+
+    // Weighings (offline queue)
+
+    val waitingCount: Flow<Int> = queueDao.waitingCount()
+
+    val recentWeighings: Flow<List<LocalWeighing>> = queueDao.recent(20).map { list -> list.map { it.toLocal() } }
+
+    fun observeWeighing(clientId: String): Flow<LocalWeighing?> = queueDao.observe(clientId).map { it?.toLocal() }
+
+    /** Saves the weighing on the phone first, then tries to send everything waiting, in order. */
+    suspend fun submitWeighing(item: QueuedWeighing): SubmitResult {
+        queue.enqueue(item)
+        val drained = queue.drain()
+        val saved = queueDao.byClientId(item.clientId)
+        return when {
+            saved?.state == QueueState.SENT -> SubmitResult.Sent(decodeWeighing(saved.resultJson!!))
+            saved?.state == QueueState.FAILED -> SubmitResult.Refused(saved.lastError ?: "refused")
+            else -> {
+                scheduleSend()
+                SubmitResult.Queued((drained as? DrainResult.RetryLater)?.reason ?: "waiting")
+            }
+        }
+    }
+
+    /** Sends whatever is waiting now (the Settings button and app start). */
+    suspend fun sendWaitingNow(): DrainResult {
+        val result = queue.drain()
+        if (result is DrainResult.RetryLater) scheduleSend()
+        return result
+    }
+
+    suspend fun waitingNow(): Int = queueDao.waitingCountNow()
+
+    /** Live status: asks the API for the latest state of a sent weighing and keeps it on the phone. */
+    suspend fun refreshWeighing(weighingId: String): Weighing {
+        val latest = api().weighing(weighingId)
+        queueDao.updateResult(weighingId, json.encodeToString(Weighing.serializer(), latest))
+        return latest
+    }
+
+    /** Refreshes the status of recent weighings still waiting for the other side. */
+    suspend fun refreshRecentStatuses() {
+        queueDao.recentSent(20)
+            .mapNotNull { it.resultJson?.let(::decodeWeighing) }
+            .filter { it.status == WeighingStatus.PENDING }
+            .forEach { runCatching { refreshWeighing(it.id) } }
+    }
+
+    /** The sender the queue uses: the same `clientId` on every attempt. Off the main thread: it reads the photo file. */
+    suspend fun send(item: QueuedWeighing): SendOutcome = withContext(Dispatchers.IO) {
+        val photo = File(item.photoPath)
+        if (!photo.exists()) return@withContext SendOutcome.Rejected("photo file missing")
+        val data = WeighingData(
+            lotId = item.lotId,
+            direction = item.direction,
+            kind = item.kind,
+            phoneReading = item.phoneReading,
+            photoHash = item.photoHash,
+            capturedAt = item.capturedAt,
+            clientId = item.clientId,
+        )
+        SendOutcome.Sent(api().postWeighing(data, photo.readBytes()))
+    }
+
+    private fun decodeWeighing(text: String): Weighing = json.decodeFromString(Weighing.serializer(), text)
+
+    private fun QueuedWeighing.toLocal() = LocalWeighing(
+        clientId = clientId,
+        lotId = lotId,
+        lotLabel = lotLabel,
+        partyName = partyName,
+        direction = direction,
+        kind = kind,
+        photoPath = photoPath,
+        queueState = state,
+        lastError = lastError,
+        weighing = resultJson?.let { runCatching { decodeWeighing(it) }.getOrNull() },
+        createdAtMillis = createdAtMillis,
+    )
+
+    private companion object {
+        const val TAG = "OttoRepo"
+    }
+}

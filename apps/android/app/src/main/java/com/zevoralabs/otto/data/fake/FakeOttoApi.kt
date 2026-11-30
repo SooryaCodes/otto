@@ -1,0 +1,530 @@
+package com.zevoralabs.otto.data.fake
+
+import android.util.Log
+import com.zevoralabs.otto.camera.PhotoHash
+import com.zevoralabs.otto.data.api.ApiException
+import com.zevoralabs.otto.data.api.OttoApi
+import com.zevoralabs.otto.data.model.AgentAction
+import com.zevoralabs.otto.data.model.Balance
+import com.zevoralabs.otto.data.model.Board
+import com.zevoralabs.otto.data.model.BoardAlert
+import com.zevoralabs.otto.data.model.BoardKarigar
+import com.zevoralabs.otto.data.model.BoardTotals
+import com.zevoralabs.otto.data.model.ChainVerify
+import com.zevoralabs.otto.data.model.ChainedEvent
+import com.zevoralabs.otto.data.model.Check
+import com.zevoralabs.otto.data.model.CloudInfo
+import com.zevoralabs.otto.data.model.Confirmation
+import com.zevoralabs.otto.data.model.Direction
+import com.zevoralabs.otto.data.model.Finding
+import com.zevoralabs.otto.data.model.Kind
+import com.zevoralabs.otto.data.model.LoginResponse
+import com.zevoralabs.otto.data.model.Loss
+import com.zevoralabs.otto.data.model.Lot
+import com.zevoralabs.otto.data.model.LotEvents
+import com.zevoralabs.otto.data.model.NewLot
+import com.zevoralabs.otto.data.model.NewOrder
+import com.zevoralabs.otto.data.model.NewParty
+import com.zevoralabs.otto.data.model.Order
+import com.zevoralabs.otto.data.model.Party
+import com.zevoralabs.otto.data.model.PartyRef
+import com.zevoralabs.otto.data.model.PartyType
+import com.zevoralabs.otto.data.model.ReturnedSoFar
+import com.zevoralabs.otto.data.model.Plan
+import com.zevoralabs.otto.data.model.ActionSource
+import com.zevoralabs.otto.data.model.Risk
+import com.zevoralabs.otto.data.model.Terms
+import com.zevoralabs.otto.data.model.User
+import com.zevoralabs.otto.data.model.Weighing
+import com.zevoralabs.otto.data.model.WeighingData
+import com.zevoralabs.otto.data.model.WeighingStatus
+import com.zevoralabs.otto.data.settings.FakeScenario
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.io.File
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+
+/**
+ * A stand-in for the Otto API that keeps a sample workshop in memory. It plays the server's
+ * part (including a small imitation of the Checker and a simulated karigar tapping OK), so the
+ * app's screens can be built and shown before the API exists. Placeholder names and numbers only.
+ *
+ * Nothing here runs when the real API is selected in Settings.
+ */
+class FakeOttoApi(
+    private val photoDir: File,
+    private val scenario: () -> FakeScenario,
+    private val latencyMs: Long = 350,
+    private val confirmAfterMs: Long = 8_000,
+    private val clock: () -> Long = System::currentTimeMillis,
+) : OttoApi {
+    private val mutex = Mutex()
+    private val ist = ZoneOffset.ofHoursMinutes(5, 30)
+    private val today: LocalDate get() = LocalDate.now(ist)
+
+    private val parties = mutableListOf<Party>()
+    private val lots = linkedMapOf<String, Lot>()
+    private val orders = mutableMapOf<String, Order>()
+    private val weighings = linkedMapOf<String, Weighing>()
+    private val weighingCreatedAt = mutableMapOf<String, Long>()
+    private val byClientId = mutableMapOf<String, String>()
+    private val seenHashes = mutableSetOf<String>()
+    private val actions = mutableListOf<AgentAction>()
+    private var nextId = 100
+
+    init {
+        seed()
+    }
+
+    // Auth
+
+    override suspend fun login(phone: String, password: String): LoginResponse = io {
+        if (phone.isBlank() || password.isBlank()) {
+            throw ApiException(400, "VALIDATION", "Phone and password are required.")
+        }
+        LoginResponse("fake-token", owner)
+    }
+
+    override suspend fun me(): User = io { owner }
+
+    override suspend fun demoSession(): LoginResponse = io { LoginResponse("fake-token", owner) }
+
+    // Board
+
+    override suspend fun board(): Board = io {
+        settleConfirmations()
+        val open = lots.values.filter { it.status == "open" }
+        val karigars = parties.filter { it.type == PartyType.KARIGAR }.map { p ->
+            val mine = open.filter { it.karigar.id == p.id }
+            BoardKarigar(
+                party = PartyRef(p.id, p.name),
+                heldFine = p.balance?.heldFine ?: "0.000",
+                openLots = mine.size,
+                nextDue = mine.mapNotNull { it.dueDate }.minOrNull(),
+                risk = when {
+                    mine.any { it.risk == Risk.LATE } -> Risk.LATE
+                    mine.any { it.risk == Risk.WATCH } -> Risk.WATCH
+                    else -> Risk.ON_TRACK
+                },
+            )
+        }
+        Board(
+            totals = BoardTotals(
+                heldFine = "192.230",
+                openLots = open.size,
+                atRisk = open.count { it.risk != Risk.ON_TRACK },
+                owedPaise = 3_461_500,
+                needsYou = actions.count { it.status == "pending" },
+            ),
+            karigars = karigars,
+            lots = open,
+            alerts = open.filter { it.risk == Risk.LATE }.map {
+                BoardAlert("late", it.id, "Lot ${it.ref} ${it.item} with ${it.karigar.name} is past its due date.")
+            },
+        )
+    }
+
+    // Parties
+
+    override suspend fun parties(type: String?): List<Party> = io {
+        parties.filter { type == null || it.type == type }
+    }
+
+    override suspend fun createParty(party: NewParty): Party = io {
+        if (party.name.isBlank()) throw ApiException(400, "VALIDATION", "Name is required.")
+        val created = Party(
+            id = "p-${nextId++}",
+            name = party.name.trim(),
+            type = party.type,
+            language = party.language,
+            whatsapp = party.whatsapp,
+            terms = party.terms,
+            balance = Balance("0.000", "0.000", "0.000"),
+        )
+        parties += created
+        created
+    }
+
+    // Orders and lots
+
+    override suspend fun createOrder(order: NewOrder): Order = io {
+        val created = Order("o-${nextId++}", order.shopId, order.ref, order.occasionDate)
+        orders[created.id] = created
+        created
+    }
+
+    override suspend fun lots(status: String?, karigarId: String?): List<Lot> = io {
+        settleConfirmations()
+        lots.values
+            .filter { status == null || it.status == status }
+            .filter { karigarId == null || it.karigar.id == karigarId }
+            .map { it.copy(weighings = emptyList()) }
+    }
+
+    override suspend fun createLot(lot: NewLot): Lot = io {
+        val karigar = parties.firstOrNull { it.id == lot.karigarId }
+            ?: throw ApiException(404, "PARTY_NOT_FOUND", "No karigar with this id.")
+        val occasion = lot.orderId?.let { orders[it]?.occasionDate }
+        val plan = occasion?.let { planBack(LocalDate.parse(it)) }
+        val ref = (lots.values.maxOfOrNull { it.ref.toIntOrNull() ?: 0 } ?: 0) + 1
+        val created = Lot(
+            id = "l-${nextId++}",
+            ref = ref.toString(),
+            karigar = PartyRef(karigar.id, karigar.name),
+            item = lot.item.trim(),
+            metal = lot.metal,
+            purityPpt = lot.purityPpt,
+            occasionDate = occasion,
+            dueDate = lot.dueDate ?: plan?.dueFromKarigar,
+            status = "open",
+            issued = "0.000",
+            returned = "0.000",
+            loss = null,
+            returnedSoFar = ReturnedSoFar(),
+            risk = Risk.ON_TRACK,
+            plan = plan,
+        )
+        lots[created.id] = created
+        created
+    }
+
+    override suspend fun lot(id: String): Lot = io {
+        settleConfirmations()
+        val lot = lots[id] ?: throw ApiException(404, "LOT_NOT_FOUND", "No lot with this id.")
+        lot.copy(weighings = weighings.values.filter { it.lotId == id }.sortedBy { it.createdAt })
+    }
+
+    override suspend fun lotEvents(id: String): LotEvents = io {
+        settleConfirmations()
+        val lot = lots[id] ?: throw ApiException(404, "LOT_NOT_FOUND", "No lot with this id.")
+        fun payload(type: String, at: String, data: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit) = type to buildJsonObject {
+            put("type", type)
+            put("lotId", lot.id)
+            put("data", buildJsonObject(data))
+            put("at", at)
+        }
+        val payloads = buildList {
+            add(payload("lot.opened", isoDaysAgo(7, 9, 0)) { put("ref", lot.ref); put("item", lot.item); put("purityPpt", lot.purityPpt) })
+            weighings.values.filter { it.lotId == id }.sortedBy { it.createdAt }.forEach { w ->
+                add(payload("weighing.captured", w.createdAt ?: "") {
+                    put("weighingId", w.id); put("direction", w.direction); put("kind", w.kind)
+                    w.weight?.let { put("weight", it) }
+                })
+                if (w.status == WeighingStatus.LOCKED) {
+                    add(payload("weighing.locked", w.confirmations.lastOrNull()?.at ?: w.createdAt ?: "") {
+                        put("weighingId", w.id); w.weight?.let { put("weight", it) }
+                    })
+                }
+            }
+            if (lot.status == "closed") add(payload("lot.closed", nowIso()) { lot.loss?.loss?.let { put("loss", it) } })
+        }
+        // A slice of the workshop chain: sequence numbers have gaps, as in the real API.
+        var prev = "0".repeat(64)
+        var seq = 0L
+        val events = payloads.map { (type, payload) ->
+            seq += 3
+            val hash = PhotoHash.sha256Hex("$prev|$seq|$payload".toByteArray())
+            ChainedEvent(seq, prev, hash, payload, type, lot.id, payload["at"]?.toString()?.trim('"')).also { prev = hash }
+        }
+        LotEvents(events, ChainVerify(ok = true, length = (seq + 4).toInt()))
+    }
+
+    override suspend fun closeLot(id: String): Lot = io {
+        val lot = lots[id] ?: throw ApiException(404, "LOT_NOT_FOUND", "No lot with this id.")
+        if (lot.status == "closed") throw ApiException(409, "LOT_CLOSED", "This lot is already closed.")
+        close(lot).also { lots[id] = it }
+    }
+
+    // Weighings
+
+    override suspend fun postWeighing(data: WeighingData, photoJpeg: ByteArray): Weighing = io {
+        byClientId[data.clientId]?.let { existing ->
+            Log.d(TAG, "Repeat clientId ${data.clientId}: returning the first result")
+            return@io weighings.getValue(existing)
+        }
+        val lot = lots[data.lotId] ?: throw ApiException(404, "LOT_NOT_FOUND", "No lot with this id.")
+        val id = "w-${nextId++}"
+        val photo = File(photoDir, "$id.jpg").apply { parentFile?.mkdirs(); writeBytes(photoJpeg) }
+
+        val findings = mutableListOf<Finding>()
+        fun block(code: String, message: String) = findings.add(Finding(code, "block", message))
+        fun warn(code: String, message: String) = findings.add(Finding(code, "warn", message))
+
+        if (!seenHashes.add(data.photoHash)) block("PHOTO_REUSED", "This photo was already used for another weighing.")
+        val phone = parseDisplay(data.phoneReading)
+        val cloud = when {
+            phone == null -> parseDisplay(data.phoneReading)
+            scenario() == FakeScenario.BLOCK -> misread(phone)
+            else -> phone
+        }
+        if (phone == null) {
+            block("PHONE_READING_UNREADABLE", "The phone could not read the display (no_number).")
+        } else if (cloud != phone) {
+            block("READINGS_DISAGREE", "The two readings disagree: $phone and $cloud. Retake the photo.")
+        }
+        if (lot.status == "closed") block("LOT_CLOSED", "This lot is closed. Open a new lot or a correction.")
+        if (phone != null && scenario() == FakeScenario.WARN) {
+            warn("OUTSIDE_SCALE_GAP", "The two scales differ by more than their usual gap. A third weighing may be needed.")
+        }
+        val ok = findings.none { it.severity == "block" }
+        val weighing = Weighing(
+            id = id,
+            lotId = lot.id,
+            direction = data.direction,
+            kind = data.kind,
+            weight = if (ok) phone else null,
+            phoneReading = data.phoneReading,
+            cloudReading = cloud ?: "",
+            cloud = CloudInfo(model = "sample", simulated = true),
+            photoUrl = photo.toURI().toString(),
+            status = if (ok) WeighingStatus.PENDING else WeighingStatus.BLOCKED,
+            check = Check(ok, findings),
+            createdAt = nowIso(),
+        )
+        weighings[id] = weighing
+        weighingCreatedAt[id] = clock()
+        byClientId[data.clientId] = id
+        Log.i(TAG, "Weighing $id on lot ${lot.ref}: ${weighing.status} (${scenario()})")
+        weighing
+    }
+
+    override suspend fun weighing(id: String): Weighing = io {
+        settleConfirmations()
+        weighings[id] ?: throw ApiException(404, "WEIGHING_NOT_FOUND", "No weighing with this id.")
+    }
+
+    // Otto AI
+
+    override suspend fun agentActions(status: String?): List<AgentAction> = io {
+        actions.filter { status == null || it.status == status }.sortedByDescending { it.createdAt }
+    }
+
+    override suspend fun approveAction(id: String, editedText: String?): AgentAction = io {
+        update(id) { it.copy(status = "sent", body = editedText ?: it.body) }
+    }
+
+    override suspend fun rejectAction(id: String, reason: String?): AgentAction = io {
+        update(id) { it.copy(status = "rejected") }
+    }
+
+    private fun update(id: String, change: (AgentAction) -> AgentAction): AgentAction {
+        val index = actions.indexOfFirst { it.id == id }
+        if (index < 0) throw ApiException(404, "ACTION_NOT_FOUND", "No draft with this id.")
+        if (actions[index].status != "pending") throw ApiException(409, "ACTION_DONE", "This draft was already handled.")
+        return change(actions[index]).also { actions[index] = it }
+    }
+
+    // The server's side, imitated
+
+    /** Simulates the karigar tapping OK on WhatsApp a few seconds after a weighing passes. */
+    private fun settleConfirmations() {
+        val now = clock()
+        weighings.values.filter { it.status == WeighingStatus.PENDING }.forEach { w ->
+            val created = weighingCreatedAt[w.id] ?: return@forEach
+            if (now - created < confirmAfterMs) return@forEach
+            val lot = lots[w.lotId] ?: return@forEach
+            // via "demo": stands in for the karigar's WhatsApp tap, as POST /demo/simulate-reply does.
+            val confirmation = Confirmation(side = "receiver", via = "demo", decision = "ok", at = nowIso())
+            weighings[w.id] = w.copy(status = WeighingStatus.LOCKED, confirmations = w.confirmations + confirmation, lockedAt = nowIso())
+            lots[lot.id] = applyLocked(lot, w)
+            Log.i(TAG, "Simulated OK from ${lot.karigar.name} for ${w.id}")
+        }
+    }
+
+    /** Issued and returned move only when a weighing locks. Confirming the scrap closes the lot. */
+    private fun applyLocked(lot: Lot, w: Weighing): Lot {
+        val mg = w.weight?.let(::toMg) ?: return lot
+        val soFar = lot.returnedSoFar ?: ReturnedSoFar()
+        val updated = when (w.direction) {
+            Direction.ISSUE -> lot.copy(issued = fromMg(toMg(lot.issued) + mg))
+            Direction.RETURN -> {
+                val piece = toMg(soFar.piece) + if (w.kind == Kind.SCRAP) 0 else mg
+                val scrap = toMg(soFar.scrap) + if (w.kind == Kind.SCRAP) mg else 0
+                lot.copy(returned = fromMg(piece + scrap), returnedSoFar = ReturnedSoFar(fromMg(piece), fromMg(scrap)))
+            }
+            else -> lot
+        }
+        return if (w.direction == Direction.RETURN && w.kind == Kind.SCRAP) close(updated) else updated
+    }
+
+    private fun close(lot: Lot): Lot {
+        val soFar = lot.returnedSoFar ?: ReturnedSoFar()
+        val issued = toMg(lot.issued)
+        val piece = toMg(soFar.piece)
+        val scrap = toMg(soFar.scrap)
+        val lossMg = issued - piece - scrap
+        val lossBp = if (issued == 0L) 0 else ((lossMg * 10_000 + issued / 2) / issued).toInt()
+        val verdict = when {
+            lossMg < 0 -> "gain"
+            lossBp > 100 -> "over_terms"
+            lossBp >= 90 -> "near_limit"
+            else -> "within_terms"
+        }
+        return lot.copy(
+            status = "closed",
+            loss = Loss(lot.issued, fromMg(piece), fromMg(scrap), fromMg(lossMg), lossBp, verdict),
+            returnedSoFar = null,
+            risk = Risk.ON_TRACK,
+        )
+    }
+
+    private fun planBack(occasion: LocalDate): Plan {
+        val fitting = occasion.minusDays(11)
+        val hallmark = fitting.minusDays(3)
+        val due = hallmark.minusDays(4)
+        return Plan(occasion.toString(), fitting.toString(), hallmark.toString(), due.toString())
+    }
+
+    private suspend fun <T> io(block: suspend () -> T): T {
+        delay(latencyMs)
+        return mutex.withLock { block() }
+    }
+
+    private fun nowIso(): String =
+        OffsetDateTime.ofInstant(java.time.Instant.ofEpochMilli(clock()), ist).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
+
+    private fun isoDaysAgo(days: Long, hour: Int, minute: Int): String =
+        today.minusDays(days).atTime(hour, minute).atOffset(ist).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
+
+    // Sample workshop. Placeholder names and numbers only.
+
+    private val owner = User(id = "u-1", name = "Owner", role = "owner", workshopId = "ws-1", language = "en")
+
+    private fun seed() {
+        val karigarTerms = Terms(wastageBp = 100, labourPaisePerGram = 35_000, paymentDays = 14, whoHallmarks = "shop", scaleGapMg = 250, purityPpt = 916)
+        val shopTerms = Terms(wastageBp = 80, labourPaisePerGram = 45_000, paymentDays = 14, whoHallmarks = "shop", scaleGapMg = 300, purityPpt = 916)
+        parties += Party("p-ravi", "Ravi", PartyType.KARIGAR, "ml", "+911000000001", karigarTerms, Balance("92.450", "148.720", "56.270"))
+        parties += Party("p-biswajit", "Biswajit", PartyType.KARIGAR, "bn", "+911000000002", karigarTerms, Balance("56.792", "56.792", "0.000"))
+        parties += Party("p-manoj", "Manoj", PartyType.KARIGAR, "hi", "+911000000003", karigarTerms, Balance("44.426", "44.426", "0.000"))
+        parties += Party("p-ruby", "Ruby Jewellers", PartyType.SHOP, "en", "+911000000004", shopTerms, Balance("99.780", "99.780", "0.000"))
+        parties += Party("p-pearl", "Pearl Gold House", PartyType.SHOP, "ml", "+911000000005", shopTerms, Balance("85.000", "85.000", "0.000"))
+        parties += Party("p-hallmark", "City Hallmarking Centre", PartyType.SPECIALIST, "en", "+911000000006", null, Balance("0.000"))
+
+        val ravi = PartyRef("p-ravi", "Ravi")
+        val biswajit = PartyRef("p-biswajit", "Biswajit")
+        val manoj = PartyRef("p-manoj", "Manoj")
+        fun open(id: String, ref: String, k: PartyRef, item: String, due: LocalDate?, issued: String, risk: String, piece: String = "0.000", metal: String = "gold", purity: Int = 916, plan: Plan? = null) =
+            Lot(
+                id, ref, k, item, metal, purity, occasionDate = plan?.occasion, dueDate = due?.toString(), status = "open",
+                issued = issued, returned = piece, loss = null, returnedSoFar = ReturnedSoFar(piece, "0.000"), risk = risk, plan = plan,
+            )
+        fun closed(id: String, ref: String, k: PartyRef, item: String, due: LocalDate, issued: String, piece: String, scrap: String, loss: String, lossBp: Int) =
+            Lot(
+                id, ref, k, item, "gold", 916, dueDate = due.toString(), status = "closed", issued = issued,
+                returned = fromMg(toMg(piece) + toMg(scrap)), loss = Loss(issued, piece, scrap, loss, lossBp, "within_terms"),
+                returnedSoFar = null, risk = Risk.ON_TRACK,
+            )
+
+        val bridalPlan = planBack(today.plusDays(19))
+        listOf(
+            open("l-16", "16", biswajit, "bangles, pair", today.plusDays(2), "62.000", Risk.WATCH, piece = "61.200"),
+            open("l-18", "18", manoj, "bridal necklace", LocalDate.parse(bridalPlan.dueFromKarigar), "48.500", Risk.ON_TRACK, plan = bridalPlan),
+            open("l-11", "11", manoj, "silver anklets", today.minusDays(3), "85.000", Risk.LATE, metal = "silver", purity = 925),
+            open("l-17", "17", ravi, "ring set", today.plusDays(9), "24.500", Risk.ON_TRACK),
+            closed("l-14", "14", ravi, "gold chain", today, "100.250", "98.900", "0.880", "0.470", 47),
+            closed("l-9", "9", ravi, "earrings", today.minusDays(12), "20.000", "19.700", "0.160", "0.140", 70),
+        ).forEach { lots[it.id] = it }
+
+        fun past(id: String, lotId: String, dir: String, kind: String, weight: String, days: Long, h: Int, m: Int) {
+            val at = isoDaysAgo(days, h, m)
+            weighings[id] = Weighing(
+                id = id, lotId = lotId, direction = dir, kind = kind, weight = weight,
+                phoneReading = "$weight g", cloudReading = weight, cloud = CloudInfo("sample", simulated = true), photoUrl = null,
+                status = WeighingStatus.LOCKED, check = Check(true),
+                confirmations = listOf(Confirmation("giver", "app", "ok", at), Confirmation("receiver", "whatsapp", "ok", at)),
+                createdAt = at,
+                lockedAt = at,
+            )
+        }
+        past("w-1", "l-14", Direction.ISSUE, Kind.METAL, "100.250", 4, 10, 15)
+        past("w-2", "l-14", Direction.RETURN, Kind.PIECE, "98.900", 1, 17, 5)
+        past("w-3", "l-14", Direction.RETURN, Kind.SCRAP, "0.880", 1, 17, 9)
+        past("w-4", "l-18", Direction.ISSUE, Kind.METAL, "48.500", 6, 11, 40)
+        past("w-5", "l-11", Direction.ISSUE, Kind.METAL, "85.000", 10, 9, 30)
+        past("w-6", "l-16", Direction.ISSUE, Kind.METAL, "62.000", 3, 12, 20)
+        past("w-8", "l-16", Direction.RETURN, Kind.PIECE, "61.200", 0, 9, 40)
+        past("w-7", "l-17", Direction.ISSUE, Kind.METAL, "24.500", 2, 16, 45)
+
+        fun draft(
+            id: String, kind: String, lotId: String?, partyId: String?, title: String, body: String, reason: String,
+            hoursAgo: Long, source: String, model: String? = null, confidence: Int? = null,
+        ) {
+            actions += AgentAction(
+                id = id, kind = kind, lotId = lotId, partyId = partyId, title = title, body = body, reason = reason,
+                data = buildJsonObject { if (source == ActionSource.SIMULATED) put("simulated", true) },
+                status = "pending",
+                source = source,
+                model = model,
+                confidence = confidence?.let { JsonPrimitive(it) },
+                createdAt = OffsetDateTime.now(ist).minusHours(hoursAgo).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
+            )
+        }
+        draft(
+            "a-1", "reminder", "l-11", "p-manoj", "Reminder to Manoj",
+            "Namaste Manoj. Lot 11, silver anklets, 85.000 g, was due back 3 days ago. Could you bring it this week? Golden Hands Works.",
+            "Lot 11 is 3 days past its due date and Manoj has not reported it done. Your rule is to remind after 2 days.",
+            1, ActionSource.LYZR, model = "gpt-4.1-mini", confidence = 92,
+        )
+        draft(
+            "a-2", "challan", "l-14", "p-ruby", "Delivery challan for Ruby Jewellers",
+            "Lot 14, gold chain, 98.900 g, 22K (916). Job-work return with 0.880 g scrap. Challan ready to print.",
+            "Lot 14 is closed and both sides confirmed every weighing. A challan must travel with the piece.",
+            3, ActionSource.RULE,
+        )
+        draft(
+            "a-3", "labour_bill", "l-14", "p-ruby", "Labour bill to Ruby Jewellers",
+            "Lot 14 gold chain, 98.900 g at ₹350.00 per gram. Labour ₹34,615.00 plus 5% GST. Total ₹36,345.75.",
+            "The chain is ready to deliver. Amounts come from the API's paper rules, not from a model.",
+            3, ActionSource.RULE,
+        )
+        draft(
+            "a-4", "payment_match", null, "p-pearl", "Payment from Pearl Gold House",
+            "₹18,375.00 received by UPI matches the labour bill for Lot 13. Mark it paid?",
+            "A pasted bank SMS matched an open bill by amount and name. The bank feed is simulated.",
+            26, ActionSource.SIMULATED,
+        )
+    }
+
+    companion object {
+        private const val TAG = "OttoFakeApi"
+        private val NUMBER = Regex("(\\d{1,6})[.,](\\d{1,4})")
+
+        /** The fake server's reading of display text, three decimals only (like the real Checker). */
+        fun parseDisplay(raw: String?): String? {
+            val match = NUMBER.find(raw?.replace(Regex("\\s+"), "") ?: return null) ?: return null
+            val (whole, frac) = match.destructured
+            if (frac.length != 3 || whole.length > 5) return null
+            return "${whole.trimStart('0').ifEmpty { "0" }}.$frac"
+        }
+
+        /** A typical seven-segment misread (2 and 8, 6 and 8, 1 and 7) on the last whole digit. */
+        fun misread(reading: String): String {
+            val dot = reading.indexOf('.')
+            val i = dot - 1
+            val swapped = when (reading[i]) {
+                '2' -> '8'; '8' -> '6'; '6' -> '8'; '1' -> '7'; '7' -> '1'; else -> '8'
+            }
+            return reading.substring(0, i) + swapped + reading.substring(i + 1)
+        }
+
+        fun toMg(text: String): Long {
+            val negative = text.startsWith("-")
+            val (whole, frac) = text.removePrefix("-").split('.').let { it[0] to (it.getOrElse(1) { "0" }.padEnd(3, '0').take(3)) }
+            val mg = whole.toLong() * 1000 + frac.toLong()
+            return if (negative) -mg else mg
+        }
+
+        fun fromMg(mg: Long): String {
+            val sign = if (mg < 0) "-" else ""
+            val abs = kotlin.math.abs(mg)
+            return "$sign${abs / 1000}.${(abs % 1000).toString().padStart(3, '0')}"
+        }
+    }
+}

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AppCompat theme so per-app languages work on Android 8 to 12. Compose draws everything. -->
+    <style name="Theme.Otto" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">@color/otto_ground</item>
+        <item name="android:statusBarColor">@color/otto_ground</item>
+        <item name="android:navigationBarColor">@color/otto_surface</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>
