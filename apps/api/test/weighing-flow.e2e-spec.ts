@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { formatWeight, parseWeight } from '@otto/domain';
 import { LinksService } from '../src/links/links.js';
 import { cloud, createApp } from './app.js';
 
@@ -100,9 +101,33 @@ describe('weighing flow (e2e)', () => {
     expect(after.body.status).toBe('disputed');
   });
 
+  it('takes a typed reply in Malayalam as OK when exactly one weighing is waiting', async () => {
+    await http.post('/v1/lots').set(auth).send({ karigarId: 'pty_demo_ravi', item: 'Chain', purityPpt: 916 }).expect(201);
+    const waiting = (await http.get('/v1/bench/ws_demo/waiting').expect(200)).body.filter((w: { party: { id: string } }) => w.party.id === 'pty_demo_ravi');
+    for (const w of waiting) await http.post('/v1/demo/simulate-reply').send({ weighingId: w.weighingId, decision: 'ok' });
+    const res = await weigh({ lotId, direction: 'issue', phoneReading: '6.000', clientId: 'e2e-text-reply' }).expect(201);
+    const text = (from: string, body: string) => ({ entry: [{ changes: [{ value: { messages: [{ from, id: `wamid.t.${body}`, type: 'text', text: { body } }] } }] }] });
+    await http.post('/v1/webhooks/whatsapp').send(text('911000000001', 'ശരി')).expect(200);
+    const after = await http.get(`/v1/weighings/${res.body.id}`).set(auth).expect(200);
+    expect(after.body.status).toBe('locked');
+    expect(after.body.confirmations.map((c: { via: string }) => c.via)).toContain('whatsapp');
+  });
+
+  it('sends an unclear reply to the owner instead of guessing', async () => {
+    const res = await weigh({ lotId, direction: 'issue', phoneReading: '7.000', clientId: 'e2e-unclear' }).expect(201);
+    const text = { entry: [{ changes: [{ value: { messages: [{ from: '911000000001', id: 'wamid.unclear', type: 'text', text: { body: 'ok but 2 grams less' } }] } }] }] };
+    await http.post('/v1/webhooks/whatsapp').send(text).expect(200);
+    expect((await http.get(`/v1/weighings/${res.body.id}`).set(auth)).body.status).toBe('pending');
+    const alerts = (await http.get('/v1/agent/actions?status=pending').set(auth)).body.filter((a: { kind: string; title: string }) => a.kind === 'alert' && a.title.startsWith('Ravi replied'));
+    expect(alerts[0].body).toContain('2 grams less');
+  });
+
   it('shows the lot with only locked weight counted, and a chain that verifies', async () => {
     const lot = await http.get(`/v1/lots/${lotId}`).set(auth).expect(200);
-    expect(lot.body.issued).toBe('3.210');
+    const locked = lot.body.weighings.filter((w: { status: string; direction: string }) => w.status === 'locked' && w.direction === 'issue');
+    const lockedMg = locked.reduce((sum: number, w: { weight: string }) => sum + parseWeight(w.weight), 0);
+    expect(lot.body.issued).toBe(formatWeight(lockedMg));
+    expect(lot.body.weighings.some((w: { status: string }) => w.status === 'blocked' || w.status === 'pending' || w.status === 'disputed')).toBe(true);
     expect(lot.body.loss).toBeNull();
     const events = await http.get(`/v1/lots/${lotId}/events`).set(auth).expect(200);
     expect(events.body.verify.ok).toBe(true);

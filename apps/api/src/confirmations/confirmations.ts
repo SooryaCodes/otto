@@ -16,6 +16,11 @@ import { newId } from '../common/ids.js';
 import { FILE_STORE, type FileStore } from '../storage/storage.js';
 import { WeighingsModule } from '../weighings/weighings.js';
 import { ConfirmationsService } from './confirmations.service.js';
+import { classifyReply } from '@otto/domain';
+import { AgentModule } from '../agent/agent.js';
+import { AgentActionsService } from '../agent/agent-actions.service.js';
+import { MESSENGER, type Messenger } from '../messaging/messenger.js';
+import { SPEECH, type SpeechToText } from '../speech/speech.js';
 
 const decisionSchema = z.object({ decision: z.enum(['ok', 'problem']), note: z.string().max(500).optional() });
 const benchSchema = z.object({ weighingId: z.string(), partyId: z.string(), pin: z.string().regex(/^[0-9]{4}$/), decision: z.enum(['ok', 'problem']).default('ok') });
@@ -30,6 +35,9 @@ export class ConfirmationsController {
     @Inject(FILE_STORE) private readonly files: FileStore,
     private readonly links: LinksService,
     private readonly confirmations: ConfirmationsService,
+    private readonly actions: AgentActionsService,
+    @Inject(MESSENGER) private readonly messenger: Messenger,
+    @Inject(SPEECH) private readonly speech: SpeechToText,
   ) {}
 
   /** What the karigar sees when he opens the confirm link. */
@@ -117,14 +125,14 @@ export class ConfirmationsController {
         return { ok: false };
       }
     }
-    type Msg = { from: string; id: string; type: string; button?: { payload: string; text: string }; interactive?: { button_reply?: { id: string } }; text?: { body: string } };
+    type Msg = { from: string; id: string; type: string; button?: { payload: string; text: string }; interactive?: { button_reply?: { id: string } }; text?: { body: string }; audio?: { id: string; mime_type?: string } };
     const body = req.body as { entry?: { changes?: { value?: { messages?: Msg[] } }[] }[] };
     const msgs = body.entry?.flatMap((e) => e.changes?.flatMap((c) => c.value?.messages ?? []) ?? []) ?? [];
     for (const m of msgs) {
       const payload = m.button?.payload ?? m.interactive?.button_reply?.id;
       const parsed = payload ? parseButtonPayload(payload) : null;
       if (!parsed) {
-        this.log.debug(`WhatsApp ${m.type} message without a known payload`);
+        await this.freeReply(m);
         continue;
       }
       const { party, weighing } = await this.confirmations.counterparty(parsed.weighingId).catch(() => ({ party: null, weighing: null }));
@@ -139,9 +147,53 @@ export class ConfirmationsController {
     }
     return { ok: true };
   }
+
+  /**
+   * A typed or spoken reply instead of a tap. If the sender has exactly one weighing waiting and the
+   * reply is a clear OK or Problem, it counts; anything else goes to the owner. Nothing is guessed.
+   */
+  private async freeReply(m: { from: string; id: string; type: string; text?: { body: string }; audio?: { id: string; mime_type?: string } }) {
+    if (m.type !== 'text' && m.type !== 'audio') return;
+    const senders = (await this.db.select().from(parties)).filter((p) => p.whatsapp && p.whatsapp.replace(/[^0-9]/g, '') === m.from);
+    for (const party of senders) {
+      let text = m.text?.body ?? null;
+      let via: 'whatsapp' | 'voice' = 'whatsapp';
+      if (m.type === 'audio' && m.audio?.id) {
+        via = 'voice';
+        if (!this.messenger.downloadMedia) {
+          text = null;
+        } else {
+          const media = await this.messenger.downloadMedia(m.audio.id).catch(() => null);
+          const t = media ? await this.speech.transcribe(media.body, media.mime, party.language, party.workshopId) : null;
+          text = t?.text ?? null;
+        }
+      }
+      await this.db.insert(messages).values({ id: newId('msg'), workshopId: party.workshopId, partyId: party.id, weighingId: null, direction: 'in', channel: 'whatsapp', body: text ?? `[${m.type}]`, providerId: m.id, status: 'received' });
+      const waiting = await this.db
+        .select({ id: weighings.id, lotId: weighings.lotId })
+        .from(weighings)
+        .innerJoin(lots, eq(lots.id, weighings.lotId))
+        .where(and(eq(lots.karigarId, party.id), eq(weighings.status, 'pending')));
+      const intent = classifyReply(text);
+      if (waiting.length === 1 && intent !== 'unclear') {
+        await this.confirmations.decide(waiting[0]!.id, { decision: intent, via, partyId: party.id, note: text });
+        continue;
+      }
+      await this.actions.draft(party.workshopId, {
+        kind: 'alert',
+        lotId: waiting[0]?.lotId ?? null,
+        partyId: party.id,
+        title: `${party.name} replied${via === 'voice' ? ' by voice' : ''}`,
+        body: text ? `"${text}"` : 'A voice note that could not be transcribed.',
+        reason: waiting.length > 1 ? `${waiting.length} weighings are waiting; the reply does not say which` : waiting.length === 0 ? 'Nothing is waiting for this person' : 'The reply is not a clear OK or Problem',
+        data: { key: `reply:${m.id}`, messageId: m.id },
+        source: 'rule',
+      });
+    }
+  }
 }
 
-@Module({ imports: [WeighingsModule], controllers: [ConfirmationsController] })
+@Module({ imports: [WeighingsModule, AgentModule], controllers: [ConfirmationsController] })
 export class ConfirmationsModule {}
 
 export { notFound };

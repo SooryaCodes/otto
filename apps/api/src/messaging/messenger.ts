@@ -27,6 +27,8 @@ export interface SendResult {
 export interface Messenger {
   sendConfirmRequest(req: ConfirmRequest): Promise<SendResult>;
   sendText(workshopId: string, party: ConfirmRequest['party'], body: string): Promise<SendResult>;
+  /** Only the WhatsApp driver can fetch media. */
+  downloadMedia?(mediaId: string): Promise<{ body: Buffer; mime: string }>;
 }
 
 export const MESSENGER = Symbol('MESSENGER');
@@ -132,6 +134,16 @@ export class WhatsAppMessenger implements Messenger {
     this.log.log(`confirm request ${req.weighingId} sent to ${req.party.id} (${providerId})`);
     const messageId = await this.messageLog.out(req.workshopId, req.party.id, req.weighingId, 'whatsapp', body, providerId, 'sent');
     return { messageId, providerId, simulated: false };
+  }
+
+  /** Downloads a voice note or photo a karigar sent (two steps: media id to URL, URL to bytes). */
+  async downloadMedia(mediaId: string): Promise<{ body: Buffer; mime: string }> {
+    const auth = { Authorization: `Bearer ${this.env.WHATSAPP_TOKEN}` };
+    const meta = (await (await fetch(`https://graph.facebook.com/${this.env.WHATSAPP_GRAPH_VERSION}/${mediaId}`, { headers: auth })).json()) as { url?: string; mime_type?: string };
+    if (!meta.url) throw new Error('WhatsApp media has no URL');
+    const res = await fetch(meta.url, { headers: auth });
+    if (!res.ok) throw new Error(`WhatsApp media download failed (${res.status})`);
+    return { body: Buffer.from(await res.arrayBuffer()), mime: meta.mime_type ?? 'audio/ogg' };
   }
 
   async sendText(workshopId: string, party: ConfirmRequest['party'], body: string): Promise<SendResult> {

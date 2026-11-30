@@ -8,6 +8,7 @@ import { DisputesModule } from './disputes/disputes.js';
 import { RecordsModule } from './records/records.js';
 import { EvalModule } from './eval/eval.js';
 import { SettlementsModule } from './settlements/settlements.js';
+import { SpeechModule } from './speech/speech.js';
 import { AccountModule } from './account/account.js';
 import { AuthModule } from './auth/auth.js';
 import { BoardModule } from './board/board.js';
@@ -47,6 +48,7 @@ const env = loadEnv();
     LinksModule,
     ReadersModule,
     MessagingModule,
+    SpeechModule,
     AuthModule,
     HealthModule,
     FilesModule,
