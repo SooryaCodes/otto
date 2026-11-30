@@ -40,7 +40,11 @@ Each driver is independent (`apps/api/.env`):
 `GET /v1/health` shows which drivers are real and which are simulated.
 
 ## Deploy
-- **API** on Railway: `apps/api/railway.json` builds `apps/api/Dockerfile` from the repo root; migrations run on start. Set the environment from `.env.example`.
+- **API** on Railway: `apps/api/railway.json` builds `apps/api/Dockerfile` from the repo root; migrations run on start. Set the environment from `.env.example`, and for production:
+  - `NODE_ENV=production`, `TRUST_PROXY=1` (one proxy in front), `PUBLIC_API_URL` and `PUBLIC_WEB_URL` set to the real URLs, `CORS_ORIGINS` for any other web origin.
+  - `JWT_SECRET`, `LINK_SECRET`, `TOOLS_API_KEY`: random values of 32 or more characters (`openssl rand -hex 32`). The API refuses to start with the development defaults.
+  - `DEMO_ENABLED=true` only on a demo deployment, never on one with real workshop data.
+  - Health check: `/v1/health`. Every response carries an `x-request-id` that also appears in the logs.
 - **Database and files** on Supabase: use its Postgres connection string as `DATABASE_URL`, and a private bucket for `SUPABASE_BUCKET`.
 - **Web** on Vercel: root directory `apps/web`, `NEXT_PUBLIC_API_URL` set to the API's public URL.
 - **Android**: a release APK attached to a GitHub Release.
