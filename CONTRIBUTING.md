@@ -8,7 +8,7 @@
 ## Before you commit
 1. `pnpm -r test` passes.
 2. `pnpm -r lint` and `pnpm -r typecheck` pass.
-3. Search the staged diff for anything personal: `git diff --cached | grep -nE '[6-9][0-9]{9}'` must find nothing except placeholders.
+3. `./scripts/check-privacy.sh` passes (no phone-shaped number except placeholders like `+911000000000`). CI runs it on every push.
 
 ## Privacy rules (hard)
 - No real names, phone numbers, GSTINs, PANs, bills or photos of people in the repo, seed data, fixtures, tests or commit messages.

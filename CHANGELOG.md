@@ -26,6 +26,7 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 - Docs: `OTTO-AI.md` (how the agent works, its limits, Lyzr set-up), `WHATSAPP.md` (template, webhook).
 
 ### Security
+- CI on every push: privacy check, rules and API tests against Postgres, web typecheck, lint and build, Android unit tests and a debug APK.
 - API: security headers (helmet), rate limits per client IP behind the proxy (300 a minute by default; 10 a minute for sign-in; 20 for bench PINs), request ids on every response and log line, a 1 MB JSON limit, CORS limited to the web origins, and production refuses to start with default or short secrets.
 
 ### Changed

@@ -100,7 +100,7 @@ describe('weighing flow (e2e)', () => {
   it('opens a dispute when the karigar taps Problem on WhatsApp from his own number', async () => {
     const res = await weigh({ lotId, direction: 'issue', phoneReading: '5.000', clientId: 'e2e-whatsapp' }).expect(201);
     const tap = (from: string, payload: string) => ({ entry: [{ changes: [{ value: { messages: [{ from, id: `wamid.${from}`, type: 'button', button: { payload, text: 'Problem' } }] } }] }] });
-    await http.post('/v1/webhooks/whatsapp').send(tap('919999999999', `problem:${res.body.id}`)).expect(200);
+    await http.post('/v1/webhooks/whatsapp').send(tap('911000000098', `problem:${res.body.id}`)).expect(200);
     const still = await http.get(`/v1/weighings/${res.body.id}`).set(auth).expect(200);
     expect(still.body.status).toBe('pending');
     await http.post('/v1/webhooks/whatsapp').send(tap('911000000001', `problem:${res.body.id}`)).expect(200);

@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: [main, prototype]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  privacy:
+    name: Privacy check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/check-privacy.sh
+
+  api:
+    name: Rules and API
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: otto
+          POSTGRES_PASSWORD: otto
+          POSTGRES_DB: otto_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U otto"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @otto/domain build
+      - run: pnpm --filter @otto/domain test
+      - run: pnpm --filter @otto/api typecheck
+      - run: pnpm --filter @otto/api test
+      - run: pnpm --filter @otto/api test:e2e
+        env:
+          TEST_DATABASE_URL: postgres://otto:otto@localhost:5432/otto_test
+
+  web:
+    name: Web
+    runs-on: ubuntu-latest
+    env:
+      OTTO_FAKE_API: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @otto/domain build
+      - run: pnpm --filter @otto/web typecheck
+      - run: pnpm --filter @otto/web lint
+      - run: pnpm --filter @otto/web build
+
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: otto-debug-apk
+          path: apps/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
