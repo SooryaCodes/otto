@@ -19,6 +19,13 @@ Conventions:
 
 Owner and staff send `Authorization: Bearer <token>`. Karigars never log in: they use signed links (`?t=<token>`) sent on WhatsApp. Lyzr tools use `x-api-key`.
 
+## Workshop
+
+| Method | Path | Who | Body | Returns |
+|---|---|---|---|---|
+| GET | /workshop | signed in | | `{ id, name, gstin, pan, address, stateCode, invoicePrefix, isDemo, scale: { decimals: 2\|3, capacityMg } }` |
+| PATCH | /workshop | owner | any of those fields | the workshop; the Checker uses `scale` for every new weighing |
+
 ## Parties (karigars, shops, specialists)
 
 | Method | Path | Body / query | Returns |
@@ -53,6 +60,7 @@ Owner and staff send `Authorization: Bearer <token>`. Karigars never log in: the
 | Method | Path | Body | Returns |
 |---|---|---|---|
 | POST | /weighings | multipart: `photo` (JPEG) + `data` JSON: `{ lotId, direction: 'issue'\|'return'\|'deliver'\|'metal_in', kind: 'piece'\|'scrap'\|'metal', phoneReading, photoHash, capturedAt, clientId }` | `Weighing` with `check` |
+| GET | /weighings | `?limit=20&mine=true` | recent Weighing[] with `lot: { id, ref, item }` and `karigar: { id, name }`, newest first |
 | GET | /weighings/:id | | Weighing |
 
 - `clientId` is a UUID made on the phone; sending the same `clientId` twice returns the first result (safe retries from the offline queue).

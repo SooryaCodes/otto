@@ -236,6 +236,29 @@ describe('lot closing and sample links (e2e)', () => {
     expect(photo.headers['content-security-policy']).toContain("default-src 'none'");
   });
 
+  it('keeps workshop settings, and the Checker follows the workshop scale', async () => {
+    const before = (await http.get('/v1/workshop').set(auth).expect(200)).body;
+    expect(before).toMatchObject({ name: 'Sample Gold Works', scale: { decimals: 3 } });
+    await http.patch('/v1/workshop').set(auth).send({ gstin: 'bad' }).expect(400);
+    const after = (await http.patch('/v1/workshop').set(auth).send({ scale: { decimals: 2, capacityMg: 500_000 } }).expect(200)).body;
+    expect(after.scale).toEqual({ decimals: 2, capacityMg: 500_000 });
+    const lot = (await http.post('/v1/lots').set(auth).send({ karigarId: 'pty_demo_ravi', item: 'Nose pin', purityPpt: 916 }).expect(201)).body;
+    const res = await http.post('/v1/weighings').set(auth)
+      .field('data', JSON.stringify({ lotId: lot.id, direction: 'issue', phoneReading: '1.25', capturedAt: new Date().toISOString(), clientId: 'scale-two-decimals' }))
+      .attach('photo', Buffer.from('two-decimal-scale'.repeat(40)), { filename: 's.jpg', contentType: 'image/jpeg' }).expect(201);
+    expect(res.body).toMatchObject({ status: 'pending', weight: '1.250' });
+    await http.patch('/v1/workshop').set(auth).send({ scale: { decimals: 3, capacityMg: 6_000_000 } }).expect(200);
+  });
+
+  it('lists recent weighings, newest first', async () => {
+    const list = (await http.get('/v1/weighings?limit=3').set(auth).expect(200)).body;
+    expect(list.length).toBeLessThanOrEqual(3);
+    expect(list[0]).toHaveProperty('lot.ref');
+    expect(list[0]).toHaveProperty('karigar.name');
+    const times = list.map((w: { createdAt: string }) => Date.parse(w.createdAt));
+    expect([...times].sort((a, b) => b - a)).toEqual(times);
+  });
+
   it('hands out signed sample links that work', async () => {
     const links = (await http.get('/v1/demo/links').expect(200)).body;
     expect(links.account).toMatch(/^\/a\?t=/);

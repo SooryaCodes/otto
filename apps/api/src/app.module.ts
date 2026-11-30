@@ -10,6 +10,7 @@ import { EvalModule } from './eval/eval.js';
 import { SettlementsModule } from './settlements/settlements.js';
 import { SpeechModule } from './speech/speech.js';
 import { VoiceOrderModule } from './orders-voice/orders-voice.js';
+import { WorkshopModule } from './workshop/workshop.js';
 import { AccountModule } from './account/account.js';
 import { AuthModule } from './auth/auth.js';
 import { BoardModule } from './board/board.js';
@@ -66,6 +67,7 @@ const env = loadEnv();
     EvalModule,
     SettlementsModule,
     VoiceOrderModule,
+    WorkshopModule,
     DemoModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ErrorFilter }],

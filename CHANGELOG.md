@@ -5,6 +5,7 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 ## [Unreleased]
 
 ### Added
+- Workshop settings (`GET`/`PATCH /workshop`): details for papers and the scale profile (2 or 3 decimals, capacity), which the Checker now uses for every weighing; recent weighings list (`GET /weighings`).
 - Monorepo layout: `apps/api` (NestJS), `apps/web` (Next.js), `apps/android` (Kotlin), `packages/domain` (shared rules), `eval/` (scale reading accuracy).
 - Engineering docs: architecture, decision records, learnings, contributing guide, API contract, mobile and web specs.
 - `@otto/domain`: weights in integer milligrams, the Checker (two readings must agree, fresh unused photo, possible weight and step), SHA-256 hash chain, balances and lot loss, labour and sale bill maths, planner.

@@ -15,6 +15,13 @@
       "when": 1796017272271,
       "tag": "0001_settlements",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796027163419,
+      "tag": "0002_workshop_scale",
+      "breakpoints": true
     }
   ]
 }

@@ -12,17 +12,18 @@ import {
   UploadedFile,
   UseInterceptors,
   Body,
+  Query,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { type CheckFinding, DEFAULT_SCALE, checkWeighing, formatWeight } from '@otto/domain';
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { type CheckFinding, checkWeighing, formatWeight } from '@otto/domain';
+import { and, desc, eq, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { type AuthUser, CurrentUser } from '../auth/auth.js';
 import { AppError, notFound } from '../common/errors.js';
 import { newId } from '../common/ids.js';
 import { ConfirmationsService } from '../confirmations/confirmations.service.js';
 import { DB, type Db } from '../db/db.module.js';
-import { confirmations, lots, weighings } from '../db/schema.js';
+import { confirmations, lots, parties, weighings, workshops } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
 import { SCALE_READER, type ScaleReader } from '../readers/scale-reader.js';
 import { LotsModule } from '../lots/lots.js';
@@ -42,6 +43,7 @@ export const weighingDataSchema = z.object({
 export type WeighingData = z.infer<typeof weighingDataSchema>;
 
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
+const recentSchema = z.object({ limit: z.coerce.number().int().min(1).max(100).default(20), mine: z.enum(['true', 'false']).default('false').transform((v) => v === 'true') });
 const RETURN_TOLERANCE_MG = 50;
 
 type WeighingRow = typeof weighings.$inferSelect;
@@ -84,6 +86,7 @@ export class WeighingsService {
     await this.files.put(photoKey, photo.buffer, photo.mimetype);
 
     const cloud = await this.reader.read(photo.buffer, photo.mimetype, { workshopId: user.workshopId, simulateAs: data.phoneReading });
+    const [ws] = await this.db.select({ scaleDecimals: workshops.scaleDecimals, scaleCapacityMg: workshops.scaleCapacityMg }).from(workshops).where(eq(workshops.id, user.workshopId));
 
     const [{ seen }] = (await this.db
       .select({ seen: sql<number>`count(*)::int` })
@@ -102,7 +105,7 @@ export class WeighingsService {
       { direction: data.direction, phoneReading: data.phoneReading, cloudReading: cloud.text, photoHash, capturedAt: new Date(data.capturedAt) },
       {
         now: new Date(),
-        scale: DEFAULT_SCALE,
+        scale: { decimals: ws?.scaleDecimals === 2 ? 2 : 3, capacityMg: ws?.scaleCapacityMg ?? 6_000_000 },
         isPhotoSeen: () => seen > 0,
         lot: { status: lot.status, issuedMg, returnedMg, returnToleranceMg: RETURN_TOLERANCE_MG },
         allowSingleReading: data.allowSingleReading,
@@ -160,6 +163,27 @@ export class WeighingsService {
     return this.view(row, { cloud });
   }
 
+  /** Recent weighings for the workshop (or only the ones this person took), newest first. */
+  async recent(user: AuthUser, opts: { limit: number; mine: boolean }) {
+    const conds = [eq(weighings.workshopId, user.workshopId)];
+    if (opts.mine) conds.push(eq(weighings.createdBy, user.id));
+    const rows = await this.db
+      .select({ w: weighings, lot: lots, party: parties })
+      .from(weighings)
+      .innerJoin(lots, eq(lots.id, weighings.lotId))
+      .innerJoin(parties, eq(parties.id, lots.karigarId))
+      .where(and(...conds))
+      .orderBy(desc(weighings.createdAt))
+      .limit(opts.limit);
+    return Promise.all(
+      rows.map(async ({ w, lot, party }) => ({
+        ...(await this.view(w)),
+        lot: { id: lot.id, ref: lot.ref, item: lot.item },
+        karigar: { id: party.id, name: party.name },
+      })),
+    );
+  }
+
   async get(workshopId: string, id: string) {
     const [row] = await this.db.select().from(weighings).where(and(eq(weighings.workshopId, workshopId), eq(weighings.id, id)));
     if (!row) throw notFound('Weighing');
@@ -208,6 +232,11 @@ export class WeighingsController {
     const parsed = weighingDataSchema.safeParse(raw);
     if (!parsed.success) throw new AppError('BAD_DATA', z.prettifyError(parsed.error), HttpStatus.BAD_REQUEST);
     return this.weighingsService.create(user, parsed.data, photo);
+  }
+
+  @Get()
+  recent(@CurrentUser() user: AuthUser, @Query({ schema: recentSchema }) q: z.infer<typeof recentSchema>) {
+    return this.weighingsService.recent(user, q);
   }
 
   @Get(':id')

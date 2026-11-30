@@ -27,6 +27,9 @@ export const workshops = pgTable('workshops', {
   stateCode: text('state_code'),
   invoicePrefix: text('invoice_prefix').notNull().default('OT'),
   isDemo: boolean('is_demo').notNull().default(false),
+  /** The workshop's scale: digits after the point (2 or 3) and the most it can show, in mg. */
+  scaleDecimals: integer('scale_decimals').notNull().default(3),
+  scaleCapacityMg: integer('scale_capacity_mg').notNull().default(6_000_000),
   createdAt: created(),
 });
 
