@@ -1,0 +1,160 @@
+import { Controller, Get, Inject, Injectable, Logger, Module, type OnApplicationShutdown, Param, Res } from '@nestjs/common';
+import { financialYear, formatRupees, formatWeight, labourBill, rupeesInWords } from '@otto/domain';
+import { and, eq } from 'drizzle-orm';
+import type { Response } from 'express';
+import puppeteer, { type Browser } from 'puppeteer';
+import { type AuthUser, CurrentUser } from '../auth/auth.js';
+import { AppError, notFound } from '../common/errors.js';
+import { newId } from '../common/ids.js';
+import { DB, type Db, type DbOrTx } from '../db/db.module.js';
+import { documents, lots, orders, parties, workshops } from '../db/schema.js';
+import { EventsService } from '../events/events.service.js';
+import { lockedWeighings } from '../lots/ledger-read.js';
+import { purityLabel } from '../messaging/texts.js';
+import { FILE_STORE, type FileStore } from '../storage/storage.js';
+import { type PaperData, renderPaper } from './templates.js';
+import { todayIst } from '../lots/lots.js';
+
+export interface LabourBillDraft {
+  lotId: string;
+  shopId: string;
+  netMg: number;
+  ratePaisePerGram: number;
+  bill: ReturnType<typeof labourBill>;
+}
+
+/** Drafts and renders the delivery challan and labour bill for a lot. All sums come from @otto/domain. */
+@Injectable()
+export class PapersService implements OnApplicationShutdown {
+  private readonly log = new Logger('Papers');
+  private browser: Promise<Browser> | null = null;
+
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(FILE_STORE) private readonly files: FileStore,
+    private readonly events: EventsService,
+  ) {}
+
+  async onApplicationShutdown() {
+    if (this.browser) await (await this.browser).close();
+  }
+
+  /** What a labour bill for this lot would say. Null when the lot has no shop order or no piece back yet. */
+  async labourBillFor(workshopId: string, lotId: string): Promise<LabourBillDraft | null> {
+    const [lot] = await this.db.select().from(lots).where(and(eq(lots.workshopId, workshopId), eq(lots.id, lotId)));
+    if (!lot?.orderId) return null;
+    const [order] = await this.db.select().from(orders).where(eq(orders.id, lot.orderId));
+    const [shop] = order ? await this.db.select().from(parties).where(eq(parties.id, order.shopId)) : [];
+    if (!order || !shop) return null;
+    const locked = await lockedWeighings(this.db, workshopId, { lotIds: [lotId] });
+    const netMg = locked.filter((w) => w.direction === 'return').reduce((sum, w) => sum + w.grossMg, 0);
+    if (netMg === 0) return null;
+    return { lotId, shopId: shop.id, netMg, ratePaisePerGram: shop.labourPaisePerGram, bill: labourBill({ netMg, ratePaisePerGram: shop.labourPaisePerGram }) };
+  }
+
+  /** Creates the challan and labour bill as documents (status draft until a person approves). */
+  async createForLot(tx: DbOrTx, workshopId: string, lotId: string) {
+    const draft = await this.labourBillFor(workshopId, lotId);
+    if (!draft) throw new AppError('NOTHING_TO_BILL', 'This lot has no shop order or no piece back yet');
+    const [ws] = await tx.select().from(workshops).where(eq(workshops.id, workshopId));
+    const [lot] = await tx.select().from(lots).where(eq(lots.id, lotId));
+    const [shop] = await tx.select().from(parties).where(eq(parties.id, draft.shopId));
+    const date = todayIst();
+    const fy = financialYear(date);
+    const seq = (kind: 'challan' | 'labour_bill') => tx.$count(documents, and(eq(documents.workshopId, workshopId), eq(documents.kind, kind)));
+    const challanNo = `${ws!.invoicePrefix}/DC/${fy}/${String((await seq('challan')) + 1).padStart(4, '0')}`;
+    const billNo = `${ws!.invoicePrefix}/LB/${fy}/${String((await seq('labour_bill')) + 1).padStart(4, '0')}`;
+    const seller = { name: ws!.name, address: ws!.address ?? '', gstin: ws!.gstin, pan: ws!.pan, stateCode: ws!.stateCode };
+    const buyer = { name: shop!.name, address: 'Address on file', gstin: null, pan: null, stateCode: ws!.stateCode };
+    const weight = formatWeight(draft.netMg);
+    const b = draft.bill;
+
+    const challan: PaperData = {
+      kind: 'challan',
+      title: 'Delivery challan',
+      copy: 'Job work return · not a sale',
+      number: challanNo,
+      date,
+      seller,
+      buyer,
+      lines: [{ item: lot!.item, sub: `Lot ${lot!.ref} · ${purityLabel(lot!.purityPpt)}`, qty: '1', weight: `${weight} g`, rate: '-', amount: '-' }],
+      totals: [{ label: 'Net weight returned', value: `${weight} g`, grand: true }],
+      notes: ['Goods returned after job work on the principal\'s own metal. Weights confirmed by both sides at handover.'],
+      footer: challanNo,
+    };
+    const bill: PaperData = {
+      kind: 'labour_bill',
+      title: 'Labour bill',
+      copy: 'Tax invoice · original for recipient',
+      number: billNo,
+      date,
+      seller,
+      buyer,
+      lines: [{ item: `Making charges: ${lot!.item}`, sub: `Lot ${lot!.ref} · SAC 9988`, qty: '1', weight: `${weight} g`, rate: `${formatRupees(draft.ratePaisePerGram)}/g`, amount: formatRupees(b.labour) }],
+      totals: [
+        { label: 'Labour', value: formatRupees(b.labour) },
+        ...(b.tax.igst ? [{ label: 'IGST 5%', value: formatRupees(b.tax.igst) }] : [{ label: 'CGST 2.5%', value: formatRupees(b.tax.cgst) }, { label: 'SGST 2.5%', value: formatRupees(b.tax.sgst) }]),
+        { label: 'Invoice total', value: formatRupees(b.invoiceTotal), grand: true },
+        { label: 'TDS 1% on labour (by payer)', value: `-${formatRupees(b.tds)}` },
+        { label: 'Expected payment', value: formatRupees(b.expectedPayment) },
+      ],
+      words: rupeesInWords(b.invoiceTotal),
+      notes: ['GST and TDS rates are settings; confirm them with your CA.'],
+      footer: billNo,
+    };
+
+    const out = [];
+    for (const [kind, data, number] of [['challan', challan, challanNo], ['labour_bill', bill, billNo]] as const) {
+      const id = newId('doc');
+      const fileKey = `${workshopId}/papers/${id}.pdf`;
+      await this.files.put(fileKey, await this.pdf(renderPaper(data)), 'application/pdf');
+      await tx.insert(documents).values({ id, workshopId, lotId, kind, number, data: { ...data, amounts: kind === 'labour_bill' ? b : null }, fileKey, status: 'approved' });
+      await this.events.append(tx, workshopId, { type: 'document.created', lotId, data: { documentId: id, kind, number, total: kind === 'labour_bill' ? b.invoiceTotal : null } });
+      out.push({ id, kind, number, url: await this.files.url(fileKey) });
+    }
+    return out;
+  }
+
+  async pdf(html: string): Promise<Buffer> {
+    this.browser ??= puppeteer.launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+    const page = await (await this.browser).newPage();
+    try {
+      await page.setContent(html, { waitUntil: 'load', timeout: 15_000 }).catch(() => this.log.warn('fonts did not load in time; using fallbacks'));
+      return Buffer.from(await page.pdf({ format: 'A4', printBackground: true }));
+    } finally {
+      await page.close();
+    }
+  }
+
+  async list(workshopId: string, lotId?: string) {
+    const rows = await this.db.select().from(documents).where(lotId ? and(eq(documents.workshopId, workshopId), eq(documents.lotId, lotId)) : eq(documents.workshopId, workshopId));
+    return Promise.all(rows.map(async (d) => ({ id: d.id, lotId: d.lotId, kind: d.kind, number: d.number, status: d.status, createdAt: d.createdAt, url: d.fileKey ? await this.files.url(d.fileKey) : null })));
+  }
+
+  async file(workshopId: string, id: string) {
+    const [doc] = await this.db.select().from(documents).where(and(eq(documents.workshopId, workshopId), eq(documents.id, id)));
+    if (!doc?.fileKey) throw notFound('Document');
+    return { doc, body: await this.files.get(doc.fileKey) };
+  }
+}
+
+@Controller('documents')
+export class PapersController {
+  constructor(private readonly papers: PapersService) {}
+
+  @Get()
+  list(@CurrentUser() user: AuthUser) {
+    return this.papers.list(user.workshopId);
+  }
+
+  @Get(':id/pdf')
+  async pdf(@CurrentUser() user: AuthUser, @Param('id') id: string, @Res() res: Response) {
+    const { doc, body } = await this.papers.file(user.workshopId, id);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${doc.number.replace(/\//g, '-')}.pdf"`);
+    res.send(body);
+  }
+}
+
+@Module({ controllers: [PapersController], providers: [PapersService], exports: [PapersService] })
+export class PapersModule {}

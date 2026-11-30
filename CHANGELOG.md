@@ -10,6 +10,13 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 - `@otto/domain`: weights in integer milligrams, the Checker (two readings must agree, fresh unused photo, possible weight and step), SHA-256 hash chain, balances and lot loss, labour and sale bill maths, planner.
 - API (NestJS 12, PostgreSQL, Drizzle): sign-in, parties, orders, lots with planned due dates, weighings with photo upload and the Checker, safe retries by client id, confirmations by signed link, bench PIN and WhatsApp quick replies, disputes on Problem, the karigar's own account, the owner's board, a hash-chained event log with verification, and a sample workshop for demos.
 - Adapters with simulated drivers for the cloud scale reading (OpenAI), WhatsApp, storage (local or Supabase); every model call is logged.
+- Otto AI: runs every 15 minutes or on demand; reminder ladder (text at 2 hours, voice-style at 6, owner alert at 24); drafts re-plans with a code-checked date, challan and labour bill with amounts from code, and friendly wastage questions; an approval queue where Approve runs the action and Reject records why; Lyzr driver with OpenAPI tools at `/v1/tools/openapi.json`.
+- Papers: delivery challan and labour bill PDFs (A4, Chromium), numbered by financial year, amount in words.
+- Payments: paste a bank SMS; the amount is matched to a labour bill's expected payment after TDS (bank feed simulated).
+- Docs: `OTTO-AI.md` (how the agent works, its limits, Lyzr set-up), `WHATSAPP.md` (template, webhook).
+
+### Changed
+- Scheduler instead of BullMQ for delayed work (ADR 0007).
 
 ### Removed
 - `@nestjs/observe` and `@nestjs/mau`, which `nest new` adds by default (no telemetry to outside services).

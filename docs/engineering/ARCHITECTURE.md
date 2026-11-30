@@ -13,7 +13,7 @@ API: NestJS                                                   [apps/api]
    │   ├─ OpenAI vision (second, independent reading)
    │   ├─ WhatsApp Cloud API (send, webhook)
    │   ├─ Sarvam (voice replies, voice reminders)
-   │   ├─ BullMQ on Redis (reminder ladder, retries, agent wake-ups)
+   │   ├─ Scheduler (Otto AI every 15 minutes, reminder ladder)
    │   ├─ PDF renderer (Chromium, our paper templates)
    │   └─ OpenAPI tools  ◄──── Otto AI on Lyzr (plans and drafts; never sends)
    ▼
@@ -47,7 +47,7 @@ Web: Next.js                                                  [apps/web]
 ## Otto AI
 
 - One orchestrator agent on Lyzr holds a goal per open lot: delivered on time, settled by both sides, papers drafted, nobody owed.
-- It wakes on events (confirmed weighing, lot closed, payment pasted) and on an hourly schedule.
+- It runs every 15 minutes and on demand (`POST /v1/agent/run`). See `OTTO-AI.md`.
 - Its tools are API endpoints described by the API's OpenAPI spec: read lots and history, draft a message, a re-plan, a settlement, a challan, a labour bill, match a payment, raise an alert.
 - Every tool that would change something creates a **draft** in the approval queue. Nothing is sent or stored as final until a person approves.
 - Dates come from `planner.ts`, money from `papers.ts`. The agent never computes either.
@@ -60,7 +60,7 @@ PostgreSQL. Main tables: `workshops`, `users`, `parties`, `terms`, `orders`, `or
 
 | Part | Where |
 |---|---|
-| API and Redis | Railway (Docker) |
+| API | Railway (Docker, with Chromium for PDFs) |
 | PostgreSQL and storage | Supabase |
 | Web | Vercel |
 | Android app | APK on GitHub Releases |

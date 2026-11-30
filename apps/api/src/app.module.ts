@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
+import { ScheduleModule } from '@nestjs/schedule';
 import { LoggerModule } from 'nestjs-pino';
+import { AgentModule } from './agent/agent.js';
+import { PapersModule } from './papers/papers.js';
 import { AccountModule } from './account/account.js';
 import { AuthModule } from './auth/auth.js';
 import { BoardModule } from './board/board.js';
@@ -32,6 +35,7 @@ const env = loadEnv();
         customProps: () => ({ service: 'otto-api' }),
       },
     }),
+    ScheduleModule.forRoot(),
     EnvModule,
     DbModule,
     StorageModule,
@@ -48,6 +52,8 @@ const env = loadEnv();
     ConfirmationsModule,
     AccountModule,
     BoardModule,
+    PapersModule,
+    AgentModule,
     DemoModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ErrorFilter }],

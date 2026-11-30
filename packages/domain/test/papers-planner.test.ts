@@ -58,3 +58,22 @@ describe('planner', () => {
     expect(riskFor('2027-01-15', '2027-01-16', true)).toBe('on_track');
   });
 });
+
+import { financialYear, rupeesInWords } from '../src/papers.js';
+
+describe('rupeesInWords', () => {
+  it('writes amounts the Indian way', () => {
+    expect(rupeesInWords(1_841_910)).toBe('Rupees Eighteen Thousand Four Hundred Nineteen and Ten Paise Only');
+    expect(rupeesInWords(10_000_000)).toBe('Rupees One Lakh Only');
+    expect(rupeesInWords(1_234_567_800)).toBe('Rupees One Crore Twenty Three Lakh Forty Five Thousand Six Hundred Seventy Eight Only');
+    expect(rupeesInWords(0)).toBe('Rupees Zero Only');
+  });
+});
+
+describe('financialYear', () => {
+  it('starts in April', () => {
+    expect(financialYear('2026-11-30')).toBe('2026-27');
+    expect(financialYear('2027-03-31')).toBe('2026-27');
+    expect(financialYear('2027-04-01')).toBe('2027-28');
+  });
+});

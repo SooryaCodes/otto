@@ -95,3 +95,45 @@ export function formatRupees(paise: Paise): string {
   const grouped = rest ? `${rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',')},${last3}` : last3;
   return `${sign}₹${grouped}.${p}`;
 }
+
+const ONES = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+const TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+function belowHundred(n: number): string {
+  if (n < 20) return ONES[n]!;
+  return `${TENS[Math.floor(n / 10)]}${n % 10 ? ` ${ONES[n % 10]}` : ''}`;
+}
+
+function belowThousand(n: number): string {
+  const h = Math.floor(n / 100);
+  const rest = n % 100;
+  return [h ? `${ONES[h]} Hundred` : '', rest ? belowHundred(rest) : ''].filter(Boolean).join(' ');
+}
+
+/** Indian system: crore, lakh, thousand. 1841910 paise -> "Rupees Eighteen Thousand Four Hundred Nineteen and Ten Paise Only". */
+export function rupeesInWords(paise: Paise): string {
+  assertInteger(paise, 'paise');
+  if (paise < 0) throw new RangeError('Amount in words needs a positive amount');
+  let rupees = Math.floor(paise / 100);
+  const p = paise % 100;
+  const parts: string[] = [];
+  const crore = Math.floor(rupees / 10_000_000);
+  rupees %= 10_000_000;
+  const lakh = Math.floor(rupees / 100_000);
+  rupees %= 100_000;
+  const thousand = Math.floor(rupees / 1000);
+  rupees %= 1000;
+  if (crore) parts.push(`${belowThousand(crore)} Crore`);
+  if (lakh) parts.push(`${belowHundred(lakh)} Lakh`);
+  if (thousand) parts.push(`${belowHundred(thousand)} Thousand`);
+  if (rupees) parts.push(belowThousand(rupees));
+  const words = parts.length ? parts.join(' ') : 'Zero';
+  return `Rupees ${words}${p ? ` and ${belowHundred(p)} Paise` : ''} Only`;
+}
+
+/** Indian financial year for a date: 2026-11-30 -> "2026-27". */
+export function financialYear(isoDate: string): string {
+  const [y, m] = isoDate.split('-').map(Number) as [number, number];
+  const start = m >= 4 ? y : y - 1;
+  return `${start}-${String((start + 1) % 100).padStart(2, '0')}`;
+}
