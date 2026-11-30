@@ -54,8 +54,8 @@ interface OttoApi {
     /** POST /lots/:id/close: the loss becomes final. Normally the lot closes when its scrap is confirmed. */
     suspend fun closeLot(id: String): Lot
 
-    /** Multipart POST /weighings. Same `clientId` twice returns the first result. */
-    suspend fun postWeighing(data: WeighingData, photoJpeg: ByteArray): Weighing
+    /** Multipart POST /weighings. Same `clientId` twice returns the first result. [slipJpeg]: photo of the touch testing slip. */
+    suspend fun postWeighing(data: WeighingData, photoJpeg: ByteArray, slipJpeg: ByteArray? = null): Weighing
     suspend fun weighing(id: String): Weighing
 
     /** GET /weighings: the workshop's recent weighings (or only mine), newest first, with lot and karigar. */

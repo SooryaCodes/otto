@@ -39,7 +39,7 @@ class DataSourceSwitch(
         // Stop the background sender before emptying its queue; the queue lock covers a send in flight.
         cancelSending()
         val removed = queue.clear()
-        removed.forEach { runCatching { deleteFile(it.photoPath) } }
+        removed.forEach { runCatching { deleteFile(it.photoPath) }; it.slipPath?.let { slip -> runCatching { deleteFile(slip) } } }
         cache.clear()
         settings.forgetSession()
         resetFake()

@@ -130,6 +130,30 @@
     "samplePin": "সবার জন্য নমুনা পিন: {pin}",
     "done": "হয়ে গেছে"
   },
+  "touch": {
+    "touch": "টাচ",
+    "touchValue": "টাচ {value}",
+    "fromLot": "লটের টাচ",
+    "slip": "টাচ স্লিপ",
+    "seeSlip": "টাচ স্লিপ দেখুন",
+    "gross": "মোট ওজন",
+    "stones": "পাথর",
+    "stonesCount": "{count}টি পাথর",
+    "net": "নেট সোনা",
+    "carats": "{value} ct",
+    "pure": "খাঁটি",
+    "pureSilver": "খাঁটি রুপো",
+    "silver": "রুপো",
+    "silverWithMe": "আমার কাছে খাঁটি রুপো",
+    "silverGiven": "আমাকে দেওয়া (খাঁটি রুপো)",
+    "silverReturned": "আমি ফেরত দিয়েছি (খাঁটি রুপো)",
+    "itemType": {
+      "plain": "সাদা",
+      "stone_set": "পাথর বসানো",
+      "kundan": "কুন্দন",
+      "enamel": "মিনা"
+    }
+  },
   "money": {
     "kind": {
       "advance": "অগ্রিম",

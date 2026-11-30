@@ -222,6 +222,14 @@ private fun GoldOutCard(board: Board?) {
         Text(stringResource(R.string.home_gold_out), style = OttoType.Note)
         Spacer(Modifier.height(4.dp))
         if (board == null) Text("…", style = OttoType.Figure, color = OttoColors.Ink3) else FigureWeight(board.totals.heldFine)
+        // Silver is its own account: shown apart, never added into the gold figure.
+        board?.totals?.heldFineSilver?.let { silver ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.home_silver_out), style = OttoType.Note)
+                Spacer(Modifier.width(8.dp))
+                Weight(silver, style = OttoType.BodyStrong)
+            }
+        }
         val parts = board?.karigars.orEmpty().map { it to milligrams(it.heldFine) }.filter { it.second > 0 }
         val total = parts.sumOf { it.second }
         if (total > 0) {

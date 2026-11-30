@@ -10,6 +10,8 @@ import { Money } from "@/components/otto/money";
 import { MoneyMine } from "@/components/otto/money-mine";
 import { ScalePhoto } from "@/components/otto/scale-photo";
 import { Status } from "@/components/otto/status";
+import { WeighingFacts, type FactLabels } from "@/components/otto/weighing-facts";
+import { touchWords } from "@/i18n/touch";
 import { pickLocale, type Locale } from "@/i18n/locales";
 import { translators, type Translators } from "@/i18n/server";
 import { ApiError, getApi, type AccountEntry, type Consent, type Settlement } from "@/lib/api";
@@ -31,6 +33,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
   const tr = await translators(locale);
   const { account: t, common: c } = tr;
   const tEn = locale === "en" ? null : tr.en.account;
+  const touch = await touchWords(locale);
   const gloss = (key: Parameters<T>[0]) => (tEn ? tEn(key) : null);
   const m = await getTranslations({ locale, namespace: "money" });
   const mEn = locale === "en" ? null : await getTranslations({ locale: "en", namespace: "money" });
@@ -91,6 +94,30 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
         </dl>
       </section>
 
+      {account.silver ? (
+        // Silver is its own account: never added into the gold above.
+        <section aria-label={touch.t("silverWithMe")} className="mt-4 rounded-[20px] bg-surface p-5">
+          <p className="text-ink-2">{touch.t("silverWithMe")}</p>
+          <p className="mt-2 text-3xl font-semibold">
+            <Grams value={account.silver.heldFine} />
+          </p>
+          <dl className="mt-4 grid grid-cols-2 gap-4">
+            <div>
+              <dt className="text-sm text-ink-2">{touch.t("silverGiven")}</dt>
+              <dd className="mt-1 font-semibold">
+                <Grams value={account.silver.issuedFine} />
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm text-ink-2">{touch.t("silverReturned")}</dt>
+              <dd className="mt-1 font-semibold">
+                <Grams value={account.silver.returnedFine} />
+              </dd>
+            </div>
+          </dl>
+        </section>
+      ) : null}
+
       {errorCode ? <p className="mt-4 rounded-[14px] bg-bad/10 p-4 text-bad">{c("tryAgain")}</p> : null}
 
       {waiting.length > 0 ? (
@@ -113,7 +140,9 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
                 <div className="min-w-0">
                   <p className="truncate font-medium">{lot.item}</p>
                   <p className="text-sm text-ink-2">
-                    {c("lot", { ref: lot.ref })} · {karat(lot.purityPpt)}
+                    {c("lot", { ref: lot.ref })} · {lot.metal === "silver" ? touch.t("silver") : karat(lot.purityPpt)}
+                    {lot.touch ? ` · ${touch.t("touchValue", { value: lot.touch })}` : ""}
+                    {lot.itemType && lot.itemType !== "plain" ? ` · ${touch.t(`itemType.${lot.itemType}`)}` : ""}
                     {lot.dueDate ? ` · ${c("due", { date: formatDay(lot.dueDate, locale) })}` : ""}
                   </p>
                 </div>
@@ -132,7 +161,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
         ) : (
           <ul className="rounded-[20px] bg-surface p-2">
             {account.entries.map((e) => (
-              <Entry key={e.id} e={e} locale={locale} t={t} c={c} />
+              <Entry key={e.id} e={e} locale={locale} t={t} c={c} facts={touch.labels} />
             ))}
           </ul>
         )}
@@ -309,7 +338,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
   );
 }
 
-function Entry({ e, locale, t, c }: { e: AccountEntry; locale: Locale; t: T; c: C }) {
+function Entry({ e, locale, t, c, facts }: { e: AccountEntry; locale: Locale; t: T; c: C; facts: FactLabels }) {
   return (
     <li className="flex items-center gap-3 rounded-[14px] px-2 py-2.5">
       <a href={e.photoUrl} target="_blank" rel="noreferrer" className="shrink-0" aria-label={c("seePhoto")}>
@@ -323,6 +352,7 @@ function Entry({ e, locale, t, c }: { e: AccountEntry; locale: Locale; t: T; c: 
           <span className="shrink-0 text-sm text-ink-2">{formatDay(e.createdAt.slice(0, 10), locale)}</span>
         </p>
         <p className="text-sm text-ink-2">{c(`direction.${e.direction}`)}</p>
+        <WeighingFacts w={e} labels={facts} />
         <Status tone={statusTone[e.status]} className="mt-1 whitespace-normal">
           {c(`status.${e.status}`)}
         </Status>

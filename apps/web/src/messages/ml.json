@@ -130,6 +130,30 @@
     "samplePin": "എല്ലാവർക്കും മാതൃക പിൻ: {pin}",
     "done": "കഴിഞ്ഞു"
   },
+  "touch": {
+    "touch": "മാറ്റ്",
+    "touchValue": "മാറ്റ് {value}",
+    "fromLot": "ലോട്ടിലെ മാറ്റ്",
+    "slip": "ടെസ്റ്റിംഗ് സ്ലിപ്പ്",
+    "seeSlip": "ടെസ്റ്റിംഗ് സ്ലിപ്പ് കാണുക",
+    "gross": "മൊത്തം തൂക്കം",
+    "stones": "കല്ല്",
+    "stonesCount": "{count} കല്ല്",
+    "net": "നെറ്റ് സ്വർണം",
+    "carats": "{value} ct",
+    "pure": "ശുദ്ധം",
+    "pureSilver": "ശുദ്ധ വെള്ളി",
+    "silver": "വെള്ളി",
+    "silverWithMe": "എന്റെ കയ്യിലുള്ള ശുദ്ധ വെള്ളി",
+    "silverGiven": "എനിക്ക് തന്നത് (ശുദ്ധ വെള്ളി)",
+    "silverReturned": "ഞാൻ തിരികെ തന്നത് (ശുദ്ധ വെള്ളി)",
+    "itemType": {
+      "plain": "പ്ലെയിൻ",
+      "stone_set": "കല്ല് വെച്ചത്",
+      "kundan": "കുന്ദൻ",
+      "enamel": "മീനാകാരി"
+    }
+  },
   "money": {
     "kind": {
       "advance": "അഡ്വാൻസ്",

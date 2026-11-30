@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Inject, Injectable, Module, Param, Post, Query } from '@nestjs/common';
-import { type MoneyNetting, formatRupees, formatWeight, netMoney, settle } from '@otto/domain';
+import { type MoneyNetting, fineOf, formatRupees, formatWeight, netMoney, settle } from '@otto/domain';
 import { and, desc, eq, inArray, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import { type AuthUser, CurrentUser, Public } from '../auth/auth.js';
@@ -42,10 +42,15 @@ export function settlementView(s: Row) {
     labour: formatRupees(s.labourPaise),
     saved: formatWeight(data.savedMg),
     over: formatWeight(data.overMg),
+    /** Saved and over per metal: gold and silver never add. Older settlements have gold only. */
+    byMetal: Object.fromEntries(
+      Object.entries(data.byMetal ?? { gold: { savedMg: data.savedMg, overMg: data.overMg, fineShortMg: 0 } }).map(([m, t]) => [m, { saved: formatWeight(t.savedMg), over: formatWeight(t.overMg), fineShort: formatWeight(t.fineShortMg) }]),
+    ),
     wastageIsWage: data.wastageIsWage,
     lines: data.lines.map((l) => ({
       ref: l.ref,
       item: l.item,
+      metal: l.metal ?? 'gold',
       issued: formatWeight(l.issuedMg),
       piece: formatWeight(l.pieceMg),
       scrap: formatWeight(l.scrapMg),
@@ -53,6 +58,9 @@ export function settlementView(s: Row) {
       allowed: formatWeight(l.allowedMg),
       saved: formatWeight(l.savedMg),
       labour: formatRupees(l.labour),
+      issuedFine: l.issuedFineMg == null ? null : formatWeight(l.issuedFineMg),
+      returnedFine: l.returnedFineMg == null ? null : formatWeight(l.returnedFineMg),
+      fineShort: l.fineShortMg == null ? null : formatWeight(l.fineShortMg),
     })),
     ...moneyPartView(data.money, s.labourPaise),
     karigarNote: s.karigarNote,
@@ -123,13 +131,20 @@ export class SettlementsService {
     const lotRows = returned.length ? await this.db.select().from(lots).where(inArray(lots.id, returned)) : [];
     const inputs = lotRows.map((l) => {
       const ws = locked.filter((w) => w.lotId === l.id);
+      const issued = ws.filter((w) => w.direction === 'issue');
+      const returned = ws.filter((w) => w.direction === 'return');
       return {
         lotId: l.id,
         ref: l.ref,
         item: l.item,
-        issuedMg: ws.filter((w) => w.direction === 'issue').reduce((s, w) => s + w.grossMg, 0),
-        pieceMg: ws.filter((w) => w.direction === 'return').reduce((s, w) => s + w.grossMg, 0),
-        scrapMg: ws.filter((w) => w.direction === 'return').reduce((s, w) => s + w.scrapMg, 0),
+        metal: l.metal,
+        issuedMg: issued.reduce((s, w) => s + w.grossMg, 0),
+        // Labour and wastage are on net gold: stones in the pieces are not gold.
+        pieceMg: returned.reduce((s, w) => s + w.grossMg - (w.stoneMg ?? 0), 0),
+        scrapMg: returned.reduce((s, w) => s + w.scrapMg, 0),
+        // Fine at each weighing's own touch; a touch-based lot credits pieces at the agreed touch.
+        issuedFineMg: issued.reduce((s, w) => s + fineOf(w), 0),
+        returnedFineMg: returned.reduce((s, w) => s + fineOf(w), 0),
         // Each lot is settled on the terms agreed when it was issued.
         wastageBp: l.wastageBp ?? undefined,
         labourPaisePerGram: l.labourPaisePerGram ?? undefined,

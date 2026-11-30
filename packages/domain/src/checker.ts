@@ -2,6 +2,7 @@
  * The Checker: plain code that decides whether a weighing can go to the other side
  * for confirmation. Models only propose readings; this decides. No model can override it.
  */
+import { type TouchBp, formatTouch, judgeTouch } from './touch.js';
 import { DEFAULT_SCALE, type Milligrams, type ScaleProfile, parseScaleText } from './weight.js';
 
 export type Direction = 'issue' | 'return' | 'deliver' | 'metal_in';
@@ -20,7 +21,10 @@ export type CheckCode =
   | 'LOT_CLOSED'
   | 'WRONG_STEP'
   | 'RETURN_EXCEEDS_ISSUED'
-  | 'OUTSIDE_SCALE_GAP';
+  | 'OUTSIDE_SCALE_GAP'
+  | 'TOUCH_BELOW_ISSUE'
+  | 'STONES_EXCEED_GROSS'
+  | 'STONES_EXCEED_ISSUED';
 
 export interface CheckFinding {
   code: CheckCode;
@@ -39,13 +43,15 @@ export interface WeighingCandidate {
   photoHash: string;
   /** When the photo was taken (from the phone). */
   capturedAt: Date;
+  /** Stones, kundan or enamel in a returned piece, weighed or counted apart. Net gold = reading - stones. */
+  stoneMg?: Milligrams | null;
 }
 
 export interface LotState {
   status: 'open' | 'closed';
   /** Gross weight issued on this lot so far. */
   issuedMg: Milligrams;
-  /** Gross weight returned so far: pieces plus scrap. */
+  /** Metal returned so far: net pieces (stones taken out) plus scrap. */
   returnedMg: Milligrams;
   /** How much more than issued a return may weigh (moisture, solder, stones added by agreement). */
   returnToleranceMg: Milligrams;
@@ -62,6 +68,10 @@ export interface CheckContext {
   allowSingleReading?: boolean;
   /** For deliveries weighed on the other side's scale: the weight we expect and the usual gap between the two scales. */
   expected?: { weightMg: Milligrams; scaleGapMg: Milligrams };
+  /** For a return with its own touch: the touch given out on the lot and the agreed tolerance between two tests. */
+  touch?: { issueBp: TouchBp; returnBp: TouchBp; toleranceBp: number };
+  /** Stones issued on the lot so far and already returned inside pieces, for stone-set work. */
+  stones?: { issuedMg: Milligrams; returnedMg: Milligrams };
 }
 
 export interface CheckResult {
@@ -119,7 +129,7 @@ export function checkWeighing(candidate: WeighingCandidate, ctx: CheckContext): 
     if (ctx.lot.status === 'closed') block('LOT_CLOSED', 'This lot is closed. Open a new lot or a correction.');
     if (candidate.direction === 'return' && ctx.lot.issuedMg === 0) block('WRONG_STEP', 'Nothing has been issued on this lot yet.');
     if (candidate.direction === 'return' && weightMg !== undefined) {
-      const after = ctx.lot.returnedMg + weightMg;
+      const after = ctx.lot.returnedMg + weightMg - (candidate.stoneMg ?? 0);
       if (after > ctx.lot.issuedMg + ctx.lot.returnToleranceMg) {
         block('RETURN_EXCEEDS_ISSUED', 'More would come back than was issued on this lot.');
       }
@@ -132,6 +142,23 @@ export function checkWeighing(candidate: WeighingCandidate, ctx: CheckContext): 
     if (gap > ctx.expected.scaleGapMg) {
       warn('OUTSIDE_SCALE_GAP', 'The two scales differ by more than their usual gap. A third weighing may be needed.');
     }
+  }
+
+  // 6. Stones in a returned piece: never as much as the piece itself, and not more than were given out.
+  const stoneMg = candidate.stoneMg ?? 0;
+  if (candidate.direction === 'return' && stoneMg > 0 && weightMg !== undefined) {
+    if (stoneMg >= weightMg) block('STONES_EXCEED_GROSS', 'The stones weigh as much as the whole piece or more. Check the stone weight.');
+    else if (ctx.stones && ctx.stones.returnedMg + stoneMg > ctx.stones.issuedMg) {
+      warn('STONES_EXCEED_ISSUED', 'More stone weight is in the pieces than was given out on this lot.');
+    }
+  }
+
+  // 7. Touch: a return tested lower than the gold given out, by more than the agreed tolerance.
+  if (ctx.touch && candidate.direction === 'return' && judgeTouch(ctx.touch.issueBp, ctx.touch.returnBp, ctx.touch.toleranceBp) === 'below_tolerance') {
+    warn(
+      'TOUCH_BELOW_ISSUE',
+      `Touch ${formatTouch(ctx.touch.returnBp)} is below the ${formatTouch(ctx.touch.issueBp)} given out, by more than the agreed ${formatTouch(ctx.touch.toleranceBp)}. Fine gold is short. A melt and fire assay settles it.`,
+    );
   }
 
   const blocked = findings.some((f) => f.severity === 'block');

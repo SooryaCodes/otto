@@ -61,7 +61,7 @@ export class RecordsService {
       .where(eq(lots.karigarId, partyId));
     return {
       party: { name: party.name, type: party.type },
-      goldHandled: formatWeight(locked.filter((w) => w.direction === 'issue').reduce((s, w) => s + w.grossMg, 0)),
+      goldHandled: formatWeight(locked.filter((w) => w.direction === 'issue' && (w.metal ?? 'gold') === 'gold').reduce((s, w) => s + w.grossMg, 0)),
       lotsDelivered: delivered,
       onTimePercent: delivered ? Math.round((onTime * 100) / delivered) : null,
       wastage: loss.issuedMg ? { lossBp: loss.lossBp, agreedBp: party.wastageBp } : null,
