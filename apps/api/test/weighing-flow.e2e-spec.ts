@@ -117,3 +117,45 @@ describe('weighing flow (e2e)', () => {
     await http.get('/v1/account?t=not-a-token').expect(401);
   });
 });
+
+describe('disputes and records (e2e)', () => {
+  let app: INestApplication;
+  let http: ReturnType<typeof request>;
+  let auth: { Authorization: string };
+
+  beforeAll(async () => {
+    app = await createApp();
+    http = request(app.getHttpServer());
+    await http.post('/v1/demo/reset').expect(201);
+    auth = { Authorization: `Bearer ${(await http.post('/v1/demo/session').expect(201)).body.accessToken}` };
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('walks a dispute up the ladder and locks the agreed weight, keeping the reading in the log', async () => {
+    await http.post('/v1/demo/simulate-reply').send({ weighingId: 'wgh_demo_6', decision: 'problem', note: 'My scale shows 3.950' }).expect(201);
+    const [d] = (await http.get('/v1/disputes').set(auth).expect(200)).body;
+    expect(d).toMatchObject({ stage: 'scale_gap', weighing: { weight: '4.000', status: 'disputed' } });
+    await http.post(`/v1/disputes/${d.id}/advance`).set(auth).send({ stage: 'scale_gap', note: 'x' }).expect(400);
+    await http.post(`/v1/disputes/${d.id}/advance`).set(auth).send({ stage: 'third_scale', note: 'Weighed at the hallmarking centre' }).expect(201);
+    await http.post(`/v1/disputes/${d.id}/close`).set(auth).send({ outcome: 'Third scale read 3.990; both agreed', agreedWeight: '3.990' }).expect(201);
+    const w = await http.get('/v1/weighings/wgh_demo_6').set(auth).expect(200);
+    expect(w.body).toMatchObject({ status: 'locked', weight: '3.990' });
+    const ev = await http.get('/v1/lots/lot_demo_4/events').set(auth).expect(200);
+    const closed = ev.body.events.find((e: { type: string }) => e.type === 'dispute.closed');
+    expect(closed.payload.data).toMatchObject({ readWeight: '4.000', agreedWeight: '3.990' });
+    expect(ev.body.verify.ok).toBe(true);
+  });
+
+  it('lets only the karigar share his record, until a date he sets', async () => {
+    const accountToken = app.get(LinksService).sign({ kind: 'account', partyId: 'pty_demo_manoj', workshopId: 'ws_demo' });
+    await http.post(`/v1/account/consents?t=${accountToken}`).send({ viewer: 'Sample Co-operative Bank', until: '2020-01-01' }).expect(400);
+    const grant = await http.post(`/v1/account/consents?t=${accountToken}`).send({ viewer: 'Sample Co-operative Bank', until: '2099-01-01' }).expect(201);
+    const token = grant.body.link.split('/records/')[1];
+    const rec = await http.get(`/v1/records/${token}`).expect(200);
+    expect(rec.body).toMatchObject({ party: { name: 'Manoj' }, goldHandled: '59.082', lotsDelivered: 1, lenderConnection: { simulated: true }, consent: { viewer: 'Sample Co-operative Bank' } });
+    expect(rec.body.wastage).toEqual({ lossBp: 61, agreedBp: 250 });
+  });
+});

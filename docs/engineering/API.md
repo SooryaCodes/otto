@@ -94,14 +94,17 @@ Owner and staff send `Authorization: Bearer <token>`. Karigars never log in: the
 
 ## Papers, payments, disputes, records
 
-| Method | Path | Body | Returns |
-|---|---|---|---|
-| GET | /documents/:id/pdf | | PDF |
-| POST | /payments/parse | `{ smsText }` | a payment_match AgentAction (simulated bank feed) |
-| POST | /disputes | `{ weighingId, reason }` | Dispute |
-| POST | /disputes/:id/reweigh | multipart, like /weighings | Dispute |
-| POST | /consents | `{ partyId, viewer, until }` | `{ link }` |
-| GET | /records/:token | | the karigar's record, if the consent is still valid |
+| Method | Path | Who | Body | Returns |
+|---|---|---|---|---|
+| GET | /documents | owner | | `[{ id, lotId, kind, number, status, url }]` |
+| GET | /documents/:id/pdf | owner | | PDF |
+| POST | /payments/parse | owner | `{ smsText }` | `{ paymentId, amount, matched, draftId, simulated: true }` and a payment_match draft |
+| GET | /disputes | owner | | `[{ id, stage, reason, outcome, weighing, lot, party }]` |
+| POST | /disputes/:id/advance | owner | `{ stage: 'third_scale'\|'neutral_person', note }` | Dispute (one step at a time) |
+| POST | /disputes/:id/close | owner | `{ outcome, agreedWeight? }` | Dispute; with `agreedWeight` the weighing locks at that weight and the original reading stays in the log |
+| GET | /account/record | karigar (`?t=`) | | his record summary |
+| POST | /account/consents | karigar (`?t=`) | `{ viewer, until }` | `{ consentId, link }` (only he can share) |
+| GET | /records/:token | lender | | `{ party, goldHandled, lotsDelivered, onTimePercent, wastage, disputes, since, consent, lenderConnection: { simulated: true } }` |
 
 ## Demo
 

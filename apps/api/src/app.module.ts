@@ -4,6 +4,8 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { LoggerModule } from 'nestjs-pino';
 import { AgentModule } from './agent/agent.js';
 import { PapersModule } from './papers/papers.js';
+import { DisputesModule } from './disputes/disputes.js';
+import { RecordsModule } from './records/records.js';
 import { AccountModule } from './account/account.js';
 import { AuthModule } from './auth/auth.js';
 import { BoardModule } from './board/board.js';
@@ -54,6 +56,8 @@ const env = loadEnv();
     BoardModule,
     PapersModule,
     AgentModule,
+    DisputesModule,
+    RecordsModule,
     DemoModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ErrorFilter }],
