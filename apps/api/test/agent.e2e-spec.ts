@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { LinksService } from '../src/links/links.js';
 import { createApp } from './app.js';
 
 describe('Otto AI (e2e)', () => {
@@ -95,6 +96,23 @@ describe('Otto AI (e2e)', () => {
     expect(res.body.amount).toBe('₹3,603.61');
     expect(res.body.matched?.number).toMatch(/LB/);
     expect(res.body.simulated).toBe(true);
+  });
+
+  it('sends a settlement to the karigar only after the owner approves, and lets him approve it once', async () => {
+    const pending = (await http.get('/v1/agent/actions?status=pending').set(auth)).body;
+    const draft = pending.find((a: { kind: string; partyId: string }) => a.kind === 'settlement' && a.partyId === 'pty_demo_ravi');
+    expect(draft.title).toContain('Ravi');
+    expect(draft.body).toContain('9.900 g');
+    const accountToken = app.get(LinksService).sign({ kind: 'account', partyId: 'pty_demo_ravi', workshopId: 'ws_demo' });
+    expect((await http.get(`/v1/account?t=${accountToken}`)).body.settlements).toHaveLength(0);
+    await http.post(`/v1/agent/actions/${draft.id}/approve`).set(auth).send({}).expect(201);
+    const account = (await http.get(`/v1/account?t=${accountToken}`)).body;
+    expect(account.settlements).toHaveLength(1);
+    const s = account.settlements[0];
+    expect(s).toMatchObject({ status: 'sent', labour: '₹3,465.00' });
+    const ok = await http.post(`/v1/account/settlements/${s.id}?t=${accountToken}`).send({ decision: 'approve' }).expect(201);
+    expect(ok.body.status).toBe('approved');
+    await http.post(`/v1/account/settlements/${s.id}?t=${accountToken}`).send({ decision: 'question' }).expect(400);
   });
 
   it('keeps the chain verifiable after all of it', async () => {

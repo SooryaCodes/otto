@@ -61,6 +61,7 @@ export class DemoService {
     await tx.delete(s.documents).where(eq(s.documents.workshopId, w));
     await tx.delete(s.messages).where(eq(s.messages.workshopId, w));
     await tx.delete(s.payments).where(eq(s.payments.workshopId, w));
+    await tx.delete(s.settlements).where(eq(s.settlements.workshopId, w));
     const partyIds = (await tx.select({ id: s.parties.id }).from(s.parties).where(eq(s.parties.workshopId, w))).map((r) => r.id);
     if (partyIds.length) await tx.delete(s.consents).where(inArray(s.consents.partyId, partyIds));
     await tx.delete(s.lots).where(eq(s.lots.workshopId, w));
@@ -82,7 +83,7 @@ export class DemoService {
     const pin = await argon2.hash('1234');
     const people = [
       { id: 'pty_demo_ravi', name: 'Ravi', type: 'karigar' as const, language: 'ml' as const, whatsapp: '+911000000001', wastageBp: 50, labourPaisePerGram: 35_000 },
-      { id: 'pty_demo_biswajit', name: 'Biswajit', type: 'karigar' as const, language: 'bn' as const, whatsapp: '+911000000002', wastageBp: 450, labourPaisePerGram: 25_000 },
+      { id: 'pty_demo_biswajit', name: 'Biswajit', type: 'karigar' as const, language: 'bn' as const, whatsapp: '+911000000002', wastageBp: 450, labourPaisePerGram: 25_000, wastageIsWage: true },
       { id: 'pty_demo_manoj', name: 'Manoj', type: 'karigar' as const, language: 'ml' as const, whatsapp: '+911000000003', wastageBp: 250, labourPaisePerGram: 20_000 },
       { id: 'pty_demo_shafeeq', name: 'Shafeeq', type: 'specialist' as const, language: 'ml' as const, whatsapp: '+911000000004', wastageBp: 100, labourPaisePerGram: 45_000 },
       { id: 'pty_demo_ruby', name: 'Ruby Jewellers', type: 'shop' as const, language: 'en' as const, whatsapp: '+911000000005', wastageBp: 0, labourPaisePerGram: 35_000 },

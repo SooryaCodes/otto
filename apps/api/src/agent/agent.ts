@@ -11,6 +11,7 @@ import { documents, lots, parties, payments } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
 import { LotsModule, LotsService, todayIst } from '../lots/lots.js';
 import { PapersModule, PapersService } from '../papers/papers.js';
+import { SettlementsModule } from '../settlements/settlements.js';
 import { AgentActionsService } from './agent-actions.service.js';
 import { AgentRunner } from './agent-runner.js';
 import { LyzrClient } from './lyzr.js';
@@ -196,7 +197,7 @@ export class PaymentsController {
 }
 
 @Module({
-  imports: [LotsModule, PapersModule],
+  imports: [LotsModule, PapersModule, SettlementsModule],
   controllers: [AgentController, ToolsController, PaymentsController],
   providers: [AgentActionsService, AgentRunner, LyzrClient],
   exports: [AgentActionsService, AgentRunner],

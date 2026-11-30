@@ -17,6 +17,8 @@ const termsSchema = z.object({
   whoHallmarks: z.enum(['shop', 'maker']).default('shop'),
   scaleGapMg: z.int().min(0).max(5000).default(300),
   purityPpt: z.int().min(1).max(1000).default(916),
+  /** In much of the trade the wastage a karigar saves is his pay. */
+  wastageIsWage: z.boolean().default(false),
 });
 
 const createSchema = z.object({
@@ -47,6 +49,7 @@ export function partyView(p: PartyRow, balance?: { heldFineMg: number; issuedFin
       whoHallmarks: p.whoHallmarks,
       scaleGapMg: p.scaleGapMg,
       purityPpt: p.purityPpt,
+      wastageIsWage: p.wastageIsWage,
     },
     balance: {
       heldFine: formatWeight(balance?.heldFineMg ?? 0),

@@ -8,6 +8,7 @@ import { agentActions, lots, parties, payments } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
 import { MESSENGER, type Messenger } from '../messaging/messenger.js';
 import { PapersService } from '../papers/papers.js';
+import { SettlementsService } from '../settlements/settlements.js';
 import { todayIst } from '../lots/lots.js';
 
 export type ActionKind = (typeof agentActions.$inferInsert)['kind'];
@@ -38,6 +39,7 @@ export class AgentActionsService {
     private readonly events: EventsService,
     @Inject(MESSENGER) private readonly messenger: Messenger,
     private readonly papers: PapersService,
+    private readonly settlements: SettlementsService,
   ) {}
 
   /** Creates a draft unless one with the same key is already pending (so runs can repeat safely). */
@@ -121,6 +123,11 @@ export class AgentActionsService {
       case 'labour_bill':
       case 'challan': {
         result = { documents: await this.db.transaction((tx) => this.papers.createForLot(tx, user.workshopId, a.lotId!)) };
+        break;
+      }
+      case 'settlement': {
+        result = { settlement: await this.settlements.send(user.workshopId, String(data.settlementId), user.id) };
+        status = 'sent';
         break;
       }
       case 'payment_match': {

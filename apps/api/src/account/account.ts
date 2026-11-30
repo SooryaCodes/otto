@@ -11,6 +11,7 @@ import { LotsModule, LotsService } from '../lots/lots.js';
 import { purityLabel } from '../messaging/texts.js';
 import { partyView } from '../parties/parties.js';
 import { FILE_STORE, type FileStore } from '../storage/storage.js';
+import { SettlementsModule, SettlementsService } from '../settlements/settlements.js';
 
 /** The karigar's own account, opened from a signed WhatsApp link. He sees everything about himself and nothing else. */
 @Injectable()
@@ -19,6 +20,7 @@ export class AccountService {
     @Inject(DB) private readonly db: Db,
     @Inject(FILE_STORE) private readonly files: FileStore,
     private readonly lotsService: LotsService,
+    private readonly settlements: SettlementsService,
   ) {}
 
   async forParty(workshopId: string, partyId: string) {
@@ -53,7 +55,7 @@ export class AccountService {
           };
         }),
     );
-    return { party: partyView(party, balance), balance: partyView(party, balance).balance, lots: lotViews, entries, settlements: [] };
+    return { party: partyView(party, balance), balance: partyView(party, balance).balance, lots: lotViews, entries, settlements: await this.settlements.forParty(partyId) };
   }
 }
 
@@ -72,5 +74,5 @@ export class AccountController {
   }
 }
 
-@Module({ imports: [LotsModule], controllers: [AccountController], providers: [AccountService], exports: [AccountService] })
+@Module({ imports: [LotsModule, SettlementsModule], controllers: [AccountController], providers: [AccountService], exports: [AccountService] })
 export class AccountModule {}

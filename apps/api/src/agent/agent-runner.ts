@@ -10,6 +10,7 @@ import { LotsService, todayIst } from '../lots/lots.js';
 import { MESSENGER, type Messenger } from '../messaging/messenger.js';
 import { reminderText, replanText } from '../messaging/texts.js';
 import { PapersService } from '../papers/papers.js';
+import { SettlementsService, settlementView } from '../settlements/settlements.js';
 import { AgentActionsService } from './agent-actions.service.js';
 import { LyzrClient } from './lyzr.js';
 
@@ -41,6 +42,7 @@ export class AgentRunner {
     private readonly papers: PapersService,
     private readonly links: LinksService,
     private readonly lyzr: LyzrClient,
+    private readonly settlements: SettlementsService,
   ) {}
 
   @Cron('0 */15 * * * *')
@@ -58,12 +60,12 @@ export class AgentRunner {
   async run(workshopId: string) {
     const reminders = await this.reminderLadder(workshopId);
     const attention = await this.findAttention(workshopId);
-    let drafted = 0;
+    let drafted = await this.draftSettlements(workshopId);
     if (this.env.AGENT_DRIVER === 'lyzr' && attention.length) {
       const reply = await this.lyzr.chat(workshopId, this.briefing(workshopId, attention), `run-${workshopId}-${todayIst()}`);
-      if (reply === null) drafted = await this.draftFromTemplates(workshopId, attention, 'rule');
+      if (reply === null) drafted += await this.draftFromTemplates(workshopId, attention, 'rule');
     } else {
-      drafted = await this.draftFromTemplates(workshopId, attention, 'simulated');
+      drafted += await this.draftFromTemplates(workshopId, attention, 'simulated');
     }
     this.log.debug(`run ${workshopId}: ${reminders} reminders, ${attention.length} items, ${drafted} drafts`);
     return { reminders, attention, drafted, driver: this.env.AGENT_DRIVER };
@@ -121,6 +123,28 @@ export class AgentRunner {
       }
     }
     return sent;
+  }
+
+  /** Settlements are built by code; the owner approves, then the karigar does. */
+  async draftSettlements(workshopId: string) {
+    let n = 0;
+    for (const { party } of await this.settlements.partiesToSettle(workshopId)) {
+      const pending = await this.db.select({ data: agentActions.data }).from(agentActions).where(and(eq(agentActions.workshopId, workshopId), eq(agentActions.kind, 'settlement'), eq(agentActions.status, 'pending')));
+      if (pending.some((p) => (p.data as { partyId?: string }).partyId === party.id)) continue;
+      const { row } = await this.settlements.build(workshopId, party.id);
+      const view = settlementView(row);
+      await this.actions.draft(workshopId, {
+        kind: 'settlement',
+        partyId: party.id,
+        title: `Settlement for ${party.name}: ${view.labour}`,
+        body: `${view.lines.length} lot${view.lines.length === 1 ? '' : 's'}: ${view.lines.map((l) => `${l.ref} ${l.item} ${l.piece} g, labour ${l.labour}`).join('; ')}. Wastage saved ${view.saved} g${view.wastageIsWage ? ' (his earnings)' : ''}, over the allowance ${view.over} g.`,
+        reason: 'Confirmed returns not settled yet',
+        data: { key: `settlement:${row.id}`, settlementId: row.id, partyId: party.id },
+        source: 'rule',
+      });
+      n += 1;
+    }
+    return n;
   }
 
   async findAttention(workshopId: string): Promise<Attention[]> {

@@ -13,6 +13,7 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 - Otto AI: runs every 15 minutes or on demand; reminder ladder (text at 2 hours, voice-style at 6, owner alert at 24); drafts re-plans with a code-checked date, challan and labour bill with amounts from code, and friendly wastage questions; an approval queue where Approve runs the action and Reject records why; Lyzr driver with OpenAPI tools at `/v1/tools/openapi.json`.
 - Papers: delivery challan and labour bill PDFs (A4, Chromium), numbered by financial year, amount in words.
 - Payments: paste a bank SMS; the amount is matched to a labour bill's expected payment after TDS (bank feed simulated).
+- Settlements: built by code per karigar from confirmed returns (labour, wastage saved or over, wastage as wage when agreed); the owner approves, then the karigar approves or questions it from his own link.
 - Disputes: the usual scale gap, then a third scale, then a neutral person; closing with an agreed weight locks it while the original reading stays in the log.
 - The karigar's record and consent: only he can share it, with one viewer, until a date he sets; the lender view says the connection is simulated.
 - Accuracy harness: `POST /v1/eval/read` and `eval/run.mjs`, scoring cloud and phone readings per data source, with wrong weights accepted counted separately; photos never committed.

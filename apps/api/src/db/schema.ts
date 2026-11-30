@@ -57,6 +57,7 @@ export const parties = pgTable(
     whoHallmarks: text('who_hallmarks', { enum: ['shop', 'maker'] }).notNull().default('shop'),
     scaleGapMg: integer('scale_gap_mg').notNull().default(300),
     purityPpt: integer('purity_ppt').notNull().default(916),
+    wastageIsWage: boolean('wastage_is_wage').notNull().default(false),
     createdAt: created(),
   },
   (t) => [index('parties_workshop_type').on(t.workshopId, t.type)],
@@ -253,4 +254,19 @@ export const aiCalls = pgTable('ai_calls', {
   ok: boolean('ok').notNull(),
   error: text('error'),
   createdAt: created(),
+});
+
+/** A karigar's settlement for a set of lots. The owner approves it first, then the karigar approves or questions it. */
+export const settlements = pgTable('settlements', {
+  id: text('id').primaryKey(),
+  workshopId: text('workshop_id').notNull().references(() => workshops.id),
+  partyId: text('party_id').notNull().references(() => parties.id),
+  lotIds: jsonb('lot_ids').notNull(),
+  data: jsonb('data').notNull(),
+  labourPaise: bigint('labour_paise', { mode: 'number' }).notNull(),
+  status: text('status', { enum: ['draft', 'sent', 'approved', 'questioned'] }).notNull().default('draft'),
+  karigarNote: text('karigar_note'),
+  createdAt: created(),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+  decidedAt: timestamp('decided_at', { withTimezone: true }),
 });
