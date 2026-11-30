@@ -29,7 +29,7 @@ Every handover of gold or silver is signed by both sides:
 
 1. **Photograph the scale.** A vision model reads the display.
 2. **Plain code checks it.** Format, order of steps, a fresh photo, the known gap between two scales. No model can override it.
-3. **The other side confirms** in their own language: one tap or a voice reply on WhatsApp, a PIN at the workshop bench, or a link. Nothing to install.
+3. **The other side confirms** in their own language: one tap on WhatsApp (a voice reply is read back for the tap), a PIN at the workshop bench, or a link. Nothing to install.
 4. **Locked.** Nobody can change it alone. A correction is a new entry both sides sign.
 
 From those signed entries the jeweller sees every karigar on one board, the karigar sees his own account in his language, settlements are drafted for both to approve, papers are drafted to the paisa, and the karigar's signed history becomes **his own record**, shared with a lender only with his consent and only until a date he sets.
@@ -98,7 +98,15 @@ Drafted from signed entries, every number computed in code: [delivery challan](p
 
 ## Status
 
-Design stage. What exists: designs for every party and size, the agent design, bills computed in code, field and published research. The bank feed, GST, e-way and IRN portals and the lender connection are simulated for now and labelled as such. Translations will be checked by native speakers from the trade.
+Working prototype. It runs end to end on sample data with no keys:
+
+- **Weighing:** a scale photo, the Checker (both readings must agree), then confirmation by a WhatsApp tap, a link or a bench PIN. A voice reply is read back and only a tap locks. Every lock sends the karigar a receipt.
+- **Proof:** a hash-chained log with a live replay, and an evidence file per lot whose SHA-256 anyone can recompute.
+- **Owner:** the board, lots, Otto AI drafts to approve, delivery challan and labour bill PDFs, settlements both sides approve, disputes. Each lot keeps the terms agreed when it was issued; any change to a person's terms is logged and told to them.
+- **Karigar:** his account in five languages, his record shared until a date he sets and stopped in one tap, and a copy of his data.
+- **Apps:** the web app with its landing page, and an Android app for the owner with an offline queue and an on-device reading.
+
+Simulated and labelled: WhatsApp sending, the cloud reading and speech when no keys are set, the bank feed, the GST, e-way and IRN portals, and the lender connection. Translations are drafts until native speakers from the trade check them.
 
 ## What we will measure
 
@@ -112,7 +120,7 @@ Design stage. What exists: designs for every party and size, the agent design, b
 ## Research
 
 - Field interview: the owner of our family's gold and silver job-work unit in Kerala. [docs/FIELD-INTERVIEW.md](docs/FIELD-INTERVIEW.md)
-- [Every party in gold job work](docs/research/RESEARCH-PARTIES.md) · [Rules and credit](docs/research/RESEARCH-RULES-CREDIT.md)
+- [Every party in gold job work](docs/research/RESEARCH-PARTIES.md) · [Rules and credit](docs/research/RESEARCH-RULES-CREDIT.md) · [What to improve next](docs/research/IMPROVEMENTS.md)
 - NCAER for GJEPC, Cluster Mapping Study (2020) · IIMA and XLRI (2023) · Free Press Journal (2024 to 2026) · Kerala Trade Circular 1/2025 · CGST Act s.143 · RBI gold metal loans (2026) · PM Vishwakarma.
 
 ## Run it
