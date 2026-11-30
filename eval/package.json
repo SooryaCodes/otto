@@ -1,0 +1,7 @@
+{
+  "name": "@otto/eval",
+  "private": true,
+  "type": "module",
+  "scripts": { "run": "node run.mjs" },
+  "dependencies": { "@otto/domain": "workspace:*" }
+}

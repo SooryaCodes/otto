@@ -15,6 +15,7 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 - Payments: paste a bank SMS; the amount is matched to a labour bill's expected payment after TDS (bank feed simulated).
 - Disputes: the usual scale gap, then a third scale, then a neutral person; closing with an agreed weight locks it while the original reading stays in the log.
 - The karigar's record and consent: only he can share it, with one viewer, until a date he sets; the lender view says the connection is simulated.
+- Accuracy harness: `POST /v1/eval/read` and `eval/run.mjs`, scoring cloud and phone readings per data source, with wrong weights accepted counted separately; photos never committed.
 - Deploy: API Dockerfile (with Chromium for PDFs) and Railway config; `DEVELOPMENT.md` for setup, tests and deployment.
 - Docs: `OTTO-AI.md` (how the agent works, its limits, Lyzr set-up), `WHATSAPP.md` (template, webhook).
 
