@@ -129,5 +129,29 @@
     "phoneNote": "अपना फ़ोन ज़रूरी नहीं। WhatsApp हो तो उस पर भी एक कॉपी जाएगी।",
     "samplePin": "सबके लिए नमूना पिन: {pin}",
     "done": "हो गया"
+  },
+  "touch": {
+    "touch": "टंच",
+    "touchValue": "टंच {value}",
+    "fromLot": "लॉट का टंच",
+    "slip": "टंच पर्ची",
+    "seeSlip": "टंच पर्ची देखें",
+    "gross": "कुल वज़न",
+    "stones": "नग",
+    "stonesCount": "{count} नग",
+    "net": "नेट सोना",
+    "carats": "{value} ct",
+    "pure": "शुद्ध",
+    "pureSilver": "शुद्ध चाँदी",
+    "silver": "चाँदी",
+    "silverWithMe": "मेरे पास शुद्ध चाँदी",
+    "silverGiven": "मुझे दी गई (शुद्ध चाँदी)",
+    "silverReturned": "मैंने लौटाई (शुद्ध चाँदी)",
+    "itemType": {
+      "plain": "सादा",
+      "stone_set": "नग जड़ा",
+      "kundan": "कुंदन",
+      "enamel": "मीना"
+    }
   }
 }

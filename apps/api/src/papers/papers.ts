@@ -46,7 +46,8 @@ export class PapersService implements OnApplicationShutdown {
     const [shop] = order ? await this.db.select().from(parties).where(eq(parties.id, order.shopId)) : [];
     if (!order || !shop) return null;
     const locked = await lockedWeighings(this.db, workshopId, { lotIds: [lotId] });
-    const netMg = locked.filter((w) => w.direction === 'return').reduce((sum, w) => sum + w.grossMg, 0);
+    // Labour is billed on net gold: a stone-set piece's stones are not gold.
+    const netMg = locked.filter((w) => w.direction === 'return').reduce((sum, w) => sum + w.grossMg - (w.stoneMg ?? 0), 0);
     if (netMg === 0) return null;
     return { lotId, shopId: shop.id, netMg, ratePaisePerGram: shop.labourPaisePerGram, bill: labourBill({ netMg, ratePaisePerGram: shop.labourPaisePerGram }) };
   }

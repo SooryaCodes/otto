@@ -11,7 +11,7 @@ import {
   formatWeight,
   hsnFor,
   labourBill,
-  metalValuePaise,
+  metalValueAtTouchPaise,
   parseWeight,
   purityMark,
 } from '@otto/domain';
@@ -91,8 +91,11 @@ export class EwayService {
       const locked = await lockedWeighings(this.db, workshopId, { lotIds: body.lotIds });
       for (const id of body.lotIds) {
         const l = byId.get(id)!;
-        const backMg = locked.filter((w) => w.lotId === id && w.direction === 'return').reduce((s, w) => s + w.grossMg, 0);
-        items.push({ metal: l.metal, purityPpt: l.purityPpt, weightMg: backMg, label: `Lot ${l.ref}: ${l.item}` });
+        // Pieces back from the karigar, as the ledger counts them: net of stones, at their own touch.
+        const pieces = locked.filter((w) => w.lotId === id && w.direction === 'return' && w.grossMg > 0);
+        const label = `Lot ${l.ref}: ${l.item}`;
+        if (!pieces.length) items.push({ metal: l.metal, purityPpt: l.purityPpt, weightMg: 0, label });
+        for (const w of pieces) items.push({ metal: l.metal, purityPpt: l.purityPpt, weightMg: w.grossMg - (w.stoneMg ?? 0), touchBp: w.touchBp ?? null, label });
       }
     }
     for (const i of body.items ?? []) {
@@ -152,7 +155,7 @@ export class EwayService {
       rates: { gold: rateOf('gold') ?? null, silver: rateOf('silver') ?? null, date: settings.rateDate },
       items: items.map((i) => {
         const r = rateOf(i.metal);
-        return { label: i.label, metal: i.metal, purityPpt: i.purityPpt, weight: formatWeight(i.weightMg), valuePaise: r ? metalValuePaise(i.weightMg, i.purityPpt, r) : null };
+        return { label: i.label, metal: i.metal, purityPpt: i.purityPpt, weight: formatWeight(i.weightMg), valuePaise: r ? metalValueAtTouchPaise(i.weightMg, i.touchBp ?? i.purityPpt * 10, r) : null };
       }),
       partA,
       needsCaCheck: true,

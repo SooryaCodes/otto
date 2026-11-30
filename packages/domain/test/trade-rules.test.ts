@@ -9,6 +9,7 @@ import {
   ewayPartA,
   holdingsOn,
   hsnFor,
+  metalValueAtTouchPaise,
   metalValuePaise,
   purityMark,
   rupeesPlain,
@@ -30,6 +31,13 @@ describe('metalValuePaise', () => {
   it('does not lose a paisa on very large lots', () => {
     // 100 kg of 22K at ₹11,250: well past 2^53 inside, exact outside.
     expect(metalValuePaise(100_000_000, 916, gold22)).toBe(112_500_000_000);
+  });
+
+  it('values a weighing at its own tested touch, to two decimals', () => {
+    expect(metalValueAtTouchPaise(10_000, 9160, gold22)).toBe(metalValuePaise(10_000, 916, gold22));
+    // 10 g at 91.70 touch, 22K rate: 10 x 11,250 x 9170 / 9160
+    expect(metalValueAtTouchPaise(10_000, 9170, gold22)).toBe(11_262_282);
+    expect(() => metalValueAtTouchPaise(10_000, 10_001, gold22)).toThrow(RangeError);
   });
 
   it('refuses fractions and bad rates', () => {
@@ -169,6 +177,11 @@ describe('holdingsOn (Trade Circular 1/2025 record)', () => {
   it('ignores what happens after the date', () => {
     const gold = holdingsOn(moves, '2026-11-05', { gold: 150_000 }).lines[0]!;
     expect(gold).toMatchObject({ heldMg: 150_000, entrustedJobWorkMg: 59_082, inHandMg: 90_918 });
+  });
+
+  it('uses each movement\'s own fine when it was worked out at its touch', () => {
+    const rec = holdingsOn([m('2026-11-01', 'issued', 10_000, { partyId: 'k1', fineMg: 9_170 })], '2026-11-02');
+    expect(rec.lines[0]!.jobWorkers).toEqual([{ id: 'k1', mg: 10_000, fineMg: 9_170 }]);
   });
 
   it('flags a missing opening stock instead of hiding it', () => {

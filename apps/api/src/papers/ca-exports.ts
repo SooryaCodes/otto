@@ -5,9 +5,15 @@ import {
   ITC04_TABLE5A_HEADERS,
   type Itc04Received,
   type Itc04Sent,
+  type LockedWeighing,
   type MetalRates,
   type StockMovement,
   TALLY_LEDGERS,
+  creditTouch,
+  fineFromTouch,
+  fineOf,
+  lotLoss,
+  metalMg,
   type TallyVoucher,
   financialYear,
   formatWeight,
@@ -15,7 +21,7 @@ import {
   itc04Half,
   itc04Table4Rows,
   itc04Table5aRows,
-  metalValuePaise,
+  metalValueAtTouchPaise,
   tallyVouchersXml,
   toCsv,
 } from '@otto/domain';
@@ -26,6 +32,7 @@ import { type AuthUser, CurrentUser } from '../auth/auth.js';
 import { AppError, notFound } from '../common/errors.js';
 import { DB, type Db } from '../db/db.module.js';
 import { documents, hallmarkTrips, lots, parties, weighings, workshops } from '../db/schema.js';
+import { lotTouchBp } from '../lots/ledger-read.js';
 import { todayIst } from '../lots/lots.js';
 import { PaperSettingsService } from './paper-settings.js';
 import { PapersService } from './papers.js';
@@ -43,6 +50,23 @@ const holdingsSchema = z.object({
 
 const periodSchema = z.object({ from: isoDate.optional(), to: isoDate.optional() });
 const itc04Schema = periodSchema.extend({ table: z.enum(['4', '5A']).optional(), format: z.enum(['csv', 'json']).optional() });
+
+/** A locked issue or return in the ledger's shape, built by the same rules as lots/ledger-read.ts. */
+function asLocked(w: typeof weighings.$inferSelect, lot: typeof lots.$inferSelect): LockedWeighing | null {
+  if (w.weightMg == null || (w.direction !== 'issue' && w.direction !== 'return')) return null;
+  const lotTouch = lotTouchBp(lot);
+  const base = { partyId: lot.karigarId, lotId: lot.id, purityPpt: lot.purityPpt, metal: lot.metal };
+  if (w.direction === 'issue') return { ...base, direction: 'issue', grossMg: w.weightMg, scrapMg: 0, touchBp: w.touchBp ?? lotTouch };
+  const scrap = w.kind === 'scrap';
+  return {
+    ...base,
+    direction: 'return',
+    grossMg: scrap ? 0 : w.weightMg,
+    scrapMg: scrap ? w.weightMg : 0,
+    stoneMg: scrap ? 0 : (w.stoneMg ?? 0),
+    touchBp: scrap ? (w.touchBp ?? lotTouch) : creditTouch(w.touchBp, lotTouch, lot.creditTouchBp),
+  };
+}
 
 /** Date in India for a stored time. */
 export function istDate(d: Date | null | undefined): string {
@@ -82,7 +106,10 @@ export class CaExportsService {
     private readonly settings: PaperSettingsService,
   ) {}
 
-  /** Every movement of metal Otto knows, dated by when it happened (the photo), from locked entries only. */
+  /**
+   * Every movement of metal Otto knows, dated by when it happened (the photo), from locked entries only.
+   * Each weighing counts as the ledger counts it: net metal (stones out), fine at its own touch.
+   */
   async movements(workshopId: string): Promise<StockMovement[]> {
     const rows = await this.db
       .select({ w: weighings, lot: lots })
@@ -90,24 +117,28 @@ export class CaExportsService {
       .innerJoin(lots, eq(lots.id, weighings.lotId))
       .where(and(eq(weighings.workshopId, workshopId), eq(weighings.status, 'locked')));
     const out: StockMovement[] = [];
-    const perLot = new Map<string, { lot: typeof lots.$inferSelect; net: number }>();
+    const perLot = new Map<string, { lot: typeof lots.$inferSelect; locked: LockedWeighing[] }>();
     for (const { w, lot } of rows) {
       if (w.weightMg == null) continue;
-      const base = { on: istDate(w.capturedAt), metal: lot.metal, weightMg: w.weightMg, purityPpt: lot.purityPpt, partyId: lot.karigarId };
-      const entry = perLot.get(lot.id) ?? { lot, net: 0 };
-      if (w.direction === 'issue') {
-        out.push({ ...base, kind: 'issued' });
-        entry.net += w.weightMg;
-      } else if (w.direction === 'return') {
-        out.push({ ...base, kind: 'returned' });
-        entry.net -= w.weightMg;
-      } else if (w.direction === 'metal_in') out.push({ ...base, kind: 'received', partyId: null });
-      else out.push({ ...base, kind: 'delivered', partyId: null });
-      perLot.set(lot.id, entry);
+      const on = istDate(w.capturedAt);
+      const base = { on, metal: lot.metal, purityPpt: lot.purityPpt };
+      const locked = asLocked(w, lot);
+      if (locked) {
+        out.push({ ...base, kind: w.direction === 'issue' ? 'issued' : 'returned', weightMg: metalMg(locked), fineMg: fineOf(locked), partyId: lot.karigarId });
+        const entry = perLot.get(lot.id) ?? { lot, locked: [] };
+        entry.locked.push(locked);
+        perLot.set(lot.id, entry);
+        continue;
+      }
+      const net = w.weightMg - (w.stoneMg ?? 0);
+      const fine = fineFromTouch(net, w.touchBp ?? lotTouchBp(lot));
+      out.push({ ...base, kind: w.direction === 'metal_in' ? 'received' : 'delivered', weightMg: net, fineMg: fine, partyId: null });
     }
     // A closed lot's loss is fixed on the day it closed, so it stops counting as entrusted.
-    for (const { lot, net } of perLot.values()) {
-      if (lot.status === 'closed' && net !== 0) out.push({ on: istDate(lot.closedAt), metal: lot.metal, kind: 'making_loss', weightMg: net, purityPpt: lot.purityPpt, partyId: lot.karigarId });
+    for (const { lot, locked } of perLot.values()) {
+      if (lot.status !== 'closed') continue;
+      const loss = lotLoss(locked);
+      if (loss.lossMg !== 0 || loss.lossFineMg !== 0) out.push({ on: istDate(lot.closedAt), metal: lot.metal, kind: 'making_loss', weightMg: loss.lossMg, fineMg: loss.lossFineMg, purityPpt: lot.purityPpt, partyId: lot.karigarId });
     }
     const trips = await this.db.select().from(hallmarkTrips).where(eq(hallmarkTrips.workshopId, workshopId));
     for (const t of trips) {
@@ -180,7 +211,7 @@ export class CaExportsService {
           purityPpt: lot.purityPpt,
           description: `for ${lot.item}`,
           weightMg: w.weightMg,
-          taxableValuePaise: rate ? metalValuePaise(w.weightMg, lot.purityPpt, rate) : 0,
+          taxableValuePaise: rate ? metalValueAtTouchPaise(w.weightMg, w.touchBp ?? lotTouchBp(lot), rate) : 0,
           gstBp: BULLION_GST_BP,
           interState: false,
         });
@@ -196,8 +227,9 @@ export class CaExportsService {
           natureOfJobWork: `Making ${lot.item}`,
           metal: lot.metal,
           purityPpt: lot.purityPpt,
-          description: w.kind === 'scrap' ? `${lot.item}, scrap back` : lot.item,
-          weightMg: w.weightMg,
+          description: w.kind === 'scrap' ? `${lot.item}, scrap back` : w.stoneMg ? `${lot.item}, net of ${formatWeight(w.stoneMg)} g stones` : lot.item,
+          // Net metal, as the ledger counts it: a stone-set piece without its stones.
+          weightMg: w.kind === 'scrap' ? w.weightMg : w.weightMg - (w.stoneMg ?? 0),
           lossMg: null,
         });
         lastReturn.set(lot.id, received.length - 1);
@@ -210,8 +242,8 @@ export class CaExportsService {
       const closed = await this.db.select().from(lots).where(inArray(lots.id, lotIds));
       for (const lot of closed) {
         if (lot.status !== 'closed' || istDate(lot.closedAt) > to) continue;
-        const net = all.filter((w) => w.lotId === lot.id).reduce((s, w) => s + (w.direction === 'issue' ? (w.weightMg ?? 0) : w.direction === 'return' ? -(w.weightMg ?? 0) : 0), 0);
-        received[lastReturn.get(lot.id)!]!.lossMg = net;
+        const locked = all.filter((w) => w.lotId === lot.id).flatMap((w) => asLocked(w, lot) ?? []);
+        received[lastReturn.get(lot.id)!]!.lossMg = lotLoss(locked).lossMg;
       }
     }
     const missingRates = (['gold', 'silver'] as const).filter((m) => !rates[m] && sent.some((s) => s.metal === m));

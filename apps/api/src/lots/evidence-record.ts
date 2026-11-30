@@ -48,7 +48,7 @@ export async function lotEvidenceFile(lotsService: LotsService, events: EventsSe
   const rows = await lotsService.weighingFacts(lotId);
   const { events: lotEvents } = await events.forLot(workshopId, lotId);
   const record = asJson({
-    lot: { id: lot.id, ref: lot.ref, item: lot.item, karigar: lot.karigar, purityPpt: lot.purityPpt, status: lot.status, issued: lot.issued, returned: lot.returned, loss: lot.loss },
+    lot: { id: lot.id, ref: lot.ref, item: lot.item, karigar: lot.karigar, purityPpt: lot.purityPpt, status: lot.status, issued: lot.issued, returned: lot.returned, loss: lot.loss, metal: lot.metal, itemType: lot.itemType, touch: lot.touch, stones: lot.stones, fine: lot.fine },
     weighings: rows,
     events: eventFacts(lotEvents),
   }) as Record<string, unknown>;
@@ -72,7 +72,7 @@ export async function partyEvidenceFile(lotsService: LotsService, events: Events
   for (const l of lots) weighings.push(...(await lotsService.weighingFacts(l.id)).map((w) => ({ lotId: l.id, ...w })));
   const record = asJson({
     party: { id: party.id, name: party.name, type: party.type },
-    lots: lots.map((l) => ({ id: l.id, ref: l.ref, item: l.item, metal: l.metal, purityPpt: l.purityPpt, status: l.status, issued: l.issued, returned: l.returned, loss: l.loss })),
+    lots: lots.map((l) => ({ id: l.id, ref: l.ref, item: l.item, metal: l.metal, itemType: l.itemType, purityPpt: l.purityPpt, status: l.status, issued: l.issued, returned: l.returned, loss: l.loss, touch: l.touch, stones: l.stones, fine: l.fine })),
     weighings,
     events: eventFacts(all.filter((e) => e.lotId != null && lotIds.has(e.lotId))),
   }) as Record<string, unknown>;

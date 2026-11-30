@@ -43,13 +43,20 @@ function roundDivBig(numerator: bigint, denominator: bigint): bigint {
  * rate of ₹11,250 is 10 x 11,250 x 750 / 916. BigInt inside, so large lots never lose a paisa.
  */
 export function metalValuePaise(weightMg: Milligrams, purityPpt: PurityPpt, rate: MetalRate): Paise {
-  assertInteger(weightMg, 'weightMg');
   assertInteger(purityPpt, 'purityPpt');
+  return metalValueAtTouchPaise(weightMg, purityPpt * 10, rate);
+}
+
+/** The same at a touch in basis points (9170 for 91.70), for weighings tested to two decimals. */
+export function metalValueAtTouchPaise(weightMg: Milligrams, touchBp: number, rate: MetalRate): Paise {
+  assertInteger(weightMg, 'weightMg');
+  assertInteger(touchBp, 'touchBp');
   assertInteger(rate.paisePerGram, 'rate.paisePerGram');
   assertInteger(rate.purityPpt, 'rate.purityPpt');
   if (rate.paisePerGram < 0) throw new RangeError('A rate cannot be negative');
   if (rate.purityPpt <= 0 || rate.purityPpt > 1000) throw new RangeError(`Rate purity must be 1 to 1000 ppt, got ${rate.purityPpt}`);
-  const value = roundDivBig(BigInt(weightMg) * BigInt(rate.paisePerGram) * BigInt(purityPpt), BigInt(rate.purityPpt) * 1000n);
+  if (touchBp < 0 || touchBp > 10_000) throw new RangeError(`Touch must be 0 to 10000 bp, got ${touchBp}`);
+  const value = roundDivBig(BigInt(weightMg) * BigInt(rate.paisePerGram) * BigInt(touchBp), BigInt(rate.purityPpt) * 10_000n);
   return Number(value);
 }
 
@@ -80,8 +87,11 @@ export type TripPurpose = 'issue' | 'hallmarking' | 'delivery';
 
 export interface TripItem {
   metal: RateMetal;
+  /** Metal only: a stone-set piece counts at its net weight. */
   weightMg: Milligrams;
   purityPpt: PurityPpt;
+  /** The weighing's own touch in basis points, when it was tested. Otherwise the purity counts. */
+  touchBp?: number | null;
 }
 
 export interface EwayInput {
@@ -129,7 +139,7 @@ export function ewayCheck(input: EwayInput): EwayCheck {
       missing.add(item.metal);
       continue;
     }
-    goodsPaise += metalValuePaise(item.weightMg, item.purityPpt, rate);
+    goodsPaise += metalValueAtTouchPaise(item.weightMg, item.touchBp ?? item.purityPpt * 10, rate);
   }
   const tax = gst(goodsPaise + labourPaise, input.gstBp ?? BULLION_GST_BP, false);
   const taxPaise = tax.cgst + tax.sgst + tax.igst;
@@ -236,7 +246,7 @@ export function ewayPartA(input: PartAInput): PartA {
     notes: [
       'Kerala Trade Circular 1/2025: only Part A is needed for gold and jewellery; Part B (vehicle) is not.',
       'Generate the e-way bill before the goods move, and carry the delivery challan or tax invoice with them.',
-      'Value counts GST in at the owner\'s rate for the day. A CA should check the value and the reason code.',
+      'Value counts GST in at the owner\'s rate for the day, on the metal only: add the value of any stones. A CA should check the value and the reason code.',
     ],
   };
 }
@@ -261,6 +271,8 @@ export interface StockMovement {
   purityPpt: PurityPpt;
   partyId?: string | null;
   centre?: string | null;
+  /** Fine metal in this movement, worked out at its own touch. Absent: weight x purity. */
+  fineMg?: Milligrams;
 }
 
 export interface EntrustedTo {
@@ -317,7 +329,7 @@ export function holdingsOn(movements: readonly StockMovement[], on: string, open
       const map = jobWork ? workers : centres;
       const row = map.get(key) ?? { id: key, mg: 0, fineMg: 0 };
       row.mg += sign * m.weightMg;
-      row.fineMg += sign * fineMg(m.weightMg, m.purityPpt);
+      row.fineMg += sign * (m.fineMg ?? fineMg(m.weightMg, m.purityPpt));
       map.set(key, row);
     }
     const nonZero = (rows: Map<string, EntrustedTo>) => [...rows.values()].filter((r) => r.mg !== 0).sort((a, b) => b.mg - a.mg);

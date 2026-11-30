@@ -231,13 +231,19 @@ describe('papers: HUIDs, e-way check, evidence and CA exports (e2e)', () => {
     it('gives gold held, entrusted and in hand on a date', async () => {
       const res = await http.get('/v1/papers/holdings?openingGold=300.000').set(auth).expect(200);
       const gold = res.body.lines.find((l: { metal: string }) => l.metal === 'gold');
-      // Locked issues still out: Biswajit 62.000 (L1) and Ravi 50.120 (L2). L4 is only pending.
+      // Locked issues still out: Biswajit 62.000 (L1), Ravi 50.120 (L2), Selvam 0.600 net (L5, a kundan
+      // piece back without its 6.000 g of stones) plus 30.000 (L6). L4 is only pending.
       expect(gold.jobWorkers.map((w: { name: string; weight: string }) => [w.name, w.weight])).toEqual([
         ['Biswajit', '62.000'],
         ['Ravi', '50.120'],
+        ['Selvam', '30.600'],
       ]);
       // Lost: L3's 0.362 g in making and 0.010 g at the centre; L1's 0.005 g at the centre.
-      expect(gold).toMatchObject({ opening: '300.000', lost: '0.377', held: '299.623', entrustedJobWork: '112.120', entrustedHallmarking: '0.000', inHand: '187.503' });
+      expect(gold).toMatchObject({ opening: '300.000', lost: '0.377', held: '299.623', entrustedJobWork: '142.720', entrustedHallmarking: '0.000', inHand: '156.903' });
+      // Silver is its own line: Selvam's 250 g of 92.50 never adds into gold.
+      const silver = res.body.lines.find((l: { metal: string }) => l.metal === 'silver');
+      expect(silver).toMatchObject({ entrustedJobWork: '250.000', inHand: '-250.000' });
+      expect(res.body.needsOpening).toBe(true);
       expect(res.body.needsCaCheck).toBe(true);
       const early = await http.get('/v1/papers/holdings?on=2020-01-01').set(auth).expect(200);
       expect(early.body.lines[0]).toMatchObject({ held: '0.000', entrustedJobWork: '0.000' });
@@ -245,7 +251,7 @@ describe('papers: HUIDs, e-way check, evidence and CA exports (e2e)', () => {
       const csv = await http.get('/v1/papers/holdings?openingGold=300.000&format=csv').set(auth).expect(200);
       expect(csv.headers['content-disposition']).toMatch(/check-with-CA\.csv"/);
       expect(csv.text.split('\r\n')[0]).toBe('Metal,Line,Gross (g),Fine (g)');
-      expect(csv.text).toContain('gold,Balance in hand,187.503,');
+      expect(csv.text).toContain('gold,Balance in hand,156.903,');
       await sample('gold-held-entrusted-in-hand.csv', csv.text);
       const pdf = await http.get('/v1/papers/holdings?openingGold=300.000&format=pdf').set(auth).buffer(true).parse(binary).expect(200);
       expect((pdf.body as Buffer).subarray(0, 4).toString()).toBe('%PDF');
@@ -264,12 +270,19 @@ describe('papers: HUIDs, e-way check, evidence and CA exports (e2e)', () => {
         ]),
       );
       expect(t4[0]!.slice(1, 3)).toEqual(['32-Kerala', 'Non SEZ']);
+      expect(t4.find((r) => r[3] === 'JW/L7/1')!.slice(6, 10)).toEqual(['Silver 925 for Silver anklets', 'GMS', '250.00', '34722.22']);
       const t5 = res.body.table5a.rows as string[][];
-      expect(t5).toHaveLength(2);
-      expect(t5.map((r) => [r[2], r[9], r[11]])).toEqual([
-        ['JW/L3/1', '57.30', ''],
-        ['JW/L3/1', '1.42', '0.36'],
-      ]);
+      expect(t5).toHaveLength(3);
+      expect(t5.filter((r) => r[2] === 'JW/L3/1').map((r) => [r[9], r[11]])).toEqual(
+        expect.arrayContaining([
+          ['57.30', expect.any(String)],
+          ['1.42', expect.any(String)],
+        ]),
+      );
+      // L3 is closed: its 0.362 g loss sits on one of its rows. L5 counts net of its stones.
+      expect(t5.filter((r) => r[2] === 'JW/L3/1').map((r) => r[11]).sort()).toEqual(['', '0.36']);
+      const kundan = t5.find((r) => r[2] === 'JW/L5/1')!;
+      expect([kundan[7], kundan[9]]).toEqual(['22K 916 Kundan necklace, net of 6.000 g stones', '39.40']);
       const csv4 = await http.get('/v1/papers/itc04?table=4').set(auth).expect(200);
       expect(csv4.headers['content-disposition']).toMatch(/otto-itc04-table4-\d{4}-\d{2}-H[12]-check-with-CA\.csv/);
       expect(csv4.text.split('\r\n')[0]).toContain('GSTIN of Job Worker (JW),State (in case of unregistered JW)');
