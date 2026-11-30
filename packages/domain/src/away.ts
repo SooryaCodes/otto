@@ -48,21 +48,38 @@ export function currentOrNextAway(periods: readonly AwayPeriod[], today: IsoDate
 }
 
 /**
- * When the work will be done once away days are taken out. The due date was planned as if he works
- * every day after today, so he needs that many working days; each away day before the due date
- * pushes the finish one day later (and away days after it count too, if the finish runs into them).
+ * When the work will be done once away days are taken out. A lot is issued with a number of working
+ * days (its due date minus the day it was issued). Counting from the issue day, he needs that many
+ * days he is not away; each away day inside the work pushes the finish one day later. A replan that
+ * moves the due date does not change the work, so approving it settles the flag.
  */
-export function finishAfterAway(today: IsoDate, due: IsoDate, periods: readonly AwayPeriod[]): IsoDate {
-  const needed = daysBetween(today, due);
-  if (needed <= 0 || periods.length === 0) return due;
-  let d = today;
+export function finishAfterAway(start: IsoDate, workDays: number, periods: readonly AwayPeriod[]): IsoDate {
+  if (workDays <= 0) return start;
+  let d = start;
   let worked = 0;
   // Bounded: every period is at most MAX_AWAY_DAYS long, so this always ends.
-  for (let guard = 0; worked < needed && guard < needed + periods.length * (MAX_AWAY_DAYS + 1) + 1; guard += 1) {
+  const limit = workDays + periods.length * (MAX_AWAY_DAYS + 1) + 1;
+  for (let step = 0; worked < workDays && step < limit; step += 1) {
     d = addDays(d, 1);
     if (!isAway(d, periods)) worked += 1;
   }
   return d;
+}
+
+/** The first day on or after `date` that he is not away. */
+export function firstWorkingDay(date: IsoDate, periods: readonly AwayPeriod[]): IsoDate {
+  let d = date;
+  for (let step = 0; isAway(d, periods) && step < periods.length * (MAX_AWAY_DAYS + 1) + 1; step += 1) d = addDays(d, 1);
+  return d;
+}
+
+export interface LotWork {
+  /** The day the lot was issued. */
+  start: IsoDate;
+  /** Working days he was given when it was issued. */
+  workDays: number;
+  /** The due date now (after any replan). */
+  due: IsoDate;
 }
 
 export interface AwayImpact {
@@ -70,19 +87,19 @@ export interface AwayImpact {
   /** The day the work is now expected to be done. */
   projected: IsoDate;
   lateByDays: number;
-  /** The away period that causes it (the first one that overlaps the work). */
+  /** The away period that causes it (the first one inside the work). */
   away: AwayPeriod;
 }
 
-/** Null when the away days do not push the work past its due date (or the lot is already late for other reasons). */
-export function awayImpact(due: IsoDate, today: IsoDate, periods: readonly AwayPeriod[]): AwayImpact | null {
-  if (due <= today) return null;
-  const projected = finishAfterAway(today, due, periods);
-  const lateByDays = daysBetween(due, projected);
+/** Null when the away days do not push the work past its due date, or the lot is already past due (that is plain lateness). */
+export function awayImpact(work: LotWork, today: IsoDate, periods: readonly AwayPeriod[]): AwayImpact | null {
+  if (work.due < today || periods.length === 0) return null;
+  const projected = finishAfterAway(work.start, work.workDays, periods);
+  const lateByDays = daysBetween(work.due, projected);
   if (lateByDays <= 0) return null;
-  const away = [...periods].filter((p) => p.to > today && p.from <= projected).sort((a, b) => (a.from < b.from ? -1 : 1))[0];
+  const away = [...periods].filter((p) => p.to > work.start && p.from <= projected).sort((a, b) => (a.from < b.from ? -1 : 1))[0];
   if (!away) return null;
-  return { dueDate: due, projected, lateByDays, away };
+  return { dueDate: work.due, projected, lateByDays, away };
 }
 
 /** The last due date that still leaves the hallmarking and fitting time before the occasion. */

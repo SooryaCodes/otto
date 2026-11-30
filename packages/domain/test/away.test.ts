@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { awayDaysIn, awayImpact, awayLength, awayProblem, currentOrNextAway, finishAfterAway, isAway, latestDue, replanForAway } from '../src/away.js';
+import { awayDaysIn, awayImpact, awayLength, awayProblem, currentOrNextAway, finishAfterAway, firstWorkingDay, isAway, latestDue, replanForAway } from '../src/away.js';
 import { DEFAULT_PLAN, planBack } from '../src/planner.js';
 
 const trip = { from: '2026-12-08', to: '2026-12-11' };
@@ -35,35 +35,50 @@ describe('away periods', () => {
 });
 
 describe('finishAfterAway', () => {
-  it('moves the finish one day for each away day before the due date', () => {
-    // Due on the 15th, away four days from the 8th: done on the 19th.
-    expect(finishAfterAway('2026-12-01', '2026-12-15', [trip])).toBe('2026-12-19');
+  it('moves the finish one day for each away day inside the work', () => {
+    // Issued on the 1st with 14 working days (due the 15th), away four days from the 8th: done on the 19th.
+    expect(finishAfterAway('2026-12-01', 14, [trip])).toBe('2026-12-19');
   });
 
-  it('leaves the date alone when the trip is after the due date', () => {
-    expect(finishAfterAway('2026-12-01', '2026-12-05', [trip])).toBe('2026-12-05');
+  it('leaves the date alone when the trip is after the work', () => {
+    expect(finishAfterAway('2026-12-01', 4, [trip])).toBe('2026-12-05');
   });
 
   it('runs on through a second trip the finish lands in', () => {
     const second = { from: '2026-12-17', to: '2026-12-18' };
-    expect(finishAfterAway('2026-12-01', '2026-12-15', [trip, second])).toBe('2026-12-21');
+    expect(finishAfterAway('2026-12-01', 14, [trip, second])).toBe('2026-12-21');
   });
 
-  it('does not count today, and ignores a lot due today', () => {
-    expect(finishAfterAway('2026-12-08', '2026-12-09', [{ from: '2026-12-08', to: '2026-12-08' }])).toBe('2026-12-09');
-    expect(finishAfterAway('2026-12-08', '2026-12-08', [trip])).toBe('2026-12-08');
+  it('does not count the issue day', () => {
+    expect(finishAfterAway('2026-12-08', 1, [{ from: '2026-12-08', to: '2026-12-08' }])).toBe('2026-12-09');
+    expect(finishAfterAway('2026-12-08', 0, [trip])).toBe('2026-12-08');
+  });
+
+  it('finds the first day he is back', () => {
+    expect(firstWorkingDay('2026-12-09', [trip])).toBe('2026-12-12');
+    expect(firstWorkingDay('2026-12-05', [trip])).toBe('2026-12-05');
   });
 });
 
 describe('awayImpact', () => {
+  const work = { start: '2026-12-01', workDays: 14, due: '2026-12-15' };
+
   it('flags a lot that now misses its due date, with the trip that causes it', () => {
-    expect(awayImpact('2026-12-15', '2026-12-01', [trip])).toEqual({ dueDate: '2026-12-15', projected: '2026-12-19', lateByDays: 4, away: trip });
+    expect(awayImpact(work, '2026-12-03', [trip])).toEqual({ dueDate: '2026-12-15', projected: '2026-12-19', lateByDays: 4, away: trip });
+  });
+
+  it('counts days already spent away since the lot was issued', () => {
+    expect(awayImpact(work, '2026-12-12', [trip])?.projected).toBe('2026-12-19');
+  });
+
+  it('settles once the due date is moved past the finish', () => {
+    expect(awayImpact({ ...work, due: '2026-12-19' }, '2026-12-03', [trip])).toBeNull();
   });
 
   it('says nothing when the work still fits, or when the lot is already past due', () => {
-    expect(awayImpact('2026-12-05', '2026-12-01', [trip])).toBeNull();
-    expect(awayImpact('2026-11-30', '2026-12-01', [trip])).toBeNull();
-    expect(awayImpact('2026-12-15', '2026-12-01', [])).toBeNull();
+    expect(awayImpact({ start: '2026-12-01', workDays: 4, due: '2026-12-05' }, '2026-12-02', [trip])).toBeNull();
+    expect(awayImpact(work, '2026-12-16', [trip])).toBeNull();
+    expect(awayImpact(work, '2026-12-03', [])).toBeNull();
   });
 });
 
