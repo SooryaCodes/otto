@@ -39,6 +39,7 @@ import com.zevoralabs.otto.ui.components.UpdatedNote
 import com.zevoralabs.otto.ui.components.Weight
 import com.zevoralabs.otto.ui.components.languageLabel
 import com.zevoralabs.otto.ui.components.load
+import com.zevoralabs.otto.ui.help.HelpButton
 import com.zevoralabs.otto.ui.nav.LocalContainer
 import com.zevoralabs.otto.ui.theme.OttoType
 import kotlinx.coroutines.launch
@@ -65,7 +66,7 @@ class PartiesViewModel(private val repo: OttoRepository) : ViewModel() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PartiesScreen(onAdd: () -> Unit) {
+fun PartiesScreen(onAdd: () -> Unit, onParty: (String) -> Unit = {}) {
     val container = LocalContainer.current
     val vm: PartiesViewModel = viewModel { PartiesViewModel(container.repository) }
     var type by rememberSaveable { mutableStateOf(PartyType.KARIGAR) }
@@ -73,7 +74,15 @@ fun PartiesScreen(onAdd: () -> Unit) {
 
     PullToRefreshBox(vm.refreshing, { vm.refresh(true) }, Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
-            item { ScreenTitle(stringResource(R.string.parties_title), action = { TextAction(stringResource(R.string.party_add), onAdd) }) }
+            item {
+                ScreenTitle(
+                    stringResource(R.string.parties_title),
+                    action = {
+                        TextAction(stringResource(R.string.party_add), onAdd)
+                        HelpButton(R.string.help_people)
+                    },
+                )
+            }
             item {
                 Chips(
                     options = listOf(
@@ -101,6 +110,7 @@ fun PartiesScreen(onAdd: () -> Unit) {
                                         ListRow(
                                             title = party.name,
                                             note = languageLabel(party.language),
+                                            onClick = { onParty(party.id) },
                                             leading = { Avatar(party.name) },
                                             trailing = { Weight(party.balance?.heldFine, style = OttoType.BodyStrong) },
                                         )

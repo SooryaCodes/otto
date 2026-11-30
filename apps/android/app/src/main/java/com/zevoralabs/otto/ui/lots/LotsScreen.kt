@@ -26,6 +26,7 @@ import com.zevoralabs.otto.R
 import com.zevoralabs.otto.data.OttoRepository
 import com.zevoralabs.otto.data.model.Lot
 import com.zevoralabs.otto.data.model.Risk
+import com.zevoralabs.otto.ui.help.HelpButton
 import com.zevoralabs.otto.ui.components.Avatar
 import com.zevoralabs.otto.ui.components.Chips
 import com.zevoralabs.otto.ui.components.EmptyState
@@ -91,7 +92,13 @@ fun LotsScreen(onLot: (String) -> Unit, onNewLot: () -> Unit) {
     PullToRefreshBox(vm.refreshing, { vm.refresh(true) }, Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
             item {
-                ScreenTitle(stringResource(R.string.lots_title), action = { TextAction(stringResource(R.string.lot_new), onNewLot) })
+                ScreenTitle(
+                    stringResource(R.string.lots_title),
+                    action = {
+                        TextAction(stringResource(R.string.lot_new), onNewLot)
+                        HelpButton(R.string.help_lots)
+                    },
+                )
             }
             item {
                 Chips(

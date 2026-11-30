@@ -88,6 +88,8 @@ data class Party(
     val whatsapp: String = "",
     val terms: Terms? = null,
     val balance: Balance? = null,
+    /** He asked for receipts as a voice note in his language too. Older servers leave it out. */
+    val voiceReceipts: Boolean = false,
 )
 
 @Serializable
@@ -159,6 +161,8 @@ data class Plan(
     val fitting: String? = null,
     val hallmarkFrom: String? = null,
     val dueFromKarigar: String? = null,
+    /** The hallmarking days the plan used: a centre's measured turnaround, or the fixed allowance. */
+    val hallmark: HallmarkPlan? = null,
 )
 
 @Serializable
@@ -183,6 +187,8 @@ data class Lot(
     val weighings: List<Weighing> = emptyList(),
     /** Present on GET /lots/:id when the lot belongs to an order with an occasion date. */
     val plan: Plan? = null,
+    /** Set when the karigar's away days push this lot past its due date. Only dates, never why. */
+    val away: LotAway? = null,
 )
 
 object Risk {
@@ -381,3 +387,127 @@ data class ApiErrorBody(val error: ApiErrorDetail)
 
 @Serializable
 data class ApiErrorDetail(val code: String, val message: String = "", val details: JsonElement? = null)
+
+// Planner: away days and hallmarking (API 0008_planner_trips)
+
+/** How a karigar's confirmed away days bear on a lot: the trip, and when the work is now expected. */
+@Serializable
+data class LotAway(
+    val from: String,
+    val to: String,
+    val projected: String,
+    val lateByDays: Int = 0,
+)
+
+object HallmarkSource {
+    const val MEASURED = "measured"
+    const val DEFAULT = "default"
+}
+
+/** Hallmarking days the Planner allows: measured at a centre once it has 3 trips back, else the fixed 3. */
+@Serializable
+data class HallmarkPlan(
+    val centre: String? = null,
+    val days: Int = 3,
+    val source: String = HallmarkSource.DEFAULT,
+    val trips: Int = 0,
+    val medianMinutes: Long? = null,
+)
+
+object AwayStatus {
+    const val PROPOSED = "proposed"
+    const val CONFIRMED = "confirmed"
+    const val CANCELLED = "cancelled"
+}
+
+/** Days a karigar is away. The workshop sees only the dates and who entered them; there is no reason. */
+@Serializable
+data class AwayPeriod(
+    val id: String,
+    val partyId: String = "",
+    val from: String,
+    val to: String,
+    val days: Int = 0,
+    val status: String = AwayStatus.CONFIRMED,
+    /** karigar (he set them) or owner (entered for him; waits for his tap). */
+    val setBy: String = "karigar",
+    val createdAt: String? = null,
+    val confirmedAt: String? = null,
+)
+
+@Serializable
+data class NewAway(val from: String, val to: String)
+
+/** A lot the away days now push past its due date. */
+@Serializable
+data class AwayAffected(
+    val lotId: String,
+    val ref: String = "",
+    val item: String = "",
+    val dueDate: String? = null,
+    val projected: String,
+    val lateByDays: Int = 0,
+)
+
+/** POST /parties/:id/away and the cancel call. */
+@Serializable
+data class AwayResult(
+    val away: AwayPeriod,
+    val affected: List<AwayAffected> = emptyList(),
+    val drafted: Int = 0,
+)
+
+/** PATCH /parties/:id. Null fields are left out of the body, so they stay as they are. */
+@Serializable
+data class PartyPatch(val voiceReceipts: Boolean? = null)
+
+/** A trip to a hallmarking centre, with the centre's receipt photo. */
+@Serializable
+data class HallmarkTrip(
+    val id: String,
+    val centre: String,
+    val lot: LotRef? = null,
+    val pieces: Int? = null,
+    val sentAt: String,
+    val receivedAt: String? = null,
+    /** Whole minutes from sent to back; null while it is at the centre. */
+    val turnaroundMinutes: Long? = null,
+    val receiptPhotoUrl: String? = null,
+    val receiptPhotoSha256: String? = null,
+)
+
+/** The `data` part of POST /hallmarking/trips. */
+@Serializable
+data class NewHallmarkTrip(
+    val centre: String,
+    val lotId: String? = null,
+    val pieces: Int? = null,
+    val sentAt: String? = null,
+)
+
+/** The `data` part of POST /hallmarking/trips/:id/received. */
+@Serializable
+data class HallmarkReceived(val receivedAt: String? = null)
+
+/** Turnaround at one centre: the median of its last trips, with the count. */
+@Serializable
+data class CentreTurnaround(
+    val centre: String,
+    val trips: Int = 0,
+    val medianMinutes: Long? = null,
+    val days: Int? = null,
+    val measured: Boolean = false,
+    val atCentre: Int = 0,
+    val lastSentAt: String? = null,
+    val usedByPlanner: Boolean = false,
+)
+
+/** GET /hallmarking/centres. */
+@Serializable
+data class HallmarkCentres(
+    val centres: List<CentreTurnaround> = emptyList(),
+    val planner: HallmarkPlan? = null,
+    val fallbackDays: Int = 3,
+    val minTrips: Int = 3,
+    val lastTrips: Int = 10,
+)

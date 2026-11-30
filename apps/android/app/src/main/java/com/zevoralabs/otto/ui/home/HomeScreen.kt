@@ -45,6 +45,7 @@ import com.zevoralabs.otto.data.model.BoardKarigar
 import com.zevoralabs.otto.data.model.Lot
 import com.zevoralabs.otto.data.model.Risk
 import com.zevoralabs.otto.data.model.Weighing
+import com.zevoralabs.otto.ui.help.HelpButton
 import com.zevoralabs.otto.ui.components.Avatar
 import com.zevoralabs.otto.ui.components.CardHeading
 import com.zevoralabs.otto.ui.components.EmptyState
@@ -175,6 +176,8 @@ fun HomeScreen(onWeigh: () -> Unit, onLot: (String) -> Unit, onNeedsYou: () -> U
                         Spacer(Modifier.height(4.dp))
                         SyncStatus(online = online, waiting = waiting, sample = settings.useFake)
                     }
+                    HelpButton(R.string.help_home)
+                    Spacer(Modifier.width(8.dp))
                     RoundIconButton(R.drawable.ic_settings, stringResource(R.string.settings_title), onSettings)
                 }
             }
