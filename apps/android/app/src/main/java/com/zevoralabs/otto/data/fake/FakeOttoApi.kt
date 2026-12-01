@@ -42,6 +42,14 @@ import com.zevoralabs.otto.data.model.Workshop
 import com.zevoralabs.otto.data.model.WorkshopPatch
 import com.zevoralabs.otto.data.model.WorkshopScale
 import com.zevoralabs.otto.data.model.LotRef
+import com.zevoralabs.otto.data.model.MoneyEntry
+import com.zevoralabs.otto.data.model.MoneyKind
+import com.zevoralabs.otto.data.model.MoneyLine
+import com.zevoralabs.otto.data.model.MoneyStatus
+import com.zevoralabs.otto.data.model.NewMoneyEntry
+import com.zevoralabs.otto.data.model.SettlementLotLine
+import com.zevoralabs.otto.data.model.SettlementMoney
+import com.zevoralabs.otto.data.model.SettlementPreview
 import com.zevoralabs.otto.data.model.ItemType
 import com.zevoralabs.otto.data.model.LotFine
 import com.zevoralabs.otto.data.model.LotStones
@@ -499,6 +507,88 @@ class FakeOttoApi(
         )
     }
 
+    // Money given: advances and part payments he signs for
+
+    private val money = mutableListOf<MoneyEntry>()
+    private val moneyCreatedAt = mutableMapOf<String, Long>()
+
+    init {
+        seedMoney()
+    }
+
+    override suspend fun recordMoney(entry: NewMoneyEntry): MoneyEntry = io {
+        entry.clientId?.let { cid -> money.firstOrNull { it.id == "m-$cid" }?.let { return@io it.copy(replayed = true) } }
+        val party = parties.firstOrNull { it.id == entry.partyId } ?: throw ApiException(404, "NOT_FOUND", "Party not found")
+        if (party.type == PartyType.SHOP) throw ApiException(400, "NOT_A_WORKER", "Advances and part payments are recorded for karigars and specialists")
+        if (entry.amountPaise <= 0 || entry.amountPaise > 100_000_000) throw ApiException(400, "MONEY_INVALID", "This entry cannot be recorded: AMOUNT")
+        val id = entry.clientId?.let { "m-$it" } ?: "m-${nextId++}"
+        val at = nowIso()
+        val created = MoneyEntry(
+            id = id, partyId = party.id, party = PartyRef(party.id, party.name), kind = entry.kind,
+            amountPaise = entry.amountPaise, amountText = rupeesText(entry.amountPaise), date = today.toString(), note = entry.note,
+            status = MoneyStatus.PENDING, confirmations = listOf(Confirmation("giver", "app", "ok", at)), createdAt = at,
+        )
+        money.add(0, created)
+        moneyCreatedAt[id] = clock()
+        created
+    }
+
+    override suspend fun money(partyId: String?, status: String?): List<MoneyEntry> = io {
+        settleMoney()
+        money.filter { (partyId == null || it.partyId == partyId) && (status == null || it.status == status) }.sortedByDescending { it.date }
+    }
+
+    /** Labour on returned pieces of closed lots at his rate, less every entry he signed for, line by line. */
+    override suspend fun settlementPreview(partyId: String): SettlementPreview = io {
+        settleMoney()
+        val party = parties.firstOrNull { it.id == partyId } ?: throw ApiException(404, "NOT_FOUND", "Party not found")
+        val rate = party.terms?.labourPaisePerGram ?: 0L
+        val lines = lots.values.filter { it.karigar.id == partyId && it.status == "closed" }.map { lot ->
+            val piece = lot.loss?.piece ?: "0.000"
+            SettlementLotLine(lot.ref, lot.item, piece, rupeesText(labourPaise(piece, rate)))
+        }
+        val labour = lines.sumOf { labourPaise(it.piece, rate) }
+        fun line(e: MoneyEntry) = MoneyLine(e.id, e.kind, e.date, e.amountPaise, rupeesText(-e.amountPaise))
+        val mine = money.filter { it.partyId == partyId }.sortedBy { it.date }
+        val taken = mine.filter { it.status == MoneyStatus.LOCKED }
+        val deducted = taken.sumOf { it.amountPaise }
+        SettlementPreview(
+            lines = lines, labour = rupeesText(labour), labourPaise = labour,
+            money = SettlementMoney(
+                lines = taken.map(::line), deductedPaise = deducted, deducted = rupeesText(deducted),
+                waiting = mine.filter { it.status == MoneyStatus.PENDING }.map(::line),
+                disputed = mine.filter { it.status == MoneyStatus.DISPUTED }.map(::line),
+            ),
+            netPaise = labour - deducted, net = rupeesText(labour - deducted),
+        )
+    }
+
+    /** Simulates the karigar tapping OK on money recorded in this session, as with weighings. Sample entries keep their state. */
+    private fun settleMoney() {
+        val now = clock()
+        money.replaceAll { e ->
+            val created = moneyCreatedAt[e.id]
+            if (e.status != MoneyStatus.PENDING || created == null || now - created < confirmAfterMs) e
+            else e.copy(status = MoneyStatus.LOCKED, lockedAt = nowIso(), confirmations = e.confirmations + Confirmation("receiver", "demo", "ok", nowIso()))
+        }
+    }
+
+    private fun seedMoney() {
+        fun entry(id: String, who: PartyRef, kind: String, paise: Long, daysAgo: Long, status: String, note: String?) {
+            val at = isoDaysAgo(daysAgo, 18, 0)
+            val signed = if (status == MoneyStatus.LOCKED) listOf(Confirmation("receiver", "whatsapp", "ok", at)) else emptyList()
+            money += MoneyEntry(
+                id = id, partyId = who.id, party = who, kind = kind, amountPaise = paise, amountText = rupeesText(paise),
+                date = today.minusDays(daysAgo).toString(), note = note, status = status,
+                confirmations = listOf(Confirmation("giver", "app", "ok", at)) + signed, createdAt = at,
+                lockedAt = if (status == MoneyStatus.LOCKED) at else null,
+            )
+        }
+        entry("m-1", PartyRef("p-manoj", "Manoj"), MoneyKind.ADVANCE, 200_000, 0, MoneyStatus.PENDING, "Weekly advance")
+        entry("m-2", PartyRef("p-ravi", "Ravi"), MoneyKind.ADVANCE, 500_000, 9, MoneyStatus.LOCKED, "Weekly advance")
+        entry("m-3", PartyRef("p-ravi", "Ravi"), MoneyKind.PART_PAYMENT, 300_000, 3, MoneyStatus.LOCKED, null)
+    }
+
     // The server's side, imitated
 
     /** Simulates the karigar tapping OK on WhatsApp a few seconds after a weighing passes. */
@@ -804,6 +894,19 @@ class FakeOttoApi(
             return if (negative) -mg else mg
         }
 
+        /** Labour on a returned piece, rounded half up to the paisa, in whole numbers only: 98.900 g at ₹350 -> 3461500. */
+        fun labourPaise(piece: String, ratePaisePerGram: Long): Long = (toMg(piece) * ratePaisePerGram + 500) / 1000
+
+        /** 346150000 -> "₹34,61,500.00", Indian grouping, as the API writes it. */
+        fun rupeesText(paise: Long): String {
+            val sign = if (paise < 0) "-" else ""
+            val abs = kotlin.math.abs(paise)
+            val digits = (abs / 100).toString()
+            val last3 = digits.takeLast(3)
+            val rest = digits.dropLast(3)
+            val grouped = if (rest.isEmpty()) last3 else rest.reversed().chunked(2).joinToString(",").reversed() + "," + last3
+            return "$sign₹$grouped.${(abs % 100).toString().padStart(2, '0')}"
+        }
         /** "91.70" -> 9170. */
         fun touchBp(touch: String): Int = (Units.scaled(touch, 2) ?: 0L).toInt()
 

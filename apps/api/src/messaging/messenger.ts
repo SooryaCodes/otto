@@ -43,8 +43,23 @@ export interface ReadBackRequest {
   body: string;
 }
 
+/**
+ * A message with OK and Problem buttons for anything that waits for a person's signature: a
+ * weighing, a money entry or a number change. The buttons carry `ok:<subjectId>` and
+ * `problem:<subjectId>`. With `template`, it is sent as that approved utility template (it can start
+ * a conversation); without, as interactive reply buttons, which work inside the 24-hour window.
+ */
+export interface ButtonsRequest {
+  workshopId: string;
+  party: ConfirmRequest['party'];
+  subjectId: string;
+  body: string;
+  template?: { name: string; params: string[] };
+}
+
 export interface Messenger {
   sendConfirmRequest(req: ConfirmRequest): Promise<SendResult>;
+  sendButtons(req: ButtonsRequest): Promise<SendResult>;
   /** A reply inside the 24-hour window with OK and Problem buttons for one weighing. */
   sendReadBack(req: ReadBackRequest): Promise<SendResult>;
   sendText(workshopId: string, party: ConfirmRequest['party'], body: string): Promise<SendResult>;
@@ -58,9 +73,22 @@ export const MESSENGER = Symbol('MESSENGER');
 
 /** Quick-reply payloads carry the decision and the weighing: "ok:wgh_x" or "problem:wgh_x". */
 export function parseButtonPayload(payload: string): { decision: 'ok' | 'problem'; weighingId: string } | null {
-  const match = /^(ok|problem):(wgh_[a-z0-9]+)$/.exec(payload);
-  return match ? { decision: match[1] as 'ok' | 'problem', weighingId: match[2]! } : null;
+  const parsed = parseConfirmPayload(payload);
+  return parsed?.subject === 'weighing' ? { decision: parsed.decision, weighingId: parsed.id } : null;
 }
+
+export type ConfirmSubject = 'weighing' | 'money' | 'number';
+
+const SUBJECT_PREFIX: Record<string, ConfirmSubject> = { wgh: 'weighing', mny: 'money', num: 'number' };
+
+/** Any quick-reply payload Otto sends: "ok:wgh_x", "problem:mny_x", "ok:num_x". */
+export function parseConfirmPayload(payload: string): { decision: 'ok' | 'problem'; subject: ConfirmSubject; id: string } | null {
+  const match = /^(ok|problem):((wgh|mny|num)_[a-z0-9]+)$/.exec(payload);
+  return match ? { decision: match[1] as 'ok' | 'problem', subject: SUBJECT_PREFIX[match[3]!]!, id: match[2]! } : null;
+}
+
+/** Only a weighing's messages are filed against the weighing. */
+const weighingOf = (subjectId: string) => (subjectId.startsWith('wgh_') ? subjectId : null);
 
 /** Meta signs webhook bodies with the app secret (X-Hub-Signature-256: sha256=<hex>). */
 export function verifyMetaSignature(rawBody: Buffer, header: string | undefined, appSecret: string): boolean {
@@ -91,6 +119,12 @@ export class SimulatedMessenger implements Messenger {
     const body = confirmText(req.party.language, req.direction, req);
     this.log.debug(`to ${req.party.name}: ${body.replace(/\n/g, ' | ')}`);
     const messageId = await this.messageLog.out(req.workshopId, req.party.id, req.weighingId, 'simulated', body, null, 'simulated');
+    return { messageId, providerId: null, simulated: true };
+  }
+
+  async sendButtons(req: ButtonsRequest): Promise<SendResult> {
+    this.log.debug(`buttons to ${req.party.name}: ${req.body.replace(/\n/g, ' | ')} [OK] [Problem]`);
+    const messageId = await this.messageLog.out(req.workshopId, req.party.id, weighingOf(req.subjectId), 'simulated', req.body, null, 'simulated');
     return { messageId, providerId: null, simulated: true };
   }
 
@@ -191,6 +225,46 @@ export class WhatsAppMessenger implements Messenger {
       },
     });
     const messageId = await this.messageLog.out(req.workshopId, req.party.id, req.weighingId, 'whatsapp', req.body, providerId, 'sent');
+    return { messageId, providerId, simulated: false };
+  }
+
+  async sendButtons(req: ButtonsRequest): Promise<SendResult> {
+    if (!req.party.whatsapp) throw new Error(`${req.party.name} has no WhatsApp number`);
+    const to = req.party.whatsapp.replace(/[^0-9]/g, '');
+    const providerId = await this.post(
+      req.template
+        ? {
+            messaging_product: 'whatsapp',
+            to,
+            type: 'template',
+            template: {
+              name: req.template.name,
+              language: { code: req.party.language },
+              components: [
+                { type: 'body', parameters: req.template.params.map((text) => ({ type: 'text', text })) },
+                { type: 'button', sub_type: 'quick_reply', index: '0', parameters: [{ type: 'payload', payload: `ok:${req.subjectId}` }] },
+                { type: 'button', sub_type: 'quick_reply', index: '1', parameters: [{ type: 'payload', payload: `problem:${req.subjectId}` }] },
+              ],
+            },
+          }
+        : {
+            messaging_product: 'whatsapp',
+            to,
+            type: 'interactive',
+            interactive: {
+              type: 'button',
+              body: { text: req.body.slice(0, 1024) },
+              action: {
+                buttons: [
+                  { type: 'reply', reply: { id: `ok:${req.subjectId}`, title: 'OK' } },
+                  { type: 'reply', reply: { id: `problem:${req.subjectId}`, title: 'Problem' } },
+                ],
+              },
+            },
+          },
+    );
+    this.log.log(`buttons for ${req.subjectId} sent to ${req.party.id} (${providerId})`);
+    const messageId = await this.messageLog.out(req.workshopId, req.party.id, weighingOf(req.subjectId), 'whatsapp', req.body, providerId, 'sent');
     return { messageId, providerId, simulated: false };
   }
 

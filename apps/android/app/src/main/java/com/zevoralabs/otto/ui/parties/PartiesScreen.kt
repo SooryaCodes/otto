@@ -66,7 +66,7 @@ class PartiesViewModel(private val repo: OttoRepository) : ViewModel() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PartiesScreen(onAdd: () -> Unit, onParty: (String) -> Unit = {}) {
+fun PartiesScreen(onAdd: () -> Unit, onPerson: (String) -> Unit = {}) {
     val container = LocalContainer.current
     val vm: PartiesViewModel = viewModel { PartiesViewModel(container.repository) }
     var type by rememberSaveable { mutableStateOf(PartyType.KARIGAR) }
@@ -110,9 +110,9 @@ fun PartiesScreen(onAdd: () -> Unit, onParty: (String) -> Unit = {}) {
                                         ListRow(
                                             title = party.name,
                                             note = languageLabel(party.language),
-                                            onClick = { onParty(party.id) },
                                             leading = { Avatar(party.name) },
                                             trailing = { Weight(party.balance?.heldFine, style = OttoType.BodyStrong) },
+                                            onClick = { onPerson(party.id) },
                                         )
                                     }
                                 }

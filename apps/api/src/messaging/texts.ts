@@ -177,6 +177,155 @@ export function termsChangedText(lang: Lang, workshop: string, lines: string[]):
   return termsChanged[lang](workshop, lines.join('\n'));
 }
 
+// Money entries: advances and part payments the karigar confirms like a weighing.
+
+export type MoneyKindText = 'advance' | 'part_payment';
+
+const moneyKind: Record<Lang, Record<MoneyKindText, string>> = {
+  en: { advance: 'advance', part_payment: 'part payment' },
+  ml: { advance: 'അഡ്വാൻസ്', part_payment: 'ഭാഗിക പണം' },
+  hi: { advance: 'एडवांस', part_payment: 'आंशिक भुगतान' },
+  bn: { advance: 'অগ্রিম', part_payment: 'আংশিক টাকা' },
+  ta: { advance: 'முன்பணம்', part_payment: 'பகுதி பணம்' },
+};
+
+/** "advance" or "part payment" in his language. */
+export function moneyKindText(lang: Lang, kind: MoneyKindText): string {
+  return moneyKind[lang][kind];
+}
+
+export interface MoneyConfirmText {
+  workshop: string;
+  kind: MoneyKindText;
+  amount: string;
+  date: string;
+  note: string | null;
+  link: string;
+}
+
+const moneyConfirm: Record<Lang, (t: MoneyConfirmText, kind: string) => string> = {
+  en: (t, k) => `Money from ${t.workshop}: ${k} ${t.amount}, given on ${t.date}.${t.note ? ` "${t.note}"` : ''}\nReply OK if you got it, or Problem.\n${t.link}`,
+  ml: (t, k) => `${t.workshop} ൽ നിന്ന് പണം: ${k} ${t.amount}, ${t.date} ന് തന്നു.${t.note ? ` "${t.note}"` : ''}\nകിട്ടിയെങ്കിൽ OK, അല്ലെങ്കിൽ Problem.\n${t.link}`,
+  hi: (t, k) => `${t.workshop} से पैसे: ${k} ${t.amount}, ${t.date} को दिए।${t.note ? ` "${t.note}"` : ''}\nमिले हैं तो OK, नहीं तो Problem.\n${t.link}`,
+  bn: (t, k) => `${t.workshop} থেকে টাকা: ${k} ${t.amount}, ${t.date} তারিখে দেওয়া।${t.note ? ` "${t.note}"` : ''}\nপেয়ে থাকলে OK, না হলে Problem.\n${t.link}`,
+  ta: (t, k) => `${t.workshop} இடமிருந்து பணம்: ${k} ${t.amount}, ${t.date} அன்று கொடுத்தது.${t.note ? ` "${t.note}"` : ''}\nகிடைத்திருந்தால் OK, இல்லையென்றால் Problem.\n${t.link}`,
+};
+
+/** Asks the karigar to confirm money he was given, with a signed link as fallback. */
+export function moneyConfirmText(lang: Lang, t: MoneyConfirmText): string {
+  return moneyConfirm[lang](t, moneyKindText(lang, t.kind));
+}
+
+const moneyReadBack: Record<Lang, (heard: string, decision: 'OK' | 'Problem', what: string) => string> = {
+  en: (h, d, w) => `We heard: "${h}"\nThat sounds like ${d} for ${w}.\nTap a button to confirm. A voice note alone does not lock anything.`,
+  ml: (h, d, w) => `ഞങ്ങൾ കേട്ടത്: "${h}"\n${w}: ${d} എന്നാണ് മനസ്സിലായത്.\nഉറപ്പിക്കാൻ ബട്ടൺ അമർത്തുക. വോയ്സ് മെസേജ് മാത്രം കൊണ്ട് ഒന്നും ലോക്ക് ആകില്ല.`,
+  hi: (h, d, w) => `हमने सुना: "${h}"\n${w}: ${d} समझा।\nपक्का करने के लिए बटन दबाएँ। सिर्फ़ आवाज़ से कुछ लॉक नहीं होता।`,
+  bn: (h, d, w) => `আমরা শুনেছি: "${h}"\n${w}: ${d} বুঝেছি।\nনিশ্চিত করতে বোতাম টিপুন। শুধু ভয়েস দিয়ে কিছু লক হয় না।`,
+  ta: (h, d, w) => `நாங்கள் கேட்டது: "${h}"\n${w}: ${d} என்று புரிந்தது.\nஉறுதி செய்ய பொத்தானை அழுத்தவும். குரல் செய்தி மட்டும் எதையும் பூட்டாது.`,
+};
+
+/** After a voice reply about money: what we heard, read back, with buttons. Only a tap locks. */
+export function moneyReadBackText(lang: Lang, heard: string, decision: 'ok' | 'problem', kind: MoneyKindText, amount: string): string {
+  const short = heard.length > 200 ? `${heard.slice(0, 200)}...` : heard;
+  return moneyReadBack[lang](short, decision === 'ok' ? 'OK' : 'Problem', `${moneyKindText(lang, kind)} ${amount}`);
+}
+
+const moneyReceipt: Record<Lang, (what: string, date: string, total: string, ws: string) => string> = {
+  en: (w, d, t, ws) => `Locked: ${w}, ${d}. Signed by both sides.\nMoney you got from ${ws} since your last settlement: ${t}. It is taken off your labour at settlement.`,
+  ml: (w, d, t, ws) => `ലോക്ക് ചെയ്തു: ${w}, ${d}. രണ്ടുപേരും ഉറപ്പിച്ചു.\nകഴിഞ്ഞ സെറ്റിൽമെന്റിന് ശേഷം ${ws} ൽ നിന്ന് കിട്ടിയ പണം: ${t}. ഇത് സെറ്റിൽമെന്റിൽ കൂലിയിൽ നിന്ന് കുറയ്ക്കും.`,
+  hi: (w, d, t, ws) => `लॉक हुआ: ${w}, ${d}. दोनों तरफ़ से पक्का।\nपिछले हिसाब के बाद ${ws} से मिले पैसे: ${t}. हिसाब के समय यह मज़दूरी से कटेगा।`,
+  bn: (w, d, t, ws) => `লক হলো: ${w}, ${d}. দুই পক্ষই নিশ্চিত করেছে।\nগত হিসাবের পর ${ws} থেকে পাওয়া টাকা: ${t}. হিসাবের সময় এটা মজুরি থেকে কাটা হবে।`,
+  ta: (w, d, t, ws) => `பூட்டப்பட்டது: ${w}, ${d}. இருவரும் உறுதி செய்தனர்.\nகடந்த கணக்குக்குப் பிறகு ${ws} இடமிருந்து பெற்ற பணம்: ${t}. கணக்கின் போது இது கூலியிலிருந்து கழிக்கப்படும்.`,
+};
+
+/** Sent after a money entry locks: what was locked and everything given since the last settlement. */
+export function moneyReceiptText(lang: Lang, kind: MoneyKindText, amount: string, date: string, sinceSettlement: string, workshop: string): string {
+  return moneyReceipt[lang](`${moneyKindText(lang, kind)} ${amount}`, date, sinceSettlement, workshop);
+}
+
+// Number changes: the karigar confirms from his old number or at the bench.
+
+const numberAsk: Record<Lang, (ws: string, to: string) => string> = {
+  en: (ws, to) => `${ws} wants to move your Otto messages to a new WhatsApp number, ${to}. Tap OK if this is your new number. Tap Problem if you did not ask for this. Nothing changes until you answer.`,
+  ml: (ws, to) => `${ws} നിങ്ങളുടെ Otto സന്ദേശങ്ങൾ പുതിയ WhatsApp നമ്പറിലേക്ക് (${to}) മാറ്റാൻ ആവശ്യപ്പെടുന്നു. ഇത് നിങ്ങളുടെ പുതിയ നമ്പറാണെങ്കിൽ OK അമർത്തുക. നിങ്ങൾ ആവശ്യപ്പെട്ടതല്ലെങ്കിൽ Problem അമർത്തുക. നിങ്ങൾ മറുപടി നൽകുന്നത് വരെ ഒന്നും മാറില്ല.`,
+  hi: (ws, to) => `${ws} आपके Otto संदेश नए WhatsApp नंबर ${to} पर भेजना चाहता है। यह आपका नया नंबर है तो OK दबाएँ। आपने नहीं कहा था तो Problem दबाएँ। आपके जवाब तक कुछ नहीं बदलेगा।`,
+  bn: (ws, to) => `${ws} আপনার Otto বার্তা নতুন WhatsApp নম্বর ${to}-এ পাঠাতে চায়। এটা আপনার নতুন নম্বর হলে OK টিপুন। আপনি না বলে থাকলে Problem টিপুন। আপনার উত্তর না পাওয়া পর্যন্ত কিছু বদলাবে না।`,
+  ta: (ws, to) => `${ws} உங்கள் Otto செய்திகளை புதிய WhatsApp எண் ${to} க்கு மாற்ற விரும்புகிறது. இது உங்கள் புதிய எண் என்றால் OK அழுத்தவும். நீங்கள் கேட்கவில்லை என்றால் Problem அழுத்தவும். நீங்கள் பதில் சொல்லும் வரை எதுவும் மாறாது.`,
+};
+
+/** Sent to the old number with OK and Problem buttons. */
+export function numberChangeAskText(lang: Lang, workshop: string, to: string | null): string {
+  return numberAsk[lang](workshop, maskNumber(to));
+}
+
+const numberNotice: Record<Lang, (ws: string, to: string) => string> = {
+  en: (ws, to) => `${ws} asked to move your Otto messages to this number (${to}). It changes only when you confirm from your old number, or at the bench with your PIN.`,
+  ml: (ws, to) => `${ws} നിങ്ങളുടെ Otto സന്ദേശങ്ങൾ ഈ നമ്പറിലേക്ക് (${to}) മാറ്റാൻ ആവശ്യപ്പെട്ടു. പഴയ നമ്പറിൽ നിന്നോ ബെഞ്ചിൽ PIN ഉപയോഗിച്ചോ നിങ്ങൾ ഉറപ്പിച്ചാൽ മാത്രമേ മാറുകയുള്ളൂ.`,
+  hi: (ws, to) => `${ws} ने आपके Otto संदेश इस नंबर (${to}) पर भेजने को कहा है। यह तभी बदलेगा जब आप पुराने नंबर से या बेंच पर अपने PIN से पक्का करेंगे।`,
+  bn: (ws, to) => `${ws} আপনার Otto বার্তা এই নম্বরে (${to}) পাঠাতে বলেছে। আপনি পুরনো নম্বর থেকে বা বেঞ্চে PIN দিয়ে নিশ্চিত করলে তবেই বদলাবে।`,
+  ta: (ws, to) => `${ws} உங்கள் Otto செய்திகளை இந்த எண்ணுக்கு (${to}) மாற்றக் கேட்டுள்ளது. பழைய எண்ணிலிருந்து அல்லது பெஞ்சில் உங்கள் PIN மூலம் உறுதி செய்தால் மட்டுமே மாறும்.`,
+};
+
+/** Sent to the proposed number: it does not count until he confirms elsewhere. */
+export function numberChangeNoticeText(lang: Lang, workshop: string, to: string | null): string {
+  return numberNotice[lang](workshop, maskNumber(to));
+}
+
+const numberDone: Record<Lang, (ws: string, from: string, to: string) => string> = {
+  en: (ws, f, t) => `Your WhatsApp number for ${ws} in Otto is now ${t} (was ${f}). You confirmed it. Every change is kept in the log.`,
+  ml: (ws, f, t) => `Otto-യിൽ ${ws} നുള്ള നിങ്ങളുടെ WhatsApp നമ്പർ ഇപ്പോൾ ${t} ആണ് (മുമ്പ് ${f}). നിങ്ങൾ ഉറപ്പിച്ചു. എല്ലാ മാറ്റങ്ങളും രേഖയിൽ ഉണ്ട്.`,
+  hi: (ws, f, t) => `Otto में ${ws} के लिए आपका WhatsApp नंबर अब ${t} है (पहले ${f})। आपने पक्का किया। हर बदलाव रिकॉर्ड में रहता है।`,
+  bn: (ws, f, t) => `Otto-তে ${ws}-এর জন্য আপনার WhatsApp নম্বর এখন ${t} (আগে ${f})। আপনি নিশ্চিত করেছেন। প্রতিটি বদল লগে থাকে।`,
+  ta: (ws, f, t) => `Otto-வில் ${ws} க்கான உங்கள் WhatsApp எண் இப்போது ${t} (முன்பு ${f}). நீங்கள் உறுதி செய்தீர்கள். ஒவ்வொரு மாற்றமும் பதிவில் இருக்கும்.`,
+};
+
+/** Sent to both numbers once he confirms. */
+export function numberChangeDoneText(lang: Lang, workshop: string, from: string | null, to: string | null): string {
+  return numberDone[lang](workshop, maskNumber(from), maskNumber(to));
+}
+
+const numberForced: Record<Lang, (ws: string, from: string, to: string, reason: string) => string> = {
+  en: (ws, f, t, r) => `${ws} changed your WhatsApp number in Otto from ${f} to ${t} without your confirmation. Their reason: "${r}". If you did not ask for this, tell them. Every change is kept in the log.`,
+  ml: (ws, f, t, r) => `നിങ്ങളുടെ ഉറപ്പില്ലാതെ ${ws} Otto-യിൽ നിങ്ങളുടെ WhatsApp നമ്പർ ${f} ൽ നിന്ന് ${t} ആക്കി. കാരണം: "${r}". നിങ്ങൾ ആവശ്യപ്പെട്ടതല്ലെങ്കിൽ അവരോട് പറയുക. എല്ലാ മാറ്റങ്ങളും രേഖയിൽ ഉണ്ട്.`,
+  hi: (ws, f, t, r) => `${ws} ने आपकी पुष्टि के बिना Otto में आपका WhatsApp नंबर ${f} से ${t} कर दिया। कारण: "${r}". अगर आपने नहीं कहा था, तो उन्हें बताएँ। हर बदलाव रिकॉर्ड में रहता है।`,
+  bn: (ws, f, t, r) => `${ws} আপনার নিশ্চিতকরণ ছাড়াই Otto-তে আপনার WhatsApp নম্বর ${f} থেকে ${t} করেছে। কারণ: "${r}". আপনি না বলে থাকলে তাদের জানান। প্রতিটি বদল লগে থাকে।`,
+  ta: (ws, f, t, r) => `உங்கள் உறுதி இல்லாமல் ${ws} Otto-வில் உங்கள் WhatsApp எண்ணை ${f} இலிருந்து ${t} ஆக மாற்றியது. காரணம்: "${r}". நீங்கள் கேட்கவில்லை என்றால் அவர்களிடம் சொல்லுங்கள். ஒவ்வொரு மாற்றமும் பதிவில் இருக்கும்.`,
+};
+
+/** Sent to both numbers when the owner forces a change because the old phone is lost. */
+export function numberChangeForcedText(lang: Lang, workshop: string, from: string | null, to: string | null, reason: string): string {
+  const short = reason.length > 300 ? `${reason.slice(0, 300)}...` : reason;
+  return numberForced[lang](workshop, maskNumber(from), maskNumber(to), short);
+}
+
+const numberRefused: Record<Lang, (ws: string, from: string, to: string) => string> = {
+  en: (ws, f, t) => `You said Problem, so your WhatsApp number for ${ws} stays ${f}. The new number ${t} was not added.`,
+  ml: (ws, f, t) => `നിങ്ങൾ Problem എന്ന് പറഞ്ഞു, അതിനാൽ ${ws} നുള്ള നിങ്ങളുടെ WhatsApp നമ്പർ ${f} ആയി തുടരും. പുതിയ നമ്പർ ${t} ചേർത്തില്ല.`,
+  hi: (ws, f, t) => `आपने Problem कहा, इसलिए ${ws} के लिए आपका WhatsApp नंबर ${f} ही रहेगा। नया नंबर ${t} नहीं जोड़ा गया।`,
+  bn: (ws, f, t) => `আপনি Problem বলেছেন, তাই ${ws}-এর জন্য আপনার WhatsApp নম্বর ${f} থাকবে। নতুন নম্বর ${t} যোগ হয়নি।`,
+  ta: (ws, f, t) => `நீங்கள் Problem என்று சொன்னீர்கள், அதனால் ${ws} க்கான உங்கள் WhatsApp எண் ${f} ஆகவே இருக்கும். புதிய எண் ${t} சேர்க்கப்படவில்லை.`,
+};
+
+/** Sent to the old number when he refuses the change. */
+export function numberChangeRefusedText(lang: Lang, workshop: string, from: string | null, to: string | null): string {
+  return numberRefused[lang](workshop, maskNumber(from), maskNumber(to));
+}
+
+// Settlements: what the karigar is paid, with money already given taken off line by line.
+
+const settlementReady: Record<Lang, (labour: string, given: string | null, net: string, link: string) => string> = {
+  en: (l, g, n, k) => `Settlement ready: labour ${l}.${g ? ` Money already given: ${g}.` : ''} To you: ${n}.\nPlease check each line and approve or question it.\n${k}`,
+  ml: (l, g, n, k) => `സെറ്റിൽമെന്റ് തയ്യാർ: കൂലി ${l}.${g ? ` മുമ്പ് തന്ന പണം: ${g}.` : ''} നിങ്ങൾക്ക്: ${n}.\nഓരോ വരിയും നോക്കി അംഗീകരിക്കുക അല്ലെങ്കിൽ ചോദ്യം ചെയ്യുക.\n${k}`,
+  hi: (l, g, n, k) => `हिसाब तैयार: मज़दूरी ${l}.${g ? ` पहले दिए पैसे: ${g}.` : ''} आपको: ${n}.\nहर लाइन देखें, फिर मंज़ूर करें या सवाल पूछें।\n${k}`,
+  bn: (l, g, n, k) => `হিসাব তৈরি: মজুরি ${l}.${g ? ` আগে দেওয়া টাকা: ${g}.` : ''} আপনার পাওনা: ${n}.\nপ্রতিটি লাইন দেখে মেনে নিন বা প্রশ্ন করুন।\n${k}`,
+  ta: (l, g, n, k) => `கணக்கு தயார்: கூலி ${l}.${g ? ` முன்பே கொடுத்த பணம்: ${g}.` : ''} உங்களுக்கு: ${n}.\nஒவ்வொரு வரியையும் பார்த்து ஏற்கவும் அல்லது கேள்வி கேட்கவும்.\n${k}`,
+};
+
+/** Sent when the owner approves a settlement. `given` is null when no money was given before it. */
+export function settlementReadyText(lang: Lang, labour: string, given: string | null, net: string, link: string): string {
+  return settlementReady[lang](labour, given, net, link);
+}
+
 /** A weight as people say it: "62.000" is "62", "61.470" is "61.47". Digits stay digits in every language. */
 export function spokenWeight(weight: string): string {
   return weight.includes('.') ? weight.replace(/0+$/, '').replace(/\.$/, '') : weight;

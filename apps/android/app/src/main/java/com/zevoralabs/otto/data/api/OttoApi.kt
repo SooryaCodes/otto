@@ -5,6 +5,9 @@ import com.zevoralabs.otto.data.model.Board
 import com.zevoralabs.otto.data.model.LoginResponse
 import com.zevoralabs.otto.data.model.Lot
 import com.zevoralabs.otto.data.model.LotEvents
+import com.zevoralabs.otto.data.model.MoneyEntry
+import com.zevoralabs.otto.data.model.NewMoneyEntry
+import com.zevoralabs.otto.data.model.SettlementPreview
 import com.zevoralabs.otto.data.model.NewLot
 import com.zevoralabs.otto.data.model.NewOrder
 import com.zevoralabs.otto.data.model.NewParty
@@ -97,6 +100,15 @@ interface OttoApi {
 
     /** GET /hallmarking/centres: measured turnaround per centre, and what the Planner uses. */
     suspend fun hallmarkCentres(): HallmarkCentres
+
+    /** POST /money: an advance or part payment. It waits for the karigar's OK before it counts. */
+    suspend fun recordMoney(entry: NewMoneyEntry): MoneyEntry
+
+    /** GET /money: newest first, for one person or one status (pending: waiting for his OK). */
+    suspend fun money(partyId: String? = null, status: String? = null): List<MoneyEntry>
+
+    /** GET /settlements/preview: labour on confirmed returns, less money he signed for, line by line. */
+    suspend fun settlementPreview(partyId: String): SettlementPreview
 }
 
 /** The server answered with an error body `{ error: { code, message } }` or an unusable response. */

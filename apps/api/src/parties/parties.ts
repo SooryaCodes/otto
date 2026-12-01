@@ -1,17 +1,18 @@
-import { Body, Controller, Get, Inject, Injectable, Logger, Module, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpStatus, Inject, Injectable, Logger, Module, Param, Patch, Post, Query } from '@nestjs/common';
 import { balancesByParty, formatWeight } from '@otto/domain';
 import argon2 from 'argon2';
 import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { type AuthUser, CurrentUser } from '../auth/auth.js';
-import { notFound } from '../common/errors.js';
+import { AppError, notFound } from '../common/errors.js';
 import { newId } from '../common/ids.js';
 import { DB, type Db } from '../db/db.module.js';
 import { lots, parties, workshops } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
 import { MESSENGER, type Messenger } from '../messaging/messenger.js';
-import { numberChangedText, termsChangedText } from '../messaging/texts.js';
+import { termsChangedText } from '../messaging/texts.js';
 import { lockedWeighings } from '../lots/ledger-read.js';
+import { NumberChangeService, numberChangeView } from './number-change.js';
 
 const wastageByType = z.object({ plain: z.int().min(0).max(5000), stone_set: z.int().min(0).max(5000), kundan: z.int().min(0).max(5000), enamel: z.int().min(0).max(5000) }).partial();
 
@@ -68,6 +69,8 @@ const patchSchema = z.object({
   voiceReceipts: z.boolean().optional(),
 });
 const listQuery = z.object({ type: z.enum(['karigar', 'shop', 'specialist']).optional() });
+const numberSchema = z.object({ whatsapp: z.string().regex(/^\+?[0-9 ]{8,16}$/).nullable() });
+const forceSchema = z.object({ reason: z.string().max(500) });
 
 type PartyRow = typeof parties.$inferSelect;
 
@@ -109,6 +112,7 @@ export class PartiesService {
     @Inject(DB) private readonly db: Db,
     private readonly events: EventsService,
     @Inject(MESSENGER) private readonly messenger: Messenger,
+    private readonly numbers: NumberChangeService,
   ) {}
 
   async list(workshopId: string, type?: PartyRow['type']) {
@@ -131,7 +135,8 @@ export class PartiesService {
       .from(lots)
       .where(and(eq(lots.karigarId, id), eq(lots.status, 'open')))
       .orderBy(desc(lots.createdAt));
-    return { ...partyView(p, balances.get(id), silver.get(id)), openLots };
+    const pending = await this.numbers.pendingFor(id);
+    return { ...partyView(p, balances.get(id), silver.get(id)), openLots, numberChange: pending ? numberChangeView(pending) : null };
   }
 
   async create(workshopId: string, input: z.infer<typeof createSchema>, by?: string) {
@@ -159,8 +164,9 @@ export class PartiesService {
 
   /**
    * Every change to a person or their terms is an event in the chain, and the person is told in their
-   * language. A number change goes to the old number and the new one, so nobody's number can be
-   * switched quietly to one that someone else controls.
+   * language. A new WhatsApp number is only proposed here: it waits for him to confirm from his old
+   * number or at the bench (see NumberChangeService), so nobody's number can be switched quietly to
+   * one that someone else controls.
    */
   async update(workshopId: string, id: string, input: z.infer<typeof patchSchema>, by?: string) {
     const [before] = await this.db.select().from(parties).where(and(eq(parties.workshopId, workshopId), eq(parties.id, id))).limit(1);
@@ -169,7 +175,6 @@ export class PartiesService {
     if (input.name) values.name = input.name;
     if (input.type) values.type = input.type;
     if (input.language) values.language = input.language;
-    if (input.whatsapp !== undefined) values.whatsapp = input.whatsapp;
     if (input.benchPin) values.benchPinHash = await argon2.hash(input.benchPin);
     if (input.terms) Object.assign(values, input.terms);
     if (input.voiceReceipts !== undefined) values.voiceReceipts = input.voiceReceipts;
@@ -183,6 +188,8 @@ export class PartiesService {
     const pinChanged = values.benchPinHash !== undefined;
 
     const row = await this.db.transaction(async (tx) => {
+      // A patch with only a new number changes nothing here; the number is proposed below.
+      if (!Object.keys(values).length) return before;
       const [r] = await tx.update(parties).set(values).where(and(eq(parties.workshopId, workshopId), eq(parties.id, id))).returning();
       if (Object.keys(changes).length || pinChanged) {
         await this.events.append(tx, workshopId, { type: 'party.updated', data: { partyId: id, changes, pinChanged, by: by ?? null } });
@@ -190,6 +197,11 @@ export class PartiesService {
       return r!;
     });
     await this.tell(workshopId, row, before, changes).catch((error: unknown) => this.log.warn(`change notice for ${id} failed: ${error instanceof Error ? error.message : String(error)}`));
+    if (input.whatsapp !== undefined) {
+      const { change } = await this.numbers.propose(workshopId, id, input.whatsapp, by ?? null);
+      const [after] = await this.db.select().from(parties).where(eq(parties.id, id));
+      return { ...partyView(after!), numberChange: change && change.status === 'pending' ? numberChangeView(change) : null };
+    }
     return partyView(row);
   }
 
@@ -197,11 +209,6 @@ export class PartiesService {
     const [ws] = await this.db.select({ name: workshops.name }).from(workshops).where(eq(workshops.id, workshopId));
     const name = ws?.name ?? 'Your workshop';
     const who = (whatsapp: string | null) => ({ id: after.id, name: after.name, language: after.language, whatsapp });
-    if (changes.whatsapp) {
-      const body = numberChangedText(after.language, name, before.whatsapp, after.whatsapp);
-      if (before.whatsapp) await this.messenger.sendText(workshopId, who(before.whatsapp), body);
-      if (after.whatsapp) await this.messenger.sendText(workshopId, who(after.whatsapp), body);
-    }
     const pct = (bp: unknown) => `${(Number(bp) / 100).toFixed(2)}%`;
     const rupees = (p: unknown) => `₹${(Number(p) / 100).toFixed(2)}/g`;
     const lines: string[] = [];
@@ -221,7 +228,10 @@ export class PartiesService {
 
 @Controller('parties')
 export class PartiesController {
-  constructor(private readonly parties: PartiesService) {}
+  constructor(
+    private readonly parties: PartiesService,
+    private readonly numbers: NumberChangeService,
+  ) {}
 
   @Get()
   list(@CurrentUser() user: AuthUser, @Query({ schema: listQuery }) q: z.infer<typeof listQuery>) {
@@ -242,7 +252,21 @@ export class PartiesController {
   update(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body({ schema: patchSchema }) body: z.infer<typeof patchSchema>) {
     return this.parties.update(user.workshopId, id, body, user.id);
   }
+
+  /** Proposes a new WhatsApp number. It takes effect when he confirms from the old number or at the bench. */
+  @Post(':id/number-change')
+  async proposeNumber(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body({ schema: numberSchema }) body: z.infer<typeof numberSchema>) {
+    const { plan, change } = await this.numbers.propose(user.workshopId, id, body.whatsapp, user.id);
+    return { plan, change: change ? numberChangeView(change) : null };
+  }
+
+  /** The old phone is lost: the owner changes the number without his tap, with a written reason. */
+  @Post(':id/number-change/force')
+  async forceNumber(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body({ schema: forceSchema }) body: z.infer<typeof forceSchema>) {
+    if (user.role !== 'owner') throw new AppError('OWNER_ONLY', 'Only the owner can force a number change', HttpStatus.FORBIDDEN);
+    return numberChangeView(await this.numbers.force(user.workshopId, id, body.reason, user.id));
+  }
 }
 
-@Module({ controllers: [PartiesController], providers: [PartiesService], exports: [PartiesService] })
+@Module({ controllers: [PartiesController], providers: [PartiesService, NumberChangeService], exports: [PartiesService, NumberChangeService] })
 export class PartiesModule {}

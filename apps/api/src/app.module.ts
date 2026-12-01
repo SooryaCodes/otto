@@ -32,6 +32,7 @@ import { PartiesModule } from './parties/parties.js';
 import { ReadersModule } from './readers/scale-reader.js';
 import { StorageModule } from './storage/storage.js';
 import { WeighingsModule } from './weighings/weighings.js';
+import { MoneyModule } from './money/money.js';
 import { AwayModule } from './planner/away.js';
 import { HallmarkingModule } from './planner/hallmarking.js';
 import { TtsModule } from './voice/tts.js';
@@ -81,6 +82,7 @@ const env = loadEnv();
     VoiceOrderModule,
     WorkshopModule,
     DemoModule,
+    MoneyModule,
     TtsModule,
     AwayModule,
     HallmarkingModule,

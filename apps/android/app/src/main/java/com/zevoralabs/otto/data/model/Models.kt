@@ -419,6 +419,88 @@ data class ApiErrorBody(val error: ApiErrorDetail)
 @Serializable
 data class ApiErrorDetail(val code: String, val message: String = "", val details: JsonElement? = null)
 
+// Money given: advances and part payments, signed by the karigar like a weighing
+
+object MoneyKind {
+    const val ADVANCE = "advance"
+    const val PART_PAYMENT = "part_payment"
+}
+
+object MoneyStatus {
+    const val PENDING = "pending"
+    const val LOCKED = "locked"
+    const val DISPUTED = "disputed"
+}
+
+/** GET /money and POST /money. Amounts are integer paise with the API's rupee text; the app never sums them. */
+@Serializable
+data class MoneyEntry(
+    val id: String,
+    val partyId: String,
+    val party: PartyRef? = null,
+    val kind: String,
+    val amountPaise: Long,
+    val amountText: String,
+    /** The day the money changed hands, YYYY-MM-DD. */
+    val date: String,
+    val note: String? = null,
+    val status: String,
+    val disputeNote: String? = null,
+    val confirmations: List<Confirmation> = emptyList(),
+    val createdAt: String = "",
+    val lockedAt: String? = null,
+    val replayed: Boolean = false,
+)
+
+/** POST /money. Without a date the API uses today in India. `clientId` makes a retry return the first entry. */
+@Serializable
+data class NewMoneyEntry(
+    val partyId: String,
+    val kind: String,
+    val amountPaise: Long,
+    val note: String? = null,
+    val clientId: String? = null,
+)
+
+/** One money line in a settlement: always a deduction, so `amountText` carries a minus. */
+@Serializable
+data class MoneyLine(
+    val id: String,
+    val kind: String,
+    val date: String,
+    val amountPaise: Long,
+    val amountText: String,
+    val label: String = "",
+)
+
+@Serializable
+data class SettlementMoney(
+    val lines: List<MoneyLine> = emptyList(),
+    val deductedPaise: Long = 0,
+    val deducted: String = "",
+    val waiting: List<MoneyLine> = emptyList(),
+    val disputed: List<MoneyLine> = emptyList(),
+)
+
+@Serializable
+data class SettlementLotLine(
+    val ref: String,
+    val item: String,
+    val piece: String = "0.000",
+    val labour: String = "",
+)
+
+/** GET /settlements/preview?partyId=: what a settlement would pay him today. Saves nothing. */
+@Serializable
+data class SettlementPreview(
+    val lines: List<SettlementLotLine> = emptyList(),
+    val labour: String = "",
+    val labourPaise: Long = 0,
+    val money: SettlementMoney = SettlementMoney(),
+    val netPaise: Long = 0,
+    val net: String = "",
+)
+
 // Touch, stones and metals
 
 object ItemType {

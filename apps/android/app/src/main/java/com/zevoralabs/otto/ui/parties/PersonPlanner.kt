@@ -1,17 +1,13 @@
 package com.zevoralabs.otto.ui.parties
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,23 +34,17 @@ import com.zevoralabs.otto.data.OttoRepository
 import com.zevoralabs.otto.data.model.AwayPeriod
 import com.zevoralabs.otto.data.model.AwayStatus
 import com.zevoralabs.otto.data.model.Party
-import com.zevoralabs.otto.data.model.PartyType
 import com.zevoralabs.otto.ui.components.CardHeading
 import com.zevoralabs.otto.ui.components.EmptyState
-import com.zevoralabs.otto.ui.components.FigureWeight
 import com.zevoralabs.otto.ui.components.ListRow
 import com.zevoralabs.otto.ui.components.LoadState
 import com.zevoralabs.otto.ui.components.LoadingBox
 import com.zevoralabs.otto.ui.components.OttoCard
 import com.zevoralabs.otto.ui.components.PrimaryButton
-import com.zevoralabs.otto.ui.components.ScreenPadding
-import com.zevoralabs.otto.ui.components.ScreenTitle
 import com.zevoralabs.otto.ui.components.SecondaryButton
 import com.zevoralabs.otto.ui.components.StatusDot
 import com.zevoralabs.otto.ui.components.TextAction
 import com.zevoralabs.otto.ui.components.UiText
-import com.zevoralabs.otto.ui.components.UpdatedNote
-import com.zevoralabs.otto.ui.components.languageLabel
 import com.zevoralabs.otto.ui.components.load
 import com.zevoralabs.otto.ui.format.Dates
 import com.zevoralabs.otto.ui.nav.LocalContainer
@@ -123,47 +113,18 @@ class PartyViewModel(private val repo: OttoRepository, private val partyId: Stri
     }
 }
 
-/** A person's page: what he holds, how his receipts come, and the days he is away. */
+/**
+ * The Planner's part of a person's page: the days he is away (only the dates, never why) and whether
+ * his receipts also come as a voice note. PersonScreen shows it for karigars and specialists.
+ */
 @Composable
-fun PartyScreen(partyId: String, onBack: () -> Unit) {
+fun PersonPlannerSections(partyId: String, modifier: Modifier = Modifier) {
     val container = LocalContainer.current
-    val vm: PartyViewModel = viewModel(key = "party-$partyId") { PartyViewModel(container.repository, partyId) }
-
-    Column(Modifier.fillMaxSize().background(OttoColors.Ground)) {
-        when (val s = vm.party) {
-            LoadState.Loading -> {
-                ScreenTitle("", onBack = onBack)
-                LoadingBox()
-            }
-            is LoadState.Failed -> {
-                ScreenTitle("", onBack = onBack)
-                EmptyState(s.message.asString(), actionLabel = stringResource(R.string.action_retry), onAction = vm::refresh)
-            }
-            is LoadState.Ready -> {
-                val party = s.value
-                val worker = party.type != PartyType.SHOP
-                LazyColumn(
-                    Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 32.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    item { ScreenTitle(party.name, note = languageLabel(party.language), onBack = onBack) }
-                    item {
-                        OttoCard(Modifier.padding(horizontal = ScreenPadding)) {
-                            Text(stringResource(R.string.party_gold_held), style = OttoType.Note)
-                            Spacer(Modifier.height(4.dp))
-                            FigureWeight(party.balance?.heldFine)
-                        }
-                    }
-                    if (worker) {
-                        item { AwayCard(vm, Modifier.padding(horizontal = ScreenPadding)) }
-                        item { VoiceCard(party, vm, Modifier.padding(horizontal = ScreenPadding)) }
-                    }
-                    vm.error?.let { e -> item { Text(e.asString(), style = OttoType.Note.copy(color = OttoColors.Bad), modifier = Modifier.padding(horizontal = ScreenPadding)) } }
-                    item { UpdatedNote(s) }
-                }
-            }
-        }
+    val vm: PartyViewModel = viewModel(key = "person-planner-$partyId") { PartyViewModel(container.repository, partyId) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        AwayCard(vm, Modifier)
+        (vm.party as? LoadState.Ready)?.let { VoiceCard(it.value, vm, Modifier) }
+        vm.error?.let { e -> Text(e.asString(), style = OttoType.Note.copy(color = OttoColors.Bad)) }
     }
 }
 

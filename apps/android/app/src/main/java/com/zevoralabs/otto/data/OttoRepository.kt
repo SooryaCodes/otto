@@ -8,6 +8,10 @@ import com.zevoralabs.otto.data.local.CacheEntry
 import com.zevoralabs.otto.data.local.QueueDao
 import com.zevoralabs.otto.data.local.QueueState
 import com.zevoralabs.otto.data.local.QueuedWeighing
+import com.zevoralabs.otto.data.model.MoneyEntry
+import com.zevoralabs.otto.data.model.MoneyStatus
+import com.zevoralabs.otto.data.model.NewMoneyEntry
+import com.zevoralabs.otto.data.model.SettlementPreview
 import com.zevoralabs.otto.data.model.AgentAction
 import com.zevoralabs.otto.data.model.Board
 import com.zevoralabs.otto.data.model.Lot
@@ -233,6 +237,22 @@ class OttoRepository(
     suspend fun hallmarkBack(tripId: String, receiptJpeg: ByteArray?): HallmarkTrip = withContext(Dispatchers.IO) {
         api().hallmarkBack(tripId, receivedAt = null, receiptJpeg = receiptJpeg)
     }
+
+    // Money given: advances and part payments he signs for
+
+    /** One person's money entries, newest first (cached). */
+    suspend fun money(partyId: String): Loaded<List<MoneyEntry>> =
+        cached("money:$partyId", ListSerializer(MoneyEntry.serializer())) { api().money(partyId = partyId) }
+
+    /** Entries still waiting for the karigar's OK, for Needs you (cached). */
+    suspend fun moneyWaiting(): Loaded<List<MoneyEntry>> =
+        cached("money:pending", ListSerializer(MoneyEntry.serializer())) { api().money(status = MoneyStatus.PENDING) }
+
+    suspend fun settlementPreview(partyId: String): Loaded<SettlementPreview> =
+        cached("settlement:$partyId", SettlementPreview.serializer()) { api().settlementPreview(partyId) }
+
+    /** Online only: money must reach the karigar for his OK, so it is never queued silently. */
+    suspend fun recordMoney(entry: NewMoneyEntry): MoneyEntry = api().recordMoney(entry)
 
     // Weighings (offline queue)
 
