@@ -190,14 +190,14 @@ describe('papers: HUIDs, e-way check, evidence and CA exports (e2e)', () => {
 
   describe('hallmarking trips', () => {
     it('counts an open trip as entrusted for hallmarking until it is back', async () => {
-      const trip = await http.post('/v1/hallmarking-trips').set(auth).send({ lotId: 'lot_demo_1', centre: 'Sample Hallmarking Centre', pieces: 1, weight: '61.800' }).expect(201);
+      const trip = await http.post('/v1/papers/hallmarking').set(auth).send({ lotId: 'lot_demo_1', centre: 'Sample Hallmarking Centre', pieces: 1, weight: '61.800' }).expect(201);
       expect(trip.body).toMatchObject({ status: 'sent', sent: '61.800', eway: { level: 'below' } });
       const out = (await http.get('/v1/papers/holdings').set(auth).expect(200)).body.lines[0];
       expect(out.entrustedHallmarking).toBe('61.800');
-      await http.post(`/v1/hallmarking-trips/${trip.body.id}/back`).set(auth).send({ weight: '61.900' }).expect(400);
-      const back = await http.post(`/v1/hallmarking-trips/${trip.body.id}/back`).set(auth).send({ weight: '61.795' }).expect(201);
+      await http.post(`/v1/papers/hallmarking/${trip.body.id}/back`).set(auth).send({ weight: '61.900' }).expect(400);
+      const back = await http.post(`/v1/papers/hallmarking/${trip.body.id}/back`).set(auth).send({ weight: '61.795' }).expect(201);
       expect(back.body).toMatchObject({ status: 'back', kept: '0.005' });
-      await http.post(`/v1/hallmarking-trips/${trip.body.id}/back`).set(auth).send({ weight: '61.795' }).expect(400);
+      await http.post(`/v1/papers/hallmarking/${trip.body.id}/back`).set(auth).send({ weight: '61.795' }).expect(400);
       expect((await verify()).ok).toBe(true);
     });
   });

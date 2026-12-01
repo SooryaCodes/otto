@@ -17,6 +17,13 @@ function text(form: FormData, key: string): string {
   return typeof v === "string" ? v.trim() : "";
 }
 
+/** Rupees typed by the owner to paise (@otto/domain); anything else stops with BAD_AMOUNT. */
+function paise(text: string): number {
+  const v = parseRupees(text);
+  if (v == null) throw new RangeError(`Not an amount: ${text}`);
+  return v;
+}
+
 function code(error: unknown): string {
   return error instanceof ApiError ? error.code : error instanceof RangeError ? "BAD_AMOUNT" : "ERROR";
 }
@@ -42,8 +49,8 @@ export async function saveRates(form: FormData): Promise<void> {
     const silver = text(form, "silver");
     const pin = text(form, "pin");
     await (await api()).updateSettings({
-      gold: gold ? { paisePerGram: parseRupees(gold) } : undefined,
-      silver: silver ? { paisePerGram: parseRupees(silver) } : undefined,
+      gold: gold ? { paisePerGram: paise(gold) } : undefined,
+      silver: silver ? { paisePerGram: paise(silver) } : undefined,
       pinCode: pin || undefined,
     });
   } catch (error) {
@@ -102,7 +109,7 @@ export async function makeSaleBill(form: FormData): Promise<void> {
   try {
     const huidIds = form.getAll("huid").filter((v): v is string => typeof v === "string");
     const charges = text(form, "hallmarking");
-    const bill = await (await api()).createSaleBill({ huidIds, hallmarkingPaise: charges ? parseRupees(charges) : undefined });
+    const bill = await (await api()).createSaleBill({ huidIds, hallmarkingPaise: charges ? paise(charges) : undefined });
     done = `bill=${encodeURIComponent(bill.number)}&total=${encodeURIComponent(bill.totalText)}`;
   } catch (error) {
     failed = code(error);

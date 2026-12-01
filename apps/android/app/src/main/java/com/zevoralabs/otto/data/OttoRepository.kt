@@ -8,6 +8,10 @@ import com.zevoralabs.otto.data.local.CacheEntry
 import com.zevoralabs.otto.data.local.QueueDao
 import com.zevoralabs.otto.data.local.QueueState
 import com.zevoralabs.otto.data.local.QueuedWeighing
+import com.zevoralabs.otto.data.model.MoneyEntry
+import com.zevoralabs.otto.data.model.MoneyStatus
+import com.zevoralabs.otto.data.model.NewMoneyEntry
+import com.zevoralabs.otto.data.model.SettlementPreview
 import com.zevoralabs.otto.data.model.AgentAction
 import com.zevoralabs.otto.data.model.Board
 import com.zevoralabs.otto.data.model.Lot
@@ -22,6 +26,13 @@ import com.zevoralabs.otto.data.model.WeighingData
 import com.zevoralabs.otto.data.model.Workshop
 import com.zevoralabs.otto.data.model.WorkshopPatch
 import com.zevoralabs.otto.data.model.WorkshopScale
+import com.zevoralabs.otto.data.model.AwayPeriod
+import com.zevoralabs.otto.data.model.AwayResult
+import com.zevoralabs.otto.data.model.HallmarkCentres
+import com.zevoralabs.otto.data.model.HallmarkTrip
+import com.zevoralabs.otto.data.model.NewAway
+import com.zevoralabs.otto.data.model.NewHallmarkTrip
+import com.zevoralabs.otto.data.model.PartyPatch
 import com.zevoralabs.otto.data.queue.DrainResult
 import com.zevoralabs.otto.data.queue.SendOutcome
 import com.zevoralabs.otto.data.queue.WeighingQueue
@@ -198,6 +209,50 @@ class OttoRepository(
 
     suspend fun reject(id: String, reason: String?): AgentAction =
         api().rejectAction(id, reason).also { _needsYouCount.value = (_needsYouCount.value - 1).coerceAtLeast(0) }
+
+    // A person's page and the Planner
+
+    suspend fun party(id: String): Loaded<Party> = cached("party:$id", Party.serializer()) { api().party(id) }
+
+    suspend fun setVoiceReceipts(id: String, on: Boolean): Party = api().updateParty(id, PartyPatch(voiceReceipts = on))
+
+    suspend fun away(partyId: String): Loaded<List<AwayPeriod>> =
+        cached("away:$partyId", ListSerializer(AwayPeriod.serializer())) { api().awayFor(partyId) }
+
+    /** The owner enters his away dates; they count in the Planner once he confirms them with a tap. */
+    suspend fun proposeAway(partyId: String, from: String, to: String): AwayResult =
+        api().proposeAway(partyId, NewAway(from, to)).also { Log.i(TAG, "Away dates entered for $partyId") }
+
+    suspend fun cancelAway(partyId: String, awayId: String): AwayResult = api().cancelAway(partyId, awayId)
+
+    suspend fun hallmarkTrips(lotId: String): Loaded<List<HallmarkTrip>> =
+        cached("trips:$lotId", ListSerializer(HallmarkTrip.serializer())) { api().hallmarkTrips(lotId) }
+
+    suspend fun hallmarkCentres(): Loaded<HallmarkCentres> = cached("centres", HallmarkCentres.serializer()) { api().hallmarkCentres() }
+
+    suspend fun sendToHallmarking(lotId: String, centre: String, pieces: Int?, receiptJpeg: ByteArray?): HallmarkTrip = withContext(Dispatchers.IO) {
+        api().sendToHallmarking(NewHallmarkTrip(centre = centre.trim(), lotId = lotId, pieces = pieces), receiptJpeg)
+    }
+
+    suspend fun hallmarkBack(tripId: String, receiptJpeg: ByteArray?): HallmarkTrip = withContext(Dispatchers.IO) {
+        api().hallmarkBack(tripId, receivedAt = null, receiptJpeg = receiptJpeg)
+    }
+
+    // Money given: advances and part payments he signs for
+
+    /** One person's money entries, newest first (cached). */
+    suspend fun money(partyId: String): Loaded<List<MoneyEntry>> =
+        cached("money:$partyId", ListSerializer(MoneyEntry.serializer())) { api().money(partyId = partyId) }
+
+    /** Entries still waiting for the karigar's OK, for Needs you (cached). */
+    suspend fun moneyWaiting(): Loaded<List<MoneyEntry>> =
+        cached("money:pending", ListSerializer(MoneyEntry.serializer())) { api().money(status = MoneyStatus.PENDING) }
+
+    suspend fun settlementPreview(partyId: String): Loaded<SettlementPreview> =
+        cached("settlement:$partyId", SettlementPreview.serializer()) { api().settlementPreview(partyId) }
+
+    /** Online only: money must reach the karigar for his OK, so it is never queued silently. */
+    suspend fun recordMoney(entry: NewMoneyEntry): MoneyEntry = api().recordMoney(entry)
 
     // Weighings (offline queue)
 

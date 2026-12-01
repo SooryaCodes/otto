@@ -5,6 +5,9 @@ import com.zevoralabs.otto.data.model.Board
 import com.zevoralabs.otto.data.model.LoginResponse
 import com.zevoralabs.otto.data.model.Lot
 import com.zevoralabs.otto.data.model.LotEvents
+import com.zevoralabs.otto.data.model.MoneyEntry
+import com.zevoralabs.otto.data.model.NewMoneyEntry
+import com.zevoralabs.otto.data.model.SettlementPreview
 import com.zevoralabs.otto.data.model.NewLot
 import com.zevoralabs.otto.data.model.NewOrder
 import com.zevoralabs.otto.data.model.NewParty
@@ -15,6 +18,13 @@ import com.zevoralabs.otto.data.model.Weighing
 import com.zevoralabs.otto.data.model.WeighingData
 import com.zevoralabs.otto.data.model.Workshop
 import com.zevoralabs.otto.data.model.WorkshopPatch
+import com.zevoralabs.otto.data.model.AwayPeriod
+import com.zevoralabs.otto.data.model.AwayResult
+import com.zevoralabs.otto.data.model.HallmarkCentres
+import com.zevoralabs.otto.data.model.HallmarkTrip
+import com.zevoralabs.otto.data.model.NewAway
+import com.zevoralabs.otto.data.model.NewHallmarkTrip
+import com.zevoralabs.otto.data.model.PartyPatch
 
 /**
  * Everything the app asks of the Otto API (docs/engineering/API.md). Two implementations:
@@ -61,6 +71,44 @@ interface OttoApi {
     suspend fun agentActions(status: String? = "pending"): List<AgentAction>
     suspend fun approveAction(id: String, editedText: String? = null): AgentAction
     suspend fun rejectAction(id: String, reason: String? = null): AgentAction
+
+    // A person's page and the Planner
+
+    /** GET /parties/:id. */
+    suspend fun party(id: String): Party
+
+    /** PATCH /parties/:id: only the fields sent change. */
+    suspend fun updateParty(id: String, patch: PartyPatch): Party
+
+    /** GET /parties/:id/away: his away days (not the cancelled ones). */
+    suspend fun awayFor(partyId: String): List<AwayPeriod>
+
+    /** POST /parties/:id/away: the owner enters dates; they count once he confirms with a tap. */
+    suspend fun proposeAway(partyId: String, away: NewAway): AwayResult
+
+    /** POST /parties/:id/away/:awayId/cancel: only dates the owner entered. */
+    suspend fun cancelAway(partyId: String, awayId: String): AwayResult
+
+    /** GET /hallmarking/trips, newest first; only this lot's with [lotId]. */
+    suspend fun hallmarkTrips(lotId: String? = null): List<HallmarkTrip>
+
+    /** Multipart POST /hallmarking/trips with an optional photo of the centre's receipt. */
+    suspend fun sendToHallmarking(trip: NewHallmarkTrip, receiptJpeg: ByteArray? = null): HallmarkTrip
+
+    /** Multipart POST /hallmarking/trips/:id/received with an optional photo of the centre's receipt. */
+    suspend fun hallmarkBack(tripId: String, receivedAt: String? = null, receiptJpeg: ByteArray? = null): HallmarkTrip
+
+    /** GET /hallmarking/centres: measured turnaround per centre, and what the Planner uses. */
+    suspend fun hallmarkCentres(): HallmarkCentres
+
+    /** POST /money: an advance or part payment. It waits for the karigar's OK before it counts. */
+    suspend fun recordMoney(entry: NewMoneyEntry): MoneyEntry
+
+    /** GET /money: newest first, for one person or one status (pending: waiting for his OK). */
+    suspend fun money(partyId: String? = null, status: String? = null): List<MoneyEntry>
+
+    /** GET /settlements/preview: labour on confirmed returns, less money he signed for, line by line. */
+    suspend fun settlementPreview(partyId: String): SettlementPreview
 }
 
 /** The server answered with an error body `{ error: { code, message } }` or an unusable response. */

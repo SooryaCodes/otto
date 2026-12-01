@@ -42,6 +42,7 @@ import com.zevoralabs.otto.ui.needsyou.NeedsYouScreen
 import com.zevoralabs.otto.ui.papers.HuidEntryScreen
 import com.zevoralabs.otto.ui.parties.AddPartyScreen
 import com.zevoralabs.otto.ui.parties.PartiesScreen
+import com.zevoralabs.otto.ui.parties.PersonScreen
 import com.zevoralabs.otto.ui.settings.SettingsScreen
 import com.zevoralabs.otto.ui.signin.SignInScreen
 import com.zevoralabs.otto.ui.theme.OttoColors
@@ -102,8 +103,9 @@ fun OttoNavHost(container: AppContainer) {
                 composable<LotsRoute> {
                     LotsScreen(onLot = { nav.navigate(LotDetailRoute(it)) }, onNewLot = { nav.navigate(NewLotRoute) })
                 }
-                composable<NeedsYouRoute> { NeedsYouScreen() }
-                composable<PartiesRoute> { PartiesScreen(onAdd = { nav.navigate(AddPartyRoute) }) }
+                composable<NeedsYouRoute> { NeedsYouScreen(onPerson = { nav.navigate(PersonRoute(it)) }) }
+                composable<PartiesRoute> { PartiesScreen(onAdd = { nav.navigate(AddPartyRoute) }, onPerson = { nav.navigate(PersonRoute(it)) }) }
+                composable<PersonRoute> { entry -> PersonScreen(partyId = entry.toRoute<PersonRoute>().id, onBack = { nav.popBackStack() }) }
                 composable<AddPartyRoute> { AddPartyScreen(onDone = { nav.popBackStack() }) }
                 composable<NewLotRoute> {
                     NewLotScreen(

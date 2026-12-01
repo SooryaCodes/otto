@@ -20,6 +20,8 @@ import {
   appendEvent,
   balancesByParty,
   canonicalJson,
+  formatRupees,
+  settle,
   formatWeight,
   judgeLoss,
   lotLoss,
@@ -29,6 +31,8 @@ import {
   type LockedWeighing,
 } from "@otto/domain";
 import { ApiError, type OttoApi } from "./client";
+import { createPlannerFake, fakeLotAway, fakePlan, fakeVoiceReceipts, resetPlannerFixtures } from "./fixtures-planner";
+import * as money from "./fixtures-money";
 import type {
   Account,
   AccountEntry,
@@ -461,7 +465,8 @@ function seedSettlements(): Record<string, Settlement[]> {
         counterparty: { id: WORKSHOP.id, name: WORKSHOP.name },
         lines: [
           { label: "Labour, 61.470 g at ₹200 a gram", amountPaise: 1229400, amountText: "₹12,294.00" },
-          { label: "Advance, 12 Nov", amountPaise: -500000, amountText: "-₹5,000.00" },
+          // Taken from the advance he signed for (fixtures-money.ts), not typed in.
+          money.settlementLineOf("m-manoj-1"),
           { label: "TDS, 1%", amountPaise: -12294, amountText: "-₹122.94" },
           { label: "Gold over the agreed wastage, carried to December", weight: "0.577" },
         ],
@@ -548,6 +553,19 @@ function seedActions(): AgentAction[] {
       data: { simulated: true, billNo: "LB-0042", amountPaise: 540000 },
       createdAt: at("2026-11-30", "09:45"),
       confidence: 79,
+    },
+    {
+      ...base,
+      id: "act-6",
+      kind: "replan",
+      lotId: "lot-22",
+      partyId: "k-selvam",
+      title: "Re-plan L-0022 22K temple chain: Selvam by 27 Dec",
+      body: "நீங்கள் 2026-12-08 முதல் 2026-12-14 வரை வெளியே இருக்கிறீர்கள். 22K temple chain புதிய திட்டம்: 2026-12-27 க்குள் முடிக்கவும். முடியாவிட்டால் பதில் அனுப்பவும்.\n\nYou are away from 8 Dec to 14 Dec. New plan for the temple chain: please finish by 27 Dec.",
+      reason: "Selvam is away 2026-12-08 to 2026-12-14, so the work now finishes about 2026-12-27, 7 days after 2026-12-20.",
+      data: { oldDueDate: "2026-12-20", newDueDate: "2026-12-27", away: { from: "2026-12-08", to: "2026-12-14" }, projected: "2026-12-27", shortByDays: 0, language: "ta", note: "Tamil text is a draft for native-speaker review." },
+      createdAt: at("2026-11-30", "09:50"),
+      confidence: null,
     },
   ];
 }
@@ -638,6 +656,7 @@ function store(): Store {
 
 function reset(): void {
   globalStore.__ottoFakeStore = seed();
+  resetPlannerFixtures();
 }
 
 // Derived views (the fake API's own sums, using @otto/domain)
@@ -682,6 +701,7 @@ function balanceOf(s: Store, partyId: string, metal: "gold" | "silver" = "gold")
 
 function toLot(s: Store, seedLot: LotSeed): Lot {
   const p = party(s, seedLot.karigarId);
+  const away = fakeLotAway({ status: seedLot.status, dueDate: seedLot.dueDate, karigar: { id: p.id, name: p.name } });
   const loss = lotLoss(lockedFor(s).filter((w) => w.lotId === seedLot.id));
   return {
     id: seedLot.id,
@@ -712,7 +732,9 @@ function toLot(s: Store, seedLot: LotSeed): Lot {
             lossBp: loss.lossBp,
             verdict: seedLot.status === "closed" ? judgeLoss(loss, p.terms.wastageBp) : null,
           },
-    risk: seedLot.risk,
+    // Away days that push the work past its due date make it late before the date comes.
+    risk: away ? "late" : seedLot.risk,
+    away,
   };
 }
 
@@ -720,7 +742,7 @@ function toLotDetail(s: Store, seedLot: LotSeed): LotDetail {
   return {
     ...toLot(s, seedLot),
     weighings: s.weighings.filter((w) => w.lotId === seedLot.id),
-    plan: seedLot.plan,
+    plan: fakePlan(seedLot.id, seedLot.plan),
     touchCheck: touchCheckOf(s, seedLot),
   };
 }
@@ -836,8 +858,18 @@ function requireOwner(token: string | null | undefined): void {
 
 export function createFakeApi(options: { token?: string | null } = {}): OttoApi {
   const token = options.token ?? null;
+  const planner = createPlannerFake({
+    token,
+    accountParty: (t) => store().accountTokens[t] ?? null,
+    openLots: (partyId) => store().lots.filter((l) => l.karigarId === partyId && l.status === "open").map((l) => ({ id: l.id, ref: l.ref, item: l.item, dueDate: l.dueDate })),
+    lot: (id) => {
+      const l = store().lots.find((x) => x.id === id);
+      return l ? { id: l.id, ref: l.ref, item: l.item } : null;
+    },
+  });
 
   return {
+    ...planner,
     async login(phone, password) {
       if (!phone.trim() || !password.trim()) throw new ApiError(400, "BAD_REQUEST", "Phone and password are needed");
       return { accessToken: FAKE_OWNER_TOKEN, user: OWNER };
@@ -850,16 +882,18 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
     async listParties(type) {
       return store()
         .parties.filter((p) => !type || p.type === type)
-        .map((p) => ({ ...p, balance: balanceOf(store(), p.id) }));
+        .map((p) => ({ ...p, balance: balanceOf(store(), p.id), voiceReceipts: fakeVoiceReceipts(p.id) }));
     },
     async getParty(id) {
       const s = store();
       const p = party(s, id);
       return {
         ...p,
+        voiceReceipts: fakeVoiceReceipts(id),
         balance: balanceOf(s, id),
         openLots: s.lots.filter((l) => l.karigarId === id && l.status === "open").map((l) => toLot(s, l)),
         recent: s.weighings.filter((w) => s.lots.find((l) => l.id === w.lotId)?.karigarId === id),
+        numberChange: money.pendingNumber(id),
       };
     },
 
@@ -913,6 +947,18 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
 
     async getConfirm(t) {
       const s = store();
+      const given = money.moneyForToken(t);
+      if (given) {
+        const p = party(s, given.partyId);
+        const accountToken = Object.entries(s.accountTokens).find(([, id]) => id === p.id)?.[0];
+        return {
+          subject: "money",
+          party: { id: p.id, name: p.name, language: p.language },
+          money: { id: given.id, kind: given.kind, amountPaise: given.amountPaise, amountText: given.amountText, date: given.date, note: given.note, status: given.status, createdAt: given.createdAt },
+          workshop: { name: WORKSHOP.name },
+          accountUrl: accountToken ? `/a?t=${accountToken}` : undefined,
+        };
+      }
       const weighingId = s.confirmTokens[t];
       if (!weighingId) throw new ApiError(401, "LINK_INVALID", "This link is not valid");
       const w = s.weighings.find((x) => x.id === weighingId)!;
@@ -930,18 +976,31 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
     },
     async postConfirm(t, body) {
       const s = store();
+      const given = money.moneyForToken(t);
+      if (given) return money.decideMoney(given.id, body.decision, "link", body.note) as DecisionResult;
       const weighingId = s.confirmTokens[t];
       if (!weighingId) throw new ApiError(401, "LINK_INVALID", "This link is not valid");
       return decide(s, weighingId, body.decision, "link", body.note);
     },
     async benchConfirm(body) {
       const s = store();
+      if (body.moneyId) {
+        const e = money.listMoney().find((x) => x.id === body.moneyId);
+        if (!e) throw new ApiError(404, "NOT_FOUND", "Money entry not found");
+        if (e.partyId !== body.partyId) throw new ApiError(400, "WRONG_PERSON", "This entry is for someone else");
+        if (body.pin !== SAMPLE_PIN) throw new ApiError(401, "BAD_PIN", "Wrong PIN");
+        return money.decideMoney(e.id, body.decision ?? "ok", "bench");
+      }
+      if (body.numberChangeId) {
+        const c = money.benchNumber(party(s, body.partyId), body.numberChangeId, body.decision ?? "ok", body.pin === SAMPLE_PIN);
+        return { id: c.id, status: c.status };
+      }
       const w = s.weighings.find((x) => x.id === body.weighingId);
       const lot = w && s.lots.find((l) => l.id === w.lotId);
       if (!w || !lot) throw new ApiError(404, "NOT_FOUND", "Weighing not found");
       if (lot.karigarId !== body.partyId) throw new ApiError(400, "WRONG_PERSON", "This weighing is for someone else");
       if (body.pin !== SAMPLE_PIN) throw new ApiError(401, "BAD_PIN", "Wrong PIN");
-      return decide(s, body.weighingId, body.decision ?? "ok", "bench");
+      return decide(s, w.id, body.decision ?? "ok", "bench");
     },
     async benchWaiting(workshopId) {
       const s = store();
@@ -970,12 +1029,13 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
       const balance = balanceOf(s, partyId);
       const silver = hasSilver(s, partyId) ? balanceOf(s, partyId, "silver") : null;
       const account: Account = {
-        party: { ...p, balance, silver },
+        party: { ...p, balance, silver, voiceReceipts: fakeVoiceReceipts(partyId) },
         balance,
         silver,
         lots: s.lots.filter((l) => l.karigarId === partyId).map((l) => toLot(s, l)),
         entries: entriesFor(s, partyId),
         settlements: s.settlements[partyId] ?? [],
+        money: money.listMoney({ partyId }),
       };
       return account;
     },
@@ -1108,13 +1168,76 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
 
     async demoReset() {
       reset();
+      money.resetMoney();
       return { workshopId: FAKE_WORKSHOP_ID, simulated: true };
     },
     async demoSession() {
       return { accessToken: FAKE_OWNER_TOKEN, user: OWNER, simulated: true };
     },
     async simulateReply(body) {
-      return decide(store(), body.weighingId, body.decision, "demo", body.decision === "problem" ? "Simulated: the karigar tapped Problem" : undefined);
+      const note = body.decision === "problem" ? "Simulated: the karigar tapped Problem" : undefined;
+      if (body.moneyId) return money.decideMoney(body.moneyId, body.decision, "demo", note);
+      return decide(store(), body.weighingId ?? "", body.decision, "demo", note);
+    },
+
+    async recordMoney(body) {
+      requireOwner(token);
+      return money.recordMoney(party(store(), body.partyId), body, "2026-11-30");
+    },
+    async listMoney(query) {
+      requireOwner(token);
+      return money.listMoney(query);
+    },
+    async settlementPreview(partyId) {
+      requireOwner(token);
+      const s = store();
+      const p = party(s, partyId);
+      // Labour on confirmed returns not settled yet, on his terms; then money he signed for, line by line.
+      const locked = lockedFor(s).filter((w) => w.partyId === partyId && !money.moneyStore().settledLots.includes(w.lotId));
+      const lotIds = [...new Set(locked.filter((w) => w.direction === "return" && w.grossMg > 0).map((w) => w.lotId))];
+      const result = settle(
+        lotIds.map((lotId) => {
+          const lot = s.lots.find((l) => l.id === lotId)!;
+          const ws = locked.filter((w) => w.lotId === lotId);
+          return {
+            lotId,
+            ref: lot.ref,
+            item: lot.item,
+            issuedMg: ws.filter((w) => w.direction === "issue").reduce((sum, w) => sum + w.grossMg, 0),
+            pieceMg: ws.filter((w) => w.direction === "return").reduce((sum, w) => sum + w.grossMg, 0),
+            scrapMg: ws.filter((w) => w.direction === "return").reduce((sum, w) => sum + w.scrapMg, 0),
+          };
+        }),
+        { labourPaisePerGram: p.terms.labourPaisePerGram, wastageBp: p.terms.wastageBp, wastageIsWage: false },
+      );
+      const net = money.netFor(partyId, result.labourTotal);
+      const line = (l: { id: string }) => money.moneyLineOf(money.listMoney().find((e) => e.id === l.id)!);
+      return {
+        party: { id: p.id, name: p.name },
+        lines: result.lines.map((l) => ({ ref: l.ref, item: l.item, issued: formatWeight(l.issuedMg), piece: formatWeight(l.pieceMg), scrap: formatWeight(l.scrapMg), labour: formatRupees(l.labour) })),
+        labour: formatRupees(result.labourTotal),
+        labourPaise: result.labourTotal,
+        money: { lines: net.lines.map(line), deductedPaise: net.deductedPaise, deducted: formatRupees(net.deductedPaise), waiting: net.waiting.map(line), disputed: net.disputed.map(line) },
+        netPaise: net.netPaise,
+        net: formatRupees(net.netPaise),
+        saved: formatWeight(result.savedMg),
+        over: formatWeight(result.overMg),
+        wastageIsWage: false,
+      };
+    },
+    async benchMoney(workshopId) {
+      return workshopId === FAKE_WORKSHOP_ID ? money.benchMoney(store().parties) : [];
+    },
+    async proposeNumber(partyId, whatsapp) {
+      requireOwner(token);
+      return money.proposeNumber(party(store(), partyId), whatsapp);
+    },
+    async forceNumber(partyId, reason) {
+      requireOwner(token);
+      return money.forceNumber(party(store(), partyId), reason);
+    },
+    async benchNumbers(workshopId) {
+      return workshopId === FAKE_WORKSHOP_ID ? money.benchNumbers(store().parties) : [];
     },
   };
 }

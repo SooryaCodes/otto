@@ -12,4 +12,5 @@ import kotlinx.serialization.Serializable
 @Serializable data object SettingsRoute
 @Serializable data class LotDetailRoute(val id: String)
 @Serializable data class WeighRoute(val lotId: String? = null)
+@Serializable data class PersonRoute(val id: String)
 @Serializable data class HuidEntryRoute(val lotId: String)

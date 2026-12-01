@@ -142,6 +142,7 @@ fun LotDetailScreen(lotId: String, onBack: () -> Unit, onWeigh: () -> Unit, onAd
                     }
                     item { WeightsCard(lot, Modifier.padding(horizontal = ScreenPadding)) }
                     item { StepsCard(lot, Modifier.padding(horizontal = ScreenPadding)) }
+                    item { HallmarkingCard(lot.id, Modifier.padding(horizontal = ScreenPadding)) }
                     item { LotHuidsCard(lot.id, onAdd = onAddHuid, Modifier.padding(horizontal = ScreenPadding)) }
                     item { ChainCard(vm.events, Modifier.padding(horizontal = ScreenPadding)) }
                     lot.plan?.let { plan -> item { PlanCard(plan, Modifier.padding(horizontal = ScreenPadding)) } }
@@ -191,6 +192,14 @@ private fun WeightsCard(lot: Lot, modifier: Modifier) {
         }
         Spacer(Modifier.height(12.dp))
         RiskStatus(lot.risk, lot.dueDate, closed = lot.status == "closed")
+        // His away days push this lot past its due date. Only "away" and the dates; never why.
+        lot.away?.takeIf { lot.status == "open" }?.let { a ->
+            Text(
+                stringResource(R.string.lot_away_line, Dates.day(a.from), Dates.day(a.to), Dates.day(a.projected), a.lateByDays.toString()),
+                style = OttoType.Note.copy(color = OttoColors.Bad),
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
         lot.dueDate?.takeIf { lot.status == "open" && lot.risk != com.zevoralabs.otto.data.model.Risk.WATCH }?.let {
             Text(stringResource(R.string.lot_due_on, Dates.day(it)), style = OttoType.Note, modifier = Modifier.padding(top = 4.dp))
         }
@@ -307,5 +316,6 @@ private fun PlanCard(plan: Plan, modifier: Modifier) {
                 }
             }
         }
+        plan.hallmark?.let { Text(hallmarkPlanText(it), style = OttoType.Note, modifier = Modifier.padding(top = 4.dp)) }
     }
 }

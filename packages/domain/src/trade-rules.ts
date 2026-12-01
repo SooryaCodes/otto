@@ -438,11 +438,3 @@ export function saleBillPlan(input: SaleBillPlanInput): SaleBillPlan {
  * jeweller FAQ (Q19, https://www.bis.gov.in/hallmarking-jewellers/?lang=en).
  */
 export const BIS_PURITY_LINE = 'Consumer can get the purity of the hallmarked jewellery/artefacts verified from any of the BIS recognized A&H centre.';
-
-/** "11250", "11,250.50" or "₹11,250.5" typed by the owner -> paise. At most two decimals; anything else is rejected, never guessed. */
-export function parseRupees(text: string): Paise {
-  const clean = text.replace(/[₹,\s]/g, '');
-  const m = /^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(clean);
-  if (!m) throw new RangeError(`Amount must be rupees with at most two decimals, got "${text}"`);
-  return Number(m[1]) * 100 + Number((m[2] ?? '0').padEnd(2, '0'));
-}

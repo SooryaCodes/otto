@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { type AuthUser, CurrentUser } from '../auth/auth.js';
 import { AppError, notFound } from '../common/errors.js';
 import { DB, type Db } from '../db/db.module.js';
-import { hallmarkTrips, lots } from '../db/schema.js';
+import { hallmarkWeights, lots } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
 import { todayIst } from '../lots/lots.js';
 import { EwayService } from './eway.js';
@@ -29,7 +29,7 @@ export const tripBackSchema = z.object({ weight: weightText, backOn: isoDate.opt
 
 const listSchema = z.object({ status: z.enum(['sent', 'back']).optional() });
 
-type TripRow = typeof hallmarkTrips.$inferSelect;
+type TripRow = typeof hallmarkWeights.$inferSelect;
 
 function view(t: TripRow, lotRef: string | null) {
   return {
@@ -51,7 +51,10 @@ function view(t: TripRow, lotRef: string | null) {
   };
 }
 
-/** Pieces out at a hallmarking centre: while a trip is open its weight counts as entrusted for hallmarking. */
+/**
+ * Weight out at a hallmarking centre: while it is out it counts as entrusted for hallmarking in the
+ * Trade Circular record. The Planner's /hallmarking/trips keeps the times; this keeps the grams.
+ */
 @Injectable()
 export class TripsService {
   constructor(
@@ -61,9 +64,9 @@ export class TripsService {
   ) {}
 
   async list(workshopId: string, status?: 'sent' | 'back') {
-    const conds = [eq(hallmarkTrips.workshopId, workshopId)];
-    if (status) conds.push(eq(hallmarkTrips.status, status));
-    const rows = await this.db.select({ t: hallmarkTrips, ref: lots.ref }).from(hallmarkTrips).leftJoin(lots, eq(lots.id, hallmarkTrips.lotId)).where(and(...conds)).orderBy(desc(hallmarkTrips.createdAt));
+    const conds = [eq(hallmarkWeights.workshopId, workshopId)];
+    if (status) conds.push(eq(hallmarkWeights.status, status));
+    const rows = await this.db.select({ t: hallmarkWeights, ref: lots.ref }).from(hallmarkWeights).leftJoin(lots, eq(lots.id, hallmarkWeights.lotId)).where(and(...conds)).orderBy(desc(hallmarkWeights.createdAt));
     return rows.map((r) => view(r.t, r.ref));
   }
 
@@ -81,11 +84,11 @@ export class TripsService {
     const eway = (await this.eway.check(user.workshopId, { purpose: 'hallmarking', items: [{ lotId: lot?.id, metal, purityPpt, weight: body.weight }] })).view;
     const row = await this.db.transaction(async (tx) => {
       const [t] = await tx
-        .insert(hallmarkTrips)
-        .values({ id: paperId('hmt'), workshopId: user.workshopId, lotId: lot?.id ?? null, centre: body.centre, metal, purityPpt, pieces: body.pieces, sentMg, sentOn: body.sentOn ?? todayIst(), challanNumber: body.challanNumber ?? null, createdBy: user.id })
+        .insert(hallmarkWeights)
+        .values({ id: paperId('hmw'), workshopId: user.workshopId, lotId: lot?.id ?? null, centre: body.centre, metal, purityPpt, pieces: body.pieces, sentMg, sentOn: body.sentOn ?? todayIst(), challanNumber: body.challanNumber ?? null, createdBy: user.id })
         .returning();
       await this.events.append(tx, user.workshopId, {
-        type: 'hallmark.sent',
+        type: 'hallmark.weighed_out',
         lotId: t!.lotId,
         data: { tripId: t!.id, centre: t!.centre, metal, purityPpt, pieces: t!.pieces, weight: formatWeight(sentMg), sentOn: t!.sentOn, challanNumber: t!.challanNumber, ewayLevel: eway.level, by: user.id },
       });
@@ -97,16 +100,16 @@ export class TripsService {
   async back(user: AuthUser, id: string, body: z.infer<typeof tripBackSchema>) {
     const backMg = parseWeight(body.weight);
     const row = await this.db.transaction(async (tx) => {
-      const [t] = await tx.select().from(hallmarkTrips).where(and(eq(hallmarkTrips.workshopId, user.workshopId), eq(hallmarkTrips.id, id)));
+      const [t] = await tx.select().from(hallmarkWeights).where(and(eq(hallmarkWeights.workshopId, user.workshopId), eq(hallmarkWeights.id, id)));
       if (!t) throw notFound('Hallmarking trip');
       if (t.status !== 'sent') throw new AppError('TRIP_CLOSED', 'These pieces are already back');
       if (backMg > t.sentMg) throw new AppError('BACK_EXCEEDS_SENT', `More came back (${body.weight} g) than was sent (${formatWeight(t.sentMg)} g). Weigh again.`);
       const backOn = body.backOn ?? todayIst();
       if (backOn < t.sentOn) throw new AppError('BAD_DATA', 'The pieces cannot come back before they were sent');
-      const [u] = await tx.update(hallmarkTrips).set({ status: 'back', backMg, backOn }).where(and(eq(hallmarkTrips.id, id), eq(hallmarkTrips.status, 'sent'))).returning();
+      const [u] = await tx.update(hallmarkWeights).set({ status: 'back', backMg, backOn }).where(and(eq(hallmarkWeights.id, id), eq(hallmarkWeights.status, 'sent'))).returning();
       if (!u) throw new AppError('TRIP_CLOSED', 'These pieces are already back');
       await this.events.append(tx, user.workshopId, {
-        type: 'hallmark.back',
+        type: 'hallmark.weighed_back',
         lotId: u.lotId,
         data: { tripId: u.id, centre: u.centre, sent: formatWeight(u.sentMg), back: body.weight, kept: formatWeight(u.sentMg - backMg), backOn, by: user.id },
       });
@@ -117,7 +120,7 @@ export class TripsService {
   }
 }
 
-@Controller('hallmarking-trips')
+@Controller('papers/hallmarking')
 export class TripsController {
   constructor(private readonly trips: TripsService) {}
 

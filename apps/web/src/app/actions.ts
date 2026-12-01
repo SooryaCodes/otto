@@ -2,9 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
+import { parseRupees } from "@otto/domain";
 import { ApiError, getApi, type Decision } from "@/lib/api";
-import { clearSession, getSessionToken, setSessionToken } from "@/lib/session";
+import { clearSession, getSessionToken, orLogin, ownerApi, setSessionToken } from "@/lib/session";
 import { DEMO_COOKIE } from "@/lib/demo";
 
 /**
@@ -66,19 +67,21 @@ export async function decideSettlement(t: string, settlementId: string, form: Fo
 
 // Bench tablet
 
-export type BenchState = { weighingId: string; status?: string; error?: string } | null;
+export type BenchState = { id: string; status?: string; error?: string } | null;
 
+/** The bench signs a weighing, money he was given, or his new number: the form says which. */
 export async function benchDecide(_prev: BenchState, form: FormData): Promise<BenchState> {
-  const weighingId = text(form, "weighingId");
+  const id = text(form, "id");
+  const subject = (["weighingId", "moneyId", "numberChangeId"] as const).find((s) => s === text(form, "subject")) ?? "weighingId";
   const partyId = text(form, "partyId");
   const pin = text(form, "pin");
   const decision = decisionOf(form);
   try {
-    const result = await getApi(await getSessionToken()).benchConfirm({ weighingId, partyId, pin, decision });
+    const result = await getApi(await getSessionToken()).benchConfirm({ [subject]: id, partyId, pin, decision });
     // No revalidate here: the tablet keeps showing "Locked" for this item; the list refreshes on the next visit.
-    return { weighingId, status: result.status };
+    return { id, status: result.status };
   } catch (error) {
-    return { weighingId, error: errorCode(error) };
+    return { id, error: errorCode(error) };
   }
 }
 
@@ -198,4 +201,174 @@ export async function stopSharing(t: string, consentId: string, form: FormData):
   }
   revalidatePath("/a");
   redirect(`${withLang(`/a?t=${encodeURIComponent(t)}${failed ? `&error=${failed}` : ""}`, lang)}#record`);
+}
+
+// Karigar: days away and voice receipts, from his own page
+
+function accountBack(t: string, lang: string, extra = ""): string {
+  return `${withLang(`/a?t=${encodeURIComponent(t)}${extra}`, lang)}#away`;
+}
+
+export async function addAwayDays(t: string, form: FormData): Promise<void> {
+  const from = text(form, "from");
+  const to = text(form, "to");
+  const lang = text(form, "lang");
+  let extra = "";
+  try {
+    const res = await getApi().setAway(t, { from, to });
+    if (res.affected.length) extra = `&moved=${res.affected.length}`;
+  } catch (error) {
+    extra = `&awayError=${errorCode(error)}`;
+  }
+  revalidatePath("/a");
+  redirect(accountBack(t, lang, extra));
+}
+
+export async function confirmAwayDays(t: string, id: string, form: FormData): Promise<void> {
+  const lang = text(form, "lang");
+  let extra = "";
+  try {
+    const res = await getApi().confirmAway(t, id);
+    if (res.affected.length) extra = `&moved=${res.affected.length}`;
+  } catch (error) {
+    extra = `&awayError=${errorCode(error)}`;
+  }
+  revalidatePath("/a");
+  redirect(accountBack(t, lang, extra));
+}
+
+export async function takeOffAwayDays(t: string, id: string, form: FormData): Promise<void> {
+  const lang = text(form, "lang");
+  let extra = "";
+  try {
+    await getApi().cancelAway(t, id);
+  } catch (error) {
+    extra = `&awayError=${errorCode(error)}`;
+  }
+  revalidatePath("/a");
+  redirect(accountBack(t, lang, extra));
+}
+
+export async function setVoiceReceipts(t: string, form: FormData): Promise<void> {
+  const lang = text(form, "lang");
+  let extra = "";
+  try {
+    await getApi().updateAccountSettings(t, { voiceReceipts: text(form, "voiceReceipts") === "on" });
+  } catch (error) {
+    extra = `&error=${errorCode(error)}`;
+  }
+  revalidatePath("/a");
+  redirect(`${withLang(`/a?t=${encodeURIComponent(t)}${extra}`, lang)}#voice`);
+}
+
+// Owner: hallmarking trips
+
+/** The time an owner typed in a datetime-local field, read as India time. */
+function istTime(value: string): string | undefined {
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) ? `${value}:00+05:30` : undefined;
+}
+
+function receiptPhoto(form: FormData): File | null {
+  const photo = form.get("photo");
+  return photo instanceof File && photo.size > 0 ? photo : null;
+}
+
+export async function recordHallmarkTrip(form: FormData): Promise<void> {
+  const back = text(form, "back") || "/hallmarking";
+  const pieces = Number(text(form, "pieces"));
+  const data = {
+    centre: text(form, "centre"),
+    lotId: text(form, "lotId") || undefined,
+    pieces: Number.isInteger(pieces) && pieces > 0 ? pieces : undefined,
+    sentAt: istTime(text(form, "sentAt")),
+  };
+  const body = new FormData();
+  body.set("data", JSON.stringify(data));
+  const photo = receiptPhoto(form);
+  if (photo) body.set("photo", photo, photo.name || "receipt.jpg");
+  let failed: string | null = null;
+  try {
+    await getApi(await getSessionToken()).sendHallmarkTrip(body);
+  } catch (error) {
+    failed = errorCode(error);
+  }
+  revalidatePath("/hallmarking");
+  redirect(failed ? `${back}${back.includes("?") ? "&" : "?"}error=${failed}` : back);
+}
+
+export async function markHallmarkBack(id: string, form: FormData): Promise<void> {
+  const back = text(form, "back") || "/hallmarking";
+  const body = new FormData();
+  body.set("data", JSON.stringify({ receivedAt: istTime(text(form, "receivedAt")) }));
+  const photo = receiptPhoto(form);
+  if (photo) body.set("photo", photo, photo.name || "receipt.jpg");
+  let failed: string | null = null;
+  try {
+    await getApi(await getSessionToken()).receiveHallmarkTrip(id, body);
+  } catch (error) {
+    failed = errorCode(error);
+  }
+  revalidatePath("/hallmarking");
+  redirect(failed ? `${back}${back.includes("?") ? "&" : "?"}error=${failed}` : back);
+}
+
+// Owner: money given to a karigar, and his WhatsApp number
+
+function personPath(partyId: string, query: string, hash: string): string {
+  return `/people/${encodeURIComponent(partyId)}${query ? `?${query}` : ""}${hash}`;
+}
+
+/** Records an advance or part payment. It waits for his OK; nothing is taken off until then. */
+export async function recordMoney(partyId: string, form: FormData): Promise<void> {
+  const amountPaise = parseRupees(text(form, "amount"));
+  const kind = text(form, "kind") === "part_payment" ? "part_payment" : "advance";
+  let failed: string | null = amountPaise == null ? "AMOUNT" : null;
+  if (amountPaise != null) {
+    try {
+      const path = personPath(partyId, "", "");
+      await orLogin(path, async () =>
+        (await ownerApi(path)).recordMoney({
+          partyId,
+          kind,
+          amountPaise,
+          date: text(form, "date") || undefined,
+          note: text(form, "note").slice(0, 200) || undefined,
+          clientId: text(form, "clientId") || undefined,
+        }),
+      );
+    } catch (error) {
+      unstable_rethrow(error);
+      failed = errorCode(error);
+    }
+  }
+  revalidatePath(`/people/${partyId}`);
+  redirect(personPath(partyId, failed ? `merror=${failed}` : "done=money", "#money"));
+}
+
+/** Proposes a new number. It takes effect when he confirms from the old number or at the bench. */
+export async function proposeNumber(partyId: string, form: FormData): Promise<void> {
+  let failed: string | null = null;
+  try {
+    const path = personPath(partyId, "", "");
+    await orLogin(path, async () => (await ownerApi(path)).proposeNumber(partyId, text(form, "whatsapp")));
+  } catch (error) {
+    unstable_rethrow(error);
+    failed = errorCode(error);
+  }
+  revalidatePath(`/people/${partyId}`);
+  redirect(personPath(partyId, failed ? `nerror=${failed}` : "done=number", "#number"));
+}
+
+/** The old phone is lost: changes the number without his tap. The reason goes into the log and to both numbers. */
+export async function forceNumber(partyId: string, form: FormData): Promise<void> {
+  let failed: string | null = null;
+  try {
+    const path = personPath(partyId, "", "");
+    await orLogin(path, async () => (await ownerApi(path)).forceNumber(partyId, text(form, "reason")));
+  } catch (error) {
+    unstable_rethrow(error);
+    failed = errorCode(error);
+  }
+  revalidatePath(`/people/${partyId}`);
+  redirect(personPath(partyId, failed ? `nerror=${failed}` : "done=forced", "#number"));
 }

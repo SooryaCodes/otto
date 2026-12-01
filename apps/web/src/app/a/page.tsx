@@ -1,19 +1,23 @@
 import { Download, Lock } from "lucide-react";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { headers } from "next/headers";
-import { decideSettlement, shareRecord, stopSharing } from "@/app/actions";
+import { addAwayDays, confirmAwayDays, decideSettlement, setVoiceReceipts, shareRecord, stopSharing, takeOffAwayDays } from "@/app/actions";
+import { HelpButton } from "@/components/otto/help-button";
+import { helpCopy } from "@/i18n/help";
 import { Dual, dualInline } from "@/components/otto/dual";
 import { Grams } from "@/components/otto/grams";
 import { LangSwitcher } from "@/components/otto/lang-switcher";
 import { Money } from "@/components/otto/money";
+import { MoneyMine } from "@/components/otto/money-mine";
 import { ScalePhoto } from "@/components/otto/scale-photo";
 import { Status } from "@/components/otto/status";
 import { WeighingFacts, type FactLabels } from "@/components/otto/weighing-facts";
 import { touchWords } from "@/i18n/touch";
 import { pickLocale, type Locale } from "@/i18n/locales";
 import { translators, type Translators } from "@/i18n/server";
-import { ApiError, getApi, type AccountEntry, type Consent, type Settlement } from "@/lib/api";
-import { formatDate, formatDay, karat } from "@/lib/format";
+import { ApiError, getApi, type AccountEntry, type AwayPeriod, type Consent, type Settlement } from "@/lib/api";
+import { formatDate, formatDay, karat, todayInIndia } from "@/lib/format";
 import { riskTone, statusTone } from "@/lib/labels";
 import { load } from "@/lib/load";
 
@@ -21,6 +25,7 @@ export const metadata: Metadata = { title: "My account", robots: { index: false 
 
 type T = Translators["account"];
 type C = Translators["common"];
+type M = Awaited<ReturnType<typeof getTranslations<"money">>>;
 
 export default async function AccountPage({ searchParams }: PageProps<"/a">) {
   const sp = await searchParams;
@@ -32,6 +37,8 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
   const tEn = locale === "en" ? null : tr.en.account;
   const touch = await touchWords(locale);
   const gloss = (key: Parameters<T>[0]) => (tEn ? tEn(key) : null);
+  const m = await getTranslations({ locale, namespace: "money" });
+  const mEn = locale === "en" ? null : await getTranslations({ locale: "en", namespace: "money" });
 
   if (!res || !res.ok) {
     const invalid = !res || (res.error instanceof ApiError && res.error.status < 500 && res.error.code !== "NETWORK");
@@ -49,7 +56,13 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
   const settled = account.settlements.filter((s) => s.status !== "pending");
   const errorCode = typeof sp.error === "string" ? sp.error : null;
   const shares = await load(() => getApi().listConsents(token));
+  const awayDays = await load(() => getApi().listAway(token));
   const origin = await siteOrigin();
+  const help = await helpCopy(locale, "account");
+  const awayNote = {
+    moved: typeof sp.moved === "string" ? Number(sp.moved) : 0,
+    error: typeof sp.awayError === "string" ? sp.awayError : null,
+  };
 
   return (
     <main lang={locale} className="mx-auto w-full max-w-md px-5 pb-16">
@@ -57,7 +70,10 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
         <p className="flex min-w-0 items-center gap-1.5 text-[13px] leading-tight text-ink-2">
           <Lock className="size-3.5 shrink-0" aria-hidden /> <span className="line-clamp-2">{c("secureLink")}</span>
         </p>
-        <LangSwitcher current={locale} path="/a" query={{ t: token }} />
+        <div className="flex shrink-0 items-center gap-2">
+          <HelpButton copy={help} lang={locale} />
+          <LangSwitcher current={locale} path="/a" query={{ t: token }} />
+        </div>
       </div>
 
       <header className="mt-4">
@@ -119,7 +135,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
         <Section id="waiting" title={t("settlementStatus.pending")}>
           <ul className="space-y-4">
             {waiting.map((s) => (
-              <SettlementCard key={s.id} s={s} token={token} locale={locale} t={t} tEn={tEn} />
+              <SettlementCard key={s.id} s={s} token={token} locale={locale} t={t} tEn={tEn} m={m} />
             ))}
           </ul>
         </Section>
@@ -148,6 +164,10 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
         )}
       </Section>
 
+      {account.money ? <MoneyMine entries={account.money} locale={locale} m={m} title={dualInline(m("mine.title"), mEn ? mEn("mine.title") : null)} /> : null}
+
+      <AwayDays token={token} locale={locale} periods={awayDays.ok ? awayDays.data : []} note={awayNote} t={t} gloss={gloss} />
+
       <Section id="entries" title={t("entries")}>
         {account.entries.length === 0 ? (
           <p className="rounded-[20px] bg-surface p-5 text-ink-2">{t("noEntries")}</p>
@@ -164,11 +184,13 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
         <Section id="settlements" title={t("settlements")}>
           <ul className="space-y-4">
             {settled.map((s) => (
-              <SettlementCard key={s.id} s={s} token={token} locale={locale} t={t} tEn={tEn} />
+              <SettlementCard key={s.id} s={s} token={token} locale={locale} t={t} tEn={tEn} m={m} />
             ))}
           </ul>
         </Section>
       ) : null}
+
+      <VoiceReceipts token={token} locale={locale} on={account.party.voiceReceipts ?? false} t={t} />
 
       <MyRecord token={token} locale={locale} shares={shares.ok ? shares.data : []} origin={origin} t={t} gloss={gloss} />
     </main>
@@ -320,6 +342,124 @@ function MyRecord({
   );
 }
 
+/**
+ * His days away: he adds them himself, or confirms the dates the workshop noted. The workshop sees only
+ * that he is away and the dates, never why. Works without JavaScript.
+ */
+function AwayDays({
+  token,
+  locale,
+  periods,
+  note,
+  t,
+  gloss,
+}: {
+  token: string;
+  locale: Locale;
+  periods: AwayPeriod[];
+  note: { moved: number; error: string | null };
+  t: T;
+  gloss: (key: Parameters<T>[0]) => string | null;
+}) {
+  const today = todayInIndia();
+  const range = (a: AwayPeriod) => t("away.range", { from: formatDay(a.from, locale), to: formatDay(a.to, locale) });
+  return (
+    <section aria-labelledby="away" className="mt-8">
+      <h2 id="away" className="mb-1 text-lg font-semibold">
+        {dualInline(t("away.title"), gloss("away.title"))}
+      </h2>
+      <p className="mb-4 text-[15px] text-ink-2">{t("away.why")}</p>
+
+      {note.moved > 0 ? <p className="mb-3 rounded-[14px] bg-gold-wash p-4">{t("away.moved", { n: note.moved })}</p> : null}
+      {note.error ? <p className="mb-3 rounded-[14px] bg-bad/10 p-4 text-bad">{note.error === "AWAY_OVERLAPS" ? t("away.errorOverlap") : t("away.errorDates")}</p> : null}
+
+      {periods.length === 0 ? (
+        <p className="rounded-[20px] bg-surface p-5 text-ink-2">{t("away.none")}</p>
+      ) : (
+        <ul className="space-y-3">
+          {periods.map((a) => (
+            <li key={a.id} className="rounded-[20px] bg-surface p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-lg font-semibold">{range(a)}</p>
+                  <p className="text-sm text-ink-2">{t("away.days", { n: a.days })}</p>
+                </div>
+                {a.status === "confirmed" ? <Status tone="good">{t("away.noted")}</Status> : null}
+              </div>
+              {a.status === "proposed" ? (
+                <div className="mt-4 space-y-2">
+                  <p className="text-[15px]">{t("away.proposed")}</p>
+                  <form action={confirmAwayDays.bind(null, token, a.id)}>
+                    <input type="hidden" name="lang" value={locale} />
+                    <button className="min-h-14 w-full rounded-full bg-ink px-5 py-3 text-lg font-semibold text-ground active:translate-y-px">
+                      {dualInline(t("away.confirm"), gloss("away.confirm"))}
+                    </button>
+                  </form>
+                  <form action={takeOffAwayDays.bind(null, token, a.id)}>
+                    <input type="hidden" name="lang" value={locale} />
+                    <button className="min-h-12 w-full rounded-full bg-surface-2 px-5 font-semibold hover:bg-surface-3">{dualInline(t("away.notRight"), gloss("away.notRight"))}</button>
+                  </form>
+                </div>
+              ) : (
+                <form action={takeOffAwayDays.bind(null, token, a.id)} className="mt-2">
+                  <input type="hidden" name="lang" value={locale} />
+                  <button className="-ml-3 min-h-11 rounded-full px-3 text-[15px] font-medium text-gold-deep hover:bg-surface-2">{t("away.takeOff")}</button>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <details className="group mt-3 rounded-[20px] bg-surface">
+        <summary className="flex min-h-14 cursor-pointer items-center justify-center rounded-[20px] px-5 text-center text-lg font-semibold text-gold-deep hover:bg-surface-2">
+          {dualInline(t("away.add"), gloss("away.add"))}
+        </summary>
+        <form action={addAwayDays.bind(null, token)} className="space-y-4 px-5 pb-5">
+          <input type="hidden" name="lang" value={locale} />
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block">
+              <span className="text-sm text-ink-2">{t("away.from")}</span>
+              <input type="date" name="from" required min={today} className="mt-1.5 h-13 w-full rounded-[14px] bg-surface-2 px-3 text-base" />
+            </label>
+            <label className="block">
+              <span className="text-sm text-ink-2">{t("away.to")}</span>
+              <input type="date" name="to" required min={today} className="mt-1.5 h-13 w-full rounded-[14px] bg-surface-2 px-3 text-base" />
+            </label>
+          </div>
+          <button className="min-h-14 w-full rounded-full bg-ink px-5 py-3 text-lg font-semibold text-ground active:translate-y-px">{t("away.save")}</button>
+        </form>
+      </details>
+    </section>
+  );
+}
+
+/** Receipts after a lock as a voice note too, in his language. His own choice. */
+function VoiceReceipts({ token, locale, on, t }: { token: string; locale: Locale; on: boolean; t: T }) {
+  return (
+    <section aria-labelledby="voice" className="mt-8">
+      <form action={setVoiceReceipts.bind(null, token)} className="flex items-center justify-between gap-4 rounded-[20px] bg-surface p-5">
+        <input type="hidden" name="lang" value={locale} />
+        <input type="hidden" name="voiceReceipts" value={on ? "off" : "on"} />
+        <div className="min-w-0">
+          <h2 id="voice" className="text-lg font-semibold">
+            {t("voice.title")}
+          </h2>
+          <p className="mt-1 text-[15px] text-ink-2">{on ? t("voice.on") : t("voice.off")}</p>
+        </div>
+        <button
+          role="switch"
+          aria-checked={on}
+          aria-label={on ? t("voice.turnOff") : t("voice.turnOn")}
+          className={`relative h-8 w-14 shrink-0 rounded-full transition-colors ${on ? "bg-gold" : "bg-surface-3"}`}
+        >
+          <span aria-hidden className={`absolute top-1 size-6 rounded-full bg-surface transition-[left] ${on ? "left-7" : "left-1"}`} />
+        </button>
+      </form>
+    </section>
+  );
+}
+
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
     <section aria-labelledby={id} className="mt-8">
@@ -354,25 +494,49 @@ function Entry({ e, locale, t, c, facts }: { e: AccountEntry; locale: Locale; t:
   );
 }
 
-function SettlementCard({ s, token, locale, t, tEn }: { s: Settlement; token: string; locale: Locale; t: T; tEn: T | null }) {
+/** A money line is named in his language ("Advance, Thu 12 Nov"); other lines keep the API's English label. */
+function lineLabel(line: Settlement["lines"][number], locale: Locale, m: M) {
+  if (line.moneyKind) return <dt className="text-ink-2">{`${m(`kind.${line.moneyKind}`)}, ${formatDay(line.date, locale)}`}</dt>;
+  return (
+    <dt className="text-ink-2" lang="en">
+      {line.label}
+    </dt>
+  );
+}
+
+function SettlementCard({ s, token, locale, t, tEn, m }: { s: Settlement; token: string; locale: Locale; t: T; tEn: T | null; m: M }) {
   const action = decideSettlement.bind(null, token, s.id);
   const en = (key: Parameters<T>[0]) => (tEn ? tEn(key) : null);
   return (
     <li className="rounded-[20px] bg-surface p-5">
       <div className="flex items-baseline justify-between gap-3">
         <p className="text-lg font-semibold">{s.period}</p>
-        <p className="truncate text-sm text-ink-2">{s.counterparty.name}</p>
+        {s.counterparty.name ? <p className="truncate text-sm text-ink-2">{s.counterparty.name}</p> : null}
       </div>
       <dl className="mt-4 space-y-2.5 text-[15px]">
         {s.lines.map((line) => (
           <div key={line.label} className="flex items-baseline justify-between gap-3">
-            <dt className="text-ink-2" lang="en">
-              {line.label}
-            </dt>
+            {lineLabel(line, locale, m)}
             <dd>{line.weight ? <Grams value={line.weight} /> : <Money paise={line.amountPaise} text={line.amountText} />}</dd>
           </div>
         ))}
       </dl>
+      {s.notCounted?.length ? (
+        <div className="mt-4 rounded-[14px] bg-surface-2 px-4 py-3 text-[15px]">
+          <p className="font-medium">{m("settlement.notCounted")}</p>
+          <p className="text-sm text-ink-2">{m("settlement.notCountedHint")}</p>
+          <dl className="mt-2 space-y-1.5">
+            {s.notCounted.map((line) => (
+              <div key={line.label} className="flex items-baseline justify-between gap-3">
+                {lineLabel(line, locale, m)}
+                <dd className="text-ink-2">
+                  <Money paise={Math.abs(line.amountPaise ?? 0)} />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ) : null}
       <div className="mt-4 rounded-[14px] bg-surface-2 px-4 py-3">
         <p className="text-sm text-ink-2">{dualInline(t("youReceive"), en("youReceive"))}</p>
         <Money paise={s.totalPaise} text={s.totalText} className="mt-1 block text-2xl font-semibold" />

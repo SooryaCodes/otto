@@ -8,13 +8,13 @@ import { z } from 'zod';
 import { type AuthUser, CurrentUser } from '../auth/auth.js';
 import { AppError, notFound } from '../common/errors.js';
 import { DB, type Db, type DbOrTx } from '../db/db.module.js';
-import { hallmarkTrips, huids, lots } from '../db/schema.js';
+import { hallmarkWeights, huids, lots } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
 import { FILE_STORE, type FileStore } from '../storage/storage.js';
 
 const make = customAlphabet('0123456789abcdefghijklmnopqrstuvwxyz', 16);
 /** Ids for the papers tables, in the same readable style as common/ids.ts. */
-export const paperId = (prefix: 'hui' | 'hmt') => `${prefix}_${make()}`;
+export const paperId = (prefix: 'hui' | 'hmw') => `${prefix}_${make()}`;
 
 const weightText = z.string().regex(/^\d{1,5}\.\d{3}$/, 'Weight needs three decimals, like 8.500');
 
@@ -126,7 +126,7 @@ export class HuidsService {
 
     let centre = data.centre ?? null;
     if (data.tripId) {
-      const [trip] = await this.db.select().from(hallmarkTrips).where(and(eq(hallmarkTrips.workshopId, user.workshopId), eq(hallmarkTrips.id, data.tripId)));
+      const [trip] = await this.db.select().from(hallmarkWeights).where(and(eq(hallmarkWeights.workshopId, user.workshopId), eq(hallmarkWeights.id, data.tripId)));
       if (!trip) throw notFound('Hallmarking trip');
       centre ??= trip.centre;
     }

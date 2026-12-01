@@ -8,9 +8,10 @@ import { confirmations, disputes, lots, parties, weighings, workshops } from '..
 import { EventsService } from '../events/events.service.js';
 import { LinksService } from '../links/links.js';
 import { MESSENGER, type Messenger } from '../messaging/messenger.js';
-import { purityLabel, readBackText, receiptText } from '../messaging/texts.js';
+import { purityLabel, readBackText, receiptText, spokenReceiptText } from '../messaging/texts.js';
 import { lockedWeighings } from '../lots/ledger-read.js';
 import { LotsService } from '../lots/lots.js';
+import { TTS, type TextToSpeech } from '../voice/tts.js';
 
 export type Via = 'app' | 'whatsapp' | 'link' | 'bench' | 'voice' | 'demo';
 
@@ -36,6 +37,7 @@ export class ConfirmationsService {
     private readonly links: LinksService,
     @Inject(MESSENGER) private readonly messenger: Messenger,
     private readonly lots: LotsService,
+    @Inject(TTS) private readonly tts: TextToSpeech,
   ) {}
 
   /** The counterparty for a weighing: the karigar on the lot. */
@@ -104,8 +106,19 @@ export class ConfirmationsService {
     // What he holds in this lot's metal: silver never adds into gold.
     const held = balancesByParty(await lockedWeighings(this.db, weighing.workshopId, { partyId: party.id }), lot.metal).get(party.id)?.heldFineMg ?? 0;
     const item = weighing.kind === 'scrap' ? `${lot.item} (scrap)` : lot.item;
+    const to = { id: party.id, name: party.name, language: party.language, whatsapp: party.whatsapp };
     const body = receiptText(party.language, formatWeight(weighing.weightMg), item, formatWeight(Math.max(0, held)), ws?.name ?? 'the workshop', lot.metal);
-    await this.messenger.sendText(weighing.workshopId, { id: party.id, name: party.name, language: party.language, whatsapp: party.whatsapp }, body);
+    await this.messenger.sendText(weighing.workshopId, to, body);
+    // Only for someone who asked for it: the same receipt read aloud in his language.
+    if (party.voiceReceipts && this.messenger.sendVoice) {
+      const spoken = spokenReceiptText(party.language, formatWeight(weighing.weightMg), item, formatWeight(Math.max(0, held)), ws?.name ?? 'the workshop', lot.metal);
+      const audio = await this.tts.speak(spoken, party.language, weighing.workshopId);
+      if (!audio.body) {
+        this.log.warn(`voice receipt for ${weighingId} not made (${audio.provider}); the text receipt went`);
+        return;
+      }
+      await this.messenger.sendVoice(weighing.workshopId, to, { body: audio.body, mime: audio.mime, voiceNote: audio.voiceNote, simulated: audio.simulated }, spoken);
+    }
   }
 
   async decide(weighingId: string, d: Decision) {

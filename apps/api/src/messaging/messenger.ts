@@ -28,6 +28,14 @@ export interface SendResult {
   simulated: boolean;
 }
 
+export interface VoiceAudio {
+  body: Buffer;
+  mime: string;
+  /** Ogg Opus: WhatsApp shows it as a voice note. Anything else plays as an audio file. */
+  voiceNote: boolean;
+  simulated: boolean;
+}
+
 export interface ReadBackRequest {
   workshopId: string;
   party: ConfirmRequest['party'];
@@ -35,11 +43,28 @@ export interface ReadBackRequest {
   body: string;
 }
 
+/**
+ * A message with OK and Problem buttons for anything that waits for a person's signature: a
+ * weighing, a money entry or a number change. The buttons carry `ok:<subjectId>` and
+ * `problem:<subjectId>`. With `template`, it is sent as that approved utility template (it can start
+ * a conversation); without, as interactive reply buttons, which work inside the 24-hour window.
+ */
+export interface ButtonsRequest {
+  workshopId: string;
+  party: ConfirmRequest['party'];
+  subjectId: string;
+  body: string;
+  template?: { name: string; params: string[] };
+}
+
 export interface Messenger {
   sendConfirmRequest(req: ConfirmRequest): Promise<SendResult>;
+  sendButtons(req: ButtonsRequest): Promise<SendResult>;
   /** A reply inside the 24-hour window with OK and Problem buttons for one weighing. */
   sendReadBack(req: ReadBackRequest): Promise<SendResult>;
   sendText(workshopId: string, party: ConfirmRequest['party'], body: string): Promise<SendResult>;
+  /** A spoken note (a voice note when the audio is Ogg Opus). `transcript` is what it says, kept in the message log. */
+  sendVoice?(workshopId: string, party: ConfirmRequest['party'], audio: VoiceAudio, transcript: string): Promise<SendResult>;
   /** Only the WhatsApp driver can fetch media. */
   downloadMedia?(mediaId: string): Promise<{ body: Buffer; mime: string }>;
 }
@@ -48,9 +73,22 @@ export const MESSENGER = Symbol('MESSENGER');
 
 /** Quick-reply payloads carry the decision and the weighing: "ok:wgh_x" or "problem:wgh_x". */
 export function parseButtonPayload(payload: string): { decision: 'ok' | 'problem'; weighingId: string } | null {
-  const match = /^(ok|problem):(wgh_[a-z0-9]+)$/.exec(payload);
-  return match ? { decision: match[1] as 'ok' | 'problem', weighingId: match[2]! } : null;
+  const parsed = parseConfirmPayload(payload);
+  return parsed?.subject === 'weighing' ? { decision: parsed.decision, weighingId: parsed.id } : null;
 }
+
+export type ConfirmSubject = 'weighing' | 'money' | 'number';
+
+const SUBJECT_PREFIX: Record<string, ConfirmSubject> = { wgh: 'weighing', mny: 'money', num: 'number' };
+
+/** Any quick-reply payload Otto sends: "ok:wgh_x", "problem:mny_x", "ok:num_x". */
+export function parseConfirmPayload(payload: string): { decision: 'ok' | 'problem'; subject: ConfirmSubject; id: string } | null {
+  const match = /^(ok|problem):((wgh|mny|num)_[a-z0-9]+)$/.exec(payload);
+  return match ? { decision: match[1] as 'ok' | 'problem', subject: SUBJECT_PREFIX[match[3]!]!, id: match[2]! } : null;
+}
+
+/** Only a weighing's messages are filed against the weighing. */
+const weighingOf = (subjectId: string) => (subjectId.startsWith('wgh_') ? subjectId : null);
 
 /** Meta signs webhook bodies with the app secret (X-Hub-Signature-256: sha256=<hex>). */
 export function verifyMetaSignature(rawBody: Buffer, header: string | undefined, appSecret: string): boolean {
@@ -64,9 +102,9 @@ export function verifyMetaSignature(rawBody: Buffer, header: string | undefined,
 class MessageLog {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  async out(workshopId: string, partyId: string, weighingId: string | null, channel: 'whatsapp' | 'simulated', body: string, providerId: string | null, status: string) {
+  async out(workshopId: string, partyId: string, weighingId: string | null, channel: 'whatsapp' | 'simulated', body: string, providerId: string | null, status: string, kind: 'text' | 'voice' = 'text') {
     const id = newId('msg');
-    await this.db.insert(messages).values({ id, workshopId, partyId, weighingId, direction: 'out', channel, body, providerId, status });
+    await this.db.insert(messages).values({ id, workshopId, partyId, weighingId, direction: 'out', channel, body, providerId, status, kind });
     return id;
   }
 }
@@ -84,6 +122,12 @@ export class SimulatedMessenger implements Messenger {
     return { messageId, providerId: null, simulated: true };
   }
 
+  async sendButtons(req: ButtonsRequest): Promise<SendResult> {
+    this.log.debug(`buttons to ${req.party.name}: ${req.body.replace(/\n/g, ' | ')} [OK] [Problem]`);
+    const messageId = await this.messageLog.out(req.workshopId, req.party.id, weighingOf(req.subjectId), 'simulated', req.body, null, 'simulated');
+    return { messageId, providerId: null, simulated: true };
+  }
+
   async sendReadBack(req: ReadBackRequest): Promise<SendResult> {
     this.log.debug(`read-back to ${req.party.name}: ${req.body.replace(/\n/g, ' | ')} [OK] [Problem]`);
     const messageId = await this.messageLog.out(req.workshopId, req.party.id, req.weighingId, 'simulated', req.body, null, 'simulated');
@@ -92,6 +136,12 @@ export class SimulatedMessenger implements Messenger {
 
   async sendText(workshopId: string, party: ConfirmRequest['party'], body: string): Promise<SendResult> {
     const messageId = await this.messageLog.out(workshopId, party.id, null, 'simulated', body, null, 'simulated');
+    return { messageId, providerId: null, simulated: true };
+  }
+
+  async sendVoice(workshopId: string, party: ConfirmRequest['party'], audio: VoiceAudio, transcript: string): Promise<SendResult> {
+    this.log.debug(`voice note to ${party.name} (${audio.body.length} bytes, ${audio.mime}): ${transcript.replace(/\n/g, ' | ')}`);
+    const messageId = await this.messageLog.out(workshopId, party.id, null, 'simulated', transcript, null, 'simulated', 'voice');
     return { messageId, providerId: null, simulated: true };
   }
 }
@@ -178,6 +228,46 @@ export class WhatsAppMessenger implements Messenger {
     return { messageId, providerId, simulated: false };
   }
 
+  async sendButtons(req: ButtonsRequest): Promise<SendResult> {
+    if (!req.party.whatsapp) throw new Error(`${req.party.name} has no WhatsApp number`);
+    const to = req.party.whatsapp.replace(/[^0-9]/g, '');
+    const providerId = await this.post(
+      req.template
+        ? {
+            messaging_product: 'whatsapp',
+            to,
+            type: 'template',
+            template: {
+              name: req.template.name,
+              language: { code: req.party.language },
+              components: [
+                { type: 'body', parameters: req.template.params.map((text) => ({ type: 'text', text })) },
+                { type: 'button', sub_type: 'quick_reply', index: '0', parameters: [{ type: 'payload', payload: `ok:${req.subjectId}` }] },
+                { type: 'button', sub_type: 'quick_reply', index: '1', parameters: [{ type: 'payload', payload: `problem:${req.subjectId}` }] },
+              ],
+            },
+          }
+        : {
+            messaging_product: 'whatsapp',
+            to,
+            type: 'interactive',
+            interactive: {
+              type: 'button',
+              body: { text: req.body.slice(0, 1024) },
+              action: {
+                buttons: [
+                  { type: 'reply', reply: { id: `ok:${req.subjectId}`, title: 'OK' } },
+                  { type: 'reply', reply: { id: `problem:${req.subjectId}`, title: 'Problem' } },
+                ],
+              },
+            },
+          },
+    );
+    this.log.log(`buttons for ${req.subjectId} sent to ${req.party.id} (${providerId})`);
+    const messageId = await this.messageLog.out(req.workshopId, req.party.id, weighingOf(req.subjectId), 'whatsapp', req.body, providerId, 'sent');
+    return { messageId, providerId, simulated: false };
+  }
+
   /** Downloads a voice note or photo a karigar sent (two steps: media id to URL, URL to bytes). */
   async downloadMedia(mediaId: string): Promise<{ body: Buffer; mime: string }> {
     const auth = { Authorization: `Bearer ${this.env.WHATSAPP_TOKEN}` };
@@ -192,6 +282,30 @@ export class WhatsAppMessenger implements Messenger {
     if (!party.whatsapp) throw new Error(`${party.name} has no WhatsApp number`);
     const providerId = await this.post({ messaging_product: 'whatsapp', to: party.whatsapp.replace(/[^0-9]/g, ''), type: 'text', text: { body } });
     const messageId = await this.messageLog.out(workshopId, party.id, null, 'whatsapp', body, providerId, 'sent');
+    return { messageId, providerId, simulated: false };
+  }
+
+  /** Uploads the audio to WhatsApp, then sends it. Only Ogg Opus is sent as a voice note (`voice: true`). */
+  async sendVoice(workshopId: string, party: ConfirmRequest['party'], audio: VoiceAudio, transcript: string): Promise<SendResult> {
+    if (!party.whatsapp) throw new Error(`${party.name} has no WhatsApp number`);
+    const form = new FormData();
+    form.append('messaging_product', 'whatsapp');
+    form.append('type', audio.mime);
+    form.append('file', new Blob([new Uint8Array(audio.body)], { type: audio.mime }), audio.voiceNote ? 'receipt.ogg' : 'receipt.mp3');
+    const upload = await fetch(`https://graph.facebook.com/${this.env.WHATSAPP_GRAPH_VERSION}/${this.env.WHATSAPP_PHONE_NUMBER_ID}/media`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${this.env.WHATSAPP_TOKEN}` },
+      body: form,
+    });
+    const media = (await upload.json()) as { id?: string; error?: { message: string } };
+    if (!upload.ok || !media.id) throw new Error(`WhatsApp media upload failed (${upload.status}): ${media.error?.message ?? 'no id'}`);
+    const providerId = await this.post({
+      messaging_product: 'whatsapp',
+      to: party.whatsapp.replace(/[^0-9]/g, ''),
+      type: 'audio',
+      audio: audio.voiceNote ? { id: media.id, voice: true } : { id: media.id },
+    });
+    const messageId = await this.messageLog.out(workshopId, party.id, null, 'whatsapp', transcript, providerId, 'sent', 'voice');
     return { messageId, providerId, simulated: false };
   }
 }

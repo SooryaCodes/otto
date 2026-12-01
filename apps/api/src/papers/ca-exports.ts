@@ -31,7 +31,7 @@ import { z } from 'zod';
 import { type AuthUser, CurrentUser } from '../auth/auth.js';
 import { AppError, notFound } from '../common/errors.js';
 import { DB, type Db } from '../db/db.module.js';
-import { documents, hallmarkTrips, lots, parties, weighings, workshops } from '../db/schema.js';
+import { documents, hallmarkWeights, lots, parties, weighings, workshops } from '../db/schema.js';
 import { lotTouchBp } from '../lots/ledger-read.js';
 import { todayIst } from '../lots/lots.js';
 import { PaperSettingsService } from './paper-settings.js';
@@ -140,7 +140,7 @@ export class CaExportsService {
       const loss = lotLoss(locked);
       if (loss.lossMg !== 0 || loss.lossFineMg !== 0) out.push({ on: istDate(lot.closedAt), metal: lot.metal, kind: 'making_loss', weightMg: loss.lossMg, fineMg: loss.lossFineMg, purityPpt: lot.purityPpt, partyId: lot.karigarId });
     }
-    const trips = await this.db.select().from(hallmarkTrips).where(eq(hallmarkTrips.workshopId, workshopId));
+    const trips = await this.db.select().from(hallmarkWeights).where(eq(hallmarkWeights.workshopId, workshopId));
     for (const t of trips) {
       const base = { metal: t.metal, purityPpt: t.purityPpt, centre: t.centre };
       out.push({ ...base, on: t.sentOn, kind: 'hallmark_out', weightMg: t.sentMg });

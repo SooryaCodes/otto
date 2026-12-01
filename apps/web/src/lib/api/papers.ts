@@ -228,9 +228,9 @@ export function createHttpPapersApi(options: { token?: string | null; baseUrl?: 
     },
     setHuidStatus: (id, body) => json("POST", `/huids/${enc(id)}/status`, body),
     createSaleBill: (body) => json("POST", "/papers/sale-bills", body),
-    listTrips: () => json("GET", "/hallmarking-trips"),
-    sendTrip: (body) => json("POST", "/hallmarking-trips", body),
-    tripBack: (id, body) => json("POST", `/hallmarking-trips/${enc(id)}/back`, body),
+    listTrips: () => json("GET", "/papers/hallmarking"),
+    sendTrip: (body) => json("POST", "/papers/hallmarking", body),
+    tripBack: (id, body) => json("POST", `/papers/hallmarking/${enc(id)}/back`, body),
     holdings: (q) => json("GET", `/papers/holdings${query({ on: q?.on, openingGold: q?.openingGold, openingSilver: q?.openingSilver })}`),
     async download(req) {
       let res: Response;

@@ -4,8 +4,10 @@
  */
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -61,6 +63,8 @@ export const parties = pgTable(
     scaleGapMg: integer('scale_gap_mg').notNull().default(300),
     purityPpt: integer('purity_ppt').notNull().default(916),
     wastageIsWage: boolean('wastage_is_wage').notNull().default(false),
+    /** He asked for receipts as a voice note in his language too, not only as text. */
+    voiceReceipts: boolean('voice_receipts').notNull().default(false),
     createdAt: created(),
     /** How far apart two touch tests of the same gold may be before a return is flagged (basis points). */
     touchToleranceBp: integer('touch_tolerance_bp').notNull().default(40),
@@ -108,6 +112,8 @@ export const lots = pgTable(
     /** Terms agreed when the lot was issued. A later change to the person's terms does not reach back. */
     wastageBp: integer('wastage_bp'),
     labourPaisePerGram: integer('labour_paise_per_gram'),
+    /** Working days he was given when the lot was issued (due date minus issue day). Away days are measured against it. */
+    workDays: integer('work_days'),
     status: text('status', { enum: ['open', 'closed'] }).notNull().default('open'),
     createdAt: created(),
     closedAt: timestamp('closed_at', { withTimezone: true }),
@@ -157,17 +163,23 @@ export const weighings = pgTable(
   ],
 );
 
-export const confirmations = pgTable('confirmations', {
-  id: text('id').primaryKey(),
-  weighingId: text('weighing_id').notNull().references(() => weighings.id),
-  partyId: text('party_id').references(() => parties.id),
-  userId: text('user_id').references(() => users.id),
-  side: text('side', { enum: ['giver', 'receiver'] }).notNull(),
-  via: text('via', { enum: ['app', 'whatsapp', 'link', 'bench', 'voice', 'demo'] }).notNull(),
-  decision: text('decision', { enum: ['ok', 'problem'] }).notNull(),
-  note: text('note'),
-  createdAt: created(),
-});
+/** A signature on one thing: a weighing or a money entry (exactly one of the two ids is set). */
+export const confirmations = pgTable(
+  'confirmations',
+  {
+    id: text('id').primaryKey(),
+    weighingId: text('weighing_id').references(() => weighings.id),
+    moneyEntryId: text('money_entry_id').references((): AnyPgColumn => moneyEntries.id),
+    partyId: text('party_id').references(() => parties.id),
+    userId: text('user_id').references(() => users.id),
+    side: text('side', { enum: ['giver', 'receiver'] }).notNull(),
+    via: text('via', { enum: ['app', 'whatsapp', 'link', 'bench', 'voice', 'demo'] }).notNull(),
+    decision: text('decision', { enum: ['ok', 'problem'] }).notNull(),
+    note: text('note'),
+    createdAt: created(),
+  },
+  (t) => [check('confirmations_one_subject', sql`num_nonnulls(${t.weighingId}, ${t.moneyEntryId}) = 1`)],
+);
 
 /** One hash chain per workshop. seq is gapless; hash covers prevHash, seq and payload. */
 export const events = pgTable(
@@ -269,6 +281,8 @@ export const messages = pgTable('messages', {
   direction: text('direction', { enum: ['out', 'in'] }).notNull(),
   channel: text('channel', { enum: ['whatsapp', 'sms', 'simulated'] }).notNull(),
   body: text('body').notNull(),
+  /** text, or voice: a spoken note whose words are in body. */
+  kind: text('kind', { enum: ['text', 'voice'] }).notNull().default('text'),
   providerId: text('provider_id'),
   status: text('status').notNull().default('queued'),
   createdAt: created(),
@@ -304,7 +318,98 @@ export const settlements = pgTable('settlements', {
   decidedAt: timestamp('decided_at', { withTimezone: true }),
 });
 
-// Papers: rates, hallmarking trips and HUIDs (migration 0006_papers_huid).
+/**
+ * Money given to a karigar outside the settlement: a weekly advance or a part payment. Like a weighing
+ * it waits for his OK; only locked entries are taken off his labour at settlement, line by line.
+ */
+export const moneyEntries = pgTable(
+  'money_entries',
+  {
+    id: text('id').primaryKey(),
+    workshopId: text('workshop_id').notNull().references(() => workshops.id),
+    partyId: text('party_id').notNull().references(() => parties.id),
+    /** Made on the phone so a retry from the offline queue returns the first entry. */
+    clientId: text('client_id'),
+    kind: text('kind', { enum: ['advance', 'part_payment'] }).notNull(),
+    amountPaise: bigint('amount_paise', { mode: 'number' }).notNull(),
+    /** The day the money changed hands, YYYY-MM-DD. */
+    date: text('date').notNull(),
+    note: text('note'),
+    status: text('status', { enum: ['pending', 'locked', 'disputed'] }).notNull().default('pending'),
+    disputeNote: text('dispute_note'),
+    createdBy: text('created_by'),
+    createdAt: created(),
+    lockedAt: timestamp('locked_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('money_entries_client').on(t.workshopId, t.clientId),
+    index('money_entries_party').on(t.partyId, t.status),
+    check('money_entries_amount_positive', sql`${t.amountPaise} > 0`),
+  ],
+);
+
+/** A proposed WhatsApp number. It takes effect when he confirms from the old number or at the bench, or when the owner forces it with a reason. */
+export const numberChanges = pgTable(
+  'number_changes',
+  {
+    id: text('id').primaryKey(),
+    workshopId: text('workshop_id').notNull().references(() => workshops.id),
+    partyId: text('party_id').notNull().references(() => parties.id),
+    fromNumber: text('from_number'),
+    toNumber: text('to_number'),
+    status: text('status', { enum: ['pending', 'confirmed', 'refused', 'forced', 'cancelled'] }).notNull().default('pending'),
+    via: text('via', { enum: ['whatsapp', 'bench', 'forced', 'first', 'demo'] }),
+    reason: text('reason'),
+    requestedBy: text('requested_by'),
+    createdAt: created(),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+  },
+  (t) => [index('number_changes_party').on(t.partyId, t.status)],
+);
+
+/**
+ * Days a karigar is away (a home trip, a festival). He sets them himself, or the owner enters them and
+ * he confirms with a tap. There is no reason column on purpose: the workshop sees only "away" and the dates.
+ * The Planner counts only confirmed periods.
+ */
+export const awayPeriods = pgTable(
+  'away_periods',
+  {
+    id: text('id').primaryKey(),
+    workshopId: text('workshop_id').notNull().references(() => workshops.id),
+    partyId: text('party_id').notNull().references(() => parties.id),
+    fromDate: text('from_date').notNull(),
+    toDate: text('to_date').notNull(),
+    status: text('status', { enum: ['proposed', 'confirmed', 'cancelled'] }).notNull(),
+    setBy: text('set_by', { enum: ['karigar', 'owner'] }).notNull(),
+    createdBy: text('created_by'),
+    createdAt: created(),
+    confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+  },
+  (t) => [index('away_periods_party').on(t.workshopId, t.partyId)],
+);
+
+/** A trip to a hallmarking centre: what went, when it left, when it came back, and the centre's receipt. */
+export const hallmarkTrips = pgTable(
+  'hallmark_trips',
+  {
+    id: text('id').primaryKey(),
+    workshopId: text('workshop_id').notNull().references(() => workshops.id),
+    centre: text('centre').notNull(),
+    lotId: text('lot_id').references(() => lots.id),
+    pieces: integer('pieces'),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true }),
+    receiptPhotoKey: text('receipt_photo_key'),
+    receiptPhotoHash: text('receipt_photo_hash'),
+    createdBy: text('created_by'),
+    createdAt: created(),
+  },
+  (t) => [index('hallmark_trips_workshop').on(t.workshopId, t.sentAt), index('hallmark_trips_lot').on(t.lotId)],
+);
+
+// Papers: rates, hallmarking weights and HUIDs (migration 0006_papers_huid).
 
 /** The owner's own rate for the day (no outside price feed) and the workshop's PIN code, for the e-way check and bills. */
 export const workshopPaperSettings = pgTable('workshop_paper_settings', {
@@ -318,9 +423,12 @@ export const workshopPaperSettings = pgTable('workshop_paper_settings', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-/** Pieces sent to a hallmarking centre and back. Open trips count as gold entrusted for hallmarking. */
-export const hallmarkTrips = pgTable(
-  'hallmark_trips',
+/**
+ * Weight sent to a hallmarking centre and weighed back, for the Trade Circular 1/2025 record: while
+ * it is out, it counts as gold entrusted for hallmarking. The Planner's hallmark_trips keeps the times.
+ */
+export const hallmarkWeights = pgTable(
+  'hallmark_weights',
   {
     id: text('id').primaryKey(),
     workshopId: text('workshop_id').notNull().references(() => workshops.id, { onDelete: 'cascade' }),
@@ -338,7 +446,7 @@ export const hallmarkTrips = pgTable(
     createdBy: text('created_by'),
     createdAt: created(),
   },
-  (t) => [index('hallmark_trips_workshop').on(t.workshopId, t.status)],
+  (t) => [index('hallmark_weights_workshop').on(t.workshopId, t.status)],
 );
 
 /** One hallmarked article: its HUID from the centre's receipt (with the receipt photo), its lot and its status. */
@@ -348,7 +456,7 @@ export const huids = pgTable(
     id: text('id').primaryKey(),
     workshopId: text('workshop_id').notNull().references(() => workshops.id, { onDelete: 'cascade' }),
     lotId: text('lot_id').notNull().references(() => lots.id, { onDelete: 'cascade' }),
-    tripId: text('trip_id').references(() => hallmarkTrips.id, { onDelete: 'set null' }),
+    tripId: text('trip_id').references(() => hallmarkWeights.id, { onDelete: 'set null' }),
     huid: text('huid').notNull(),
     metal: text('metal', { enum: ['gold', 'silver'] }).notNull().default('gold'),
     purityPpt: integer('purity_ppt').notNull(),

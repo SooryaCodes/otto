@@ -40,6 +40,10 @@ import com.zevoralabs.otto.R
 import com.zevoralabs.otto.data.OttoRepository
 import com.zevoralabs.otto.data.model.ActionSource
 import com.zevoralabs.otto.data.model.AgentAction
+import com.zevoralabs.otto.ui.help.HelpButton
+import com.zevoralabs.otto.data.model.MoneyEntry
+import com.zevoralabs.otto.ui.parties.MoneyStatusDot
+import com.zevoralabs.otto.ui.parties.moneyKindLabel
 import com.zevoralabs.otto.ui.components.CardHeading
 import com.zevoralabs.otto.ui.components.Disclosure
 import com.zevoralabs.otto.ui.components.EmptyState
@@ -73,6 +77,9 @@ import kotlinx.serialization.json.jsonPrimitive
 class NeedsYouViewModel(private val repo: OttoRepository) : ViewModel() {
     var state by mutableStateOf<LoadState<List<AgentAction>>>(LoadState.Loading)
         private set
+    /** Money given that the karigar has not said OK to yet. It does not count until he does. */
+    var moneyWaiting by mutableStateOf<List<MoneyEntry>>(emptyList())
+        private set
     var refreshing by mutableStateOf(false)
         private set
     var openId by mutableStateOf<String?>(null)
@@ -89,6 +96,7 @@ class NeedsYouViewModel(private val repo: OttoRepository) : ViewModel() {
         viewModelScope.launch {
             refreshing = pulled
             state = load { repo.pendingActions() }
+            moneyWaiting = runCatching { repo.moneyWaiting().value }.getOrDefault(moneyWaiting)
             refreshing = false
         }
     }
@@ -118,7 +126,7 @@ class NeedsYouViewModel(private val repo: OttoRepository) : ViewModel() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NeedsYouScreen() {
+fun NeedsYouScreen(onPerson: (String) -> Unit = {}) {
     val container = LocalContainer.current
     val vm: NeedsYouViewModel = viewModel { NeedsYouViewModel(container.repository) }
     val snackbar = remember { SnackbarHostState() }
@@ -149,6 +157,7 @@ fun NeedsYouScreen() {
                     ScreenTitle(
                         stringResource(R.string.otto_title),
                         note = count?.let { stringResource(R.string.otto_subtitle, it.toString()) },
+                        action = { HelpButton(R.string.help_needs_you) },
                     )
                 }
                 when (val s = vm.state) {
@@ -191,6 +200,9 @@ fun NeedsYouScreen() {
                                     }
                                 }
                             }
+                        }
+                        if (vm.moneyWaiting.isNotEmpty()) {
+                            item { MoneyWaitingCard(vm.moneyWaiting, onPerson, Modifier.padding(horizontal = ScreenPadding)) }
                         }
                         item { UpdatedNote(s) }
                     }
@@ -298,4 +310,22 @@ private fun TextDialog(title: String, initial: String, label: String, confirm: S
         confirmButton = { TextAction(confirm, { onConfirm(text) }) },
         dismissButton = { TextAction(stringResource(R.string.action_cancel), onDismiss) },
     )
+}
+
+/** Advances and part payments he has not said OK to: shown so nobody pays or settles against memory. */
+@Composable
+private fun MoneyWaitingCard(entries: List<MoneyEntry>, onPerson: (String) -> Unit, modifier: Modifier) {
+    OttoCard(modifier) {
+        CardHeading(stringResource(R.string.money_waiting_title))
+        Text(stringResource(R.string.money_waiting_hint), style = OttoType.Note)
+        Spacer(Modifier.height(4.dp))
+        entries.forEach { e ->
+            ListRow(
+                title = e.amountText,
+                note = listOfNotNull(e.party?.name, moneyKindLabel(e.kind), Dates.day(e.date)).joinToString(" · "),
+                trailing = { MoneyStatusDot(e.status) },
+                onClick = { onPerson(e.partyId) },
+            )
+        }
+    }
 }

@@ -79,12 +79,16 @@ export interface Party {
   hasBenchPin?: boolean;
   /** Silver account, kept apart from gold. Null when the person has no silver lots. */
   silver?: Balance | null;
+  /** Receipts after a lock also come as a voice note in his language. */
+  voiceReceipts?: boolean;
 }
 
 export interface PartyDetail extends Party {
   balance: Balance;
   openLots: Lot[];
   recent: Weighing[];
+  /** A number change waiting for him to confirm, if any. */
+  numberChange?: NumberChange | null;
 }
 
 // Lots
@@ -143,6 +147,8 @@ export interface Lot {
   stones?: { gross: WeightText; stones: WeightText; net: WeightText } | null;
   /** Fine metal, each weighing at its own touch. */
   fine?: { issued: WeightText; returned: WeightText; out: WeightText };
+  /** Set when the karigar's away days push the lot past its due date: only the dates, never why. */
+  away?: LotAway | null;
 }
 
 export interface Plan {
@@ -150,6 +156,8 @@ export interface Plan {
   fitting: IsoDate;
   hallmarkFrom: IsoDate;
   dueFromKarigar: IsoDate;
+  /** How many days the plan allows for hallmarking, and where that number comes from. */
+  hallmark?: HallmarkPlan;
 }
 
 export interface LotDetail extends Lot {
@@ -251,6 +259,8 @@ export interface DecisionResult {
 
 /** GET /confirm/:token, as the running API returns it. */
 export interface ConfirmView {
+  /** The running API marks which kind of link this is; a money link returns MoneyConfirmView. */
+  subject?: "weighing";
   party: { id: string; name: string; language: Language };
   weighing: Pick<Weighing, "id" | "direction" | "kind" | "weight" | "status" | "photoUrl" | "createdAt" | "touch" | "stones" | "gross" | "net" | "fine">;
   /** `purity` is a ready label such as "22K". */
@@ -281,6 +291,9 @@ export interface SettlementLine {
   amountPaise?: number;
   amountText?: string;
   weight?: WeightText;
+  /** Set on a money line (an advance or part payment taken off), so the page can name it in his language. */
+  moneyKind?: MoneyKind;
+  date?: IsoDate;
 }
 
 export interface Settlement {
@@ -292,6 +305,8 @@ export interface Settlement {
   totalText: string;
   status: "pending" | "approved" | "questioned";
   note?: string;
+  /** Money given but not taken off: still waiting for his OK, or he said Problem. */
+  notCounted?: SettlementLine[];
 }
 
 /**
@@ -323,6 +338,8 @@ export interface Account {
   lots: Lot[];
   entries: AccountEntry[];
   settlements: Settlement[];
+  /** Advances and part payments, newest first. */
+  money?: MoneyEntry[];
 }
 
 // Board
@@ -469,4 +486,180 @@ export interface AccuracyReport {
   runAt: IsoDate | null;
   rows: AccuracyRow[];
   sample: boolean;
+}
+
+// Planner: away days and hallmarking trips
+
+export interface LotAway {
+  from: IsoDate;
+  to: IsoDate;
+  /** The day the work is now expected to be done. */
+  projected: IsoDate;
+  lateByDays: number;
+}
+
+/** A karigar's days away. Only the dates are kept, never a reason. */
+export interface AwayPeriod {
+  id: string;
+  partyId: string;
+  from: IsoDate;
+  to: IsoDate;
+  days: number;
+  /** proposed: the owner entered it and it waits for his tap. Only confirmed days count in the Planner. */
+  status: "proposed" | "confirmed" | "cancelled";
+  setBy: "karigar" | "owner";
+  createdAt: IsoDateTime;
+  confirmedAt: IsoDateTime | null;
+}
+
+export interface AwayResult {
+  away: AwayPeriod;
+  /** His open lots these days push past their due date. */
+  affected: { lotId: string; ref: string; item: string; dueDate: IsoDate | null; projected: IsoDate; lateByDays: number }[];
+  /** Replans drafted for the owner to approve. */
+  drafted: number;
+}
+
+export interface HallmarkPlan {
+  centre: string | null;
+  days: number;
+  source: "measured" | "default";
+  trips: number;
+  medianMinutes: number | null;
+}
+
+export interface HallmarkTrip {
+  id: string;
+  centre: string;
+  lot: { id: string; ref: string; item: string } | null;
+  pieces: number | null;
+  sentAt: IsoDateTime;
+  receivedAt: IsoDateTime | null;
+  turnaroundMinutes: number | null;
+  receiptPhotoUrl: string | null;
+  receiptPhotoSha256: string | null;
+}
+
+export interface CentreTurnaround {
+  centre: string;
+  /** Trips back that the median is taken over (the last 10 at most). */
+  trips: number;
+  medianMinutes: number | null;
+  days: number | null;
+  /** Three or more trips back: the Planner uses this instead of the fixed allowance. */
+  measured: boolean;
+  atCentre: number;
+  lastSentAt: IsoDateTime | null;
+  usedByPlanner: boolean;
+}
+
+export interface HallmarkCentres {
+  centres: CentreTurnaround[];
+  planner: HallmarkPlan;
+  fallbackDays: number;
+  minTrips: number;
+  lastTrips: number;
+}
+
+// Money given outside the settlement: advances and part payments, signed like a weighing.
+
+export type MoneyKind = "advance" | "part_payment";
+export type MoneyStatus = "pending" | "locked" | "disputed";
+
+/** GET /money, POST /money, and `money` on the karigar's account. Amounts are integer paise. */
+export interface MoneyEntry {
+  id: string;
+  partyId: string;
+  party?: { id: string; name: string };
+  kind: MoneyKind;
+  amountPaise: number;
+  amountText: string;
+  /** The day the money changed hands. */
+  date: IsoDate;
+  note: string | null;
+  status: MoneyStatus;
+  disputeNote?: string | null;
+  confirmations: Confirmation[];
+  createdAt: IsoDateTime;
+  lockedAt?: IsoDateTime | null;
+  /** POST /money with a clientId already used returns the first entry. */
+  replayed?: boolean;
+}
+
+export interface NewMoneyEntry {
+  partyId: string;
+  kind: MoneyKind;
+  amountPaise: number;
+  date?: IsoDate;
+  note?: string;
+  clientId?: string;
+}
+
+/** One money line in a settlement: always a deduction, so `amountText` carries a minus. */
+export interface MoneyLine {
+  id: string;
+  kind: MoneyKind;
+  date: IsoDate;
+  amountPaise: number;
+  amountText: string;
+  label: string;
+}
+
+/** GET /settlements/preview?partyId=: the settlement as it would be drafted now. Saves nothing. */
+export interface SettlementPreview {
+  party: { id: string; name: string };
+  lines: { ref: string; item: string; issued: WeightText; piece: WeightText; scrap: WeightText; labour: string }[];
+  labour: string;
+  labourPaise: number;
+  money: { lines: MoneyLine[]; deductedPaise: number; deducted: string; waiting: MoneyLine[]; disputed: MoneyLine[] };
+  netPaise: number;
+  net: string;
+  saved: WeightText;
+  over: WeightText;
+  wastageIsWage: boolean;
+}
+
+/** GET /confirm/:token when the link is for money he was given. */
+export interface MoneyConfirmView {
+  subject: "money";
+  party: { id: string; name: string; language: Language };
+  money: { id: string; kind: MoneyKind; amountPaise: number; amountText: string; date: IsoDate; note: string | null; status: MoneyStatus; createdAt: IsoDateTime };
+  workshop: { name: string };
+  accountUrl?: string;
+}
+
+/** GET /bench/:workshopId/money. */
+export interface BenchMoney {
+  moneyId: string;
+  party: { id: string; name: string; hasPin: boolean };
+  kind: MoneyKind;
+  amountPaise: number;
+  amountText: string;
+  date: IsoDate;
+}
+
+// A WhatsApp number change, signed by both sides.
+
+export type NumberChangeStatus = "pending" | "confirmed" | "refused" | "forced" | "cancelled";
+
+/** The owner's view: both numbers in full. */
+export interface NumberChange {
+  id: string;
+  partyId: string;
+  from: string | null;
+  to: string | null;
+  status: NumberChangeStatus;
+  via: string | null;
+  reason: string | null;
+  createdAt: IsoDateTime;
+  decidedAt: IsoDateTime | null;
+}
+
+/** GET /bench/:workshopId/numbers: numbers masked to the last four digits. */
+export interface BenchNumber {
+  numberChangeId: string;
+  party: { id: string; name: string; hasPin: boolean };
+  from: string;
+  to: string;
+  createdAt: IsoDateTime;
 }

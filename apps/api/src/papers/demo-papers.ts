@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Tx } from '../db/db.module.js';
-import { hallmarkTrips, huids, workshopPaperSettings } from '../db/schema.js';
+import { hallmarkWeights, huids, workshopPaperSettings } from '../db/schema.js';
 import type { EventsService } from '../events/events.service.js';
 import type { FileStore } from '../storage/storage.js';
 
@@ -35,11 +35,11 @@ export async function seedPaperSamples(tx: Tx, events: EventsService, files: Fil
   });
 
   const lotId = 'lot_demo_3';
-  const tripId = 'hmt_demo_1';
+  const tripId = 'hmw_demo_1';
   const centre = 'Sample Hallmarking Centre';
-  await tx.insert(hallmarkTrips).values({ id: tripId, workshopId, lotId, centre, metal: 'gold', purityPpt: 916, pieces: 4, sentMg: 57_300, sentOn: today, backMg: 57_290, backOn: today, challanNumber: 'SGW/DC/HM/0001', status: 'back', createdBy: ownerId });
-  await events.append(tx, workshopId, { type: 'hallmark.sent', lotId, data: { tripId, centre, metal: 'gold', purityPpt: 916, pieces: 4, weight: '57.300', sentOn: today, challanNumber: 'SGW/DC/HM/0001', ewayLevel: 'below', by: ownerId } });
-  await events.append(tx, workshopId, { type: 'hallmark.back', lotId, data: { tripId, centre, sent: '57.300', back: '57.290', kept: '0.010', backOn: today, by: ownerId } });
+  await tx.insert(hallmarkWeights).values({ id: tripId, workshopId, lotId, centre, metal: 'gold', purityPpt: 916, pieces: 4, sentMg: 57_300, sentOn: today, backMg: 57_290, backOn: today, challanNumber: 'SGW/DC/HM/0001', status: 'back', createdBy: ownerId });
+  await events.append(tx, workshopId, { type: 'hallmark.weighed_out', lotId, data: { tripId, centre, metal: 'gold', purityPpt: 916, pieces: 4, weight: '57.300', sentOn: today, challanNumber: 'SGW/DC/HM/0001', ewayLevel: 'below', by: ownerId } });
+  await events.append(tx, workshopId, { type: 'hallmark.weighed_back', lotId, data: { tripId, centre, sent: '57.300', back: '57.290', kept: '0.010', backOn: today, by: ownerId } });
 
   const receipt = sampleReceipt(DEMO_HUIDS);
   const receiptKey = `${workshopId}/huid-receipts/hui_demo_receipt.svg`;

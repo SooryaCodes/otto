@@ -9,7 +9,7 @@ CREATE TABLE "workshop_paper_settings" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "hallmark_trips" (
+CREATE TABLE "hallmark_weights" (
 	"id" text PRIMARY KEY NOT NULL,
 	"workshop_id" text NOT NULL,
 	"lot_id" text,
@@ -49,11 +49,11 @@ CREATE TABLE "huids" (
 );
 --> statement-breakpoint
 ALTER TABLE "workshop_paper_settings" ADD CONSTRAINT "workshop_paper_settings_workshop_id_workshops_id_fk" FOREIGN KEY ("workshop_id") REFERENCES "public"."workshops"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "hallmark_trips" ADD CONSTRAINT "hallmark_trips_workshop_id_workshops_id_fk" FOREIGN KEY ("workshop_id") REFERENCES "public"."workshops"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "hallmark_trips" ADD CONSTRAINT "hallmark_trips_lot_id_lots_id_fk" FOREIGN KEY ("lot_id") REFERENCES "public"."lots"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "hallmark_weights" ADD CONSTRAINT "hallmark_weights_workshop_id_workshops_id_fk" FOREIGN KEY ("workshop_id") REFERENCES "public"."workshops"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "hallmark_weights" ADD CONSTRAINT "hallmark_weights_lot_id_lots_id_fk" FOREIGN KEY ("lot_id") REFERENCES "public"."lots"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "huids" ADD CONSTRAINT "huids_workshop_id_workshops_id_fk" FOREIGN KEY ("workshop_id") REFERENCES "public"."workshops"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "huids" ADD CONSTRAINT "huids_lot_id_lots_id_fk" FOREIGN KEY ("lot_id") REFERENCES "public"."lots"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "huids" ADD CONSTRAINT "huids_trip_id_hallmark_trips_id_fk" FOREIGN KEY ("trip_id") REFERENCES "public"."hallmark_trips"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "huids" ADD CONSTRAINT "huids_trip_id_hallmark_weights_id_fk" FOREIGN KEY ("trip_id") REFERENCES "public"."hallmark_weights"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "huids_workshop_huid" ON "huids" USING btree ("workshop_id","huid");--> statement-breakpoint
 CREATE INDEX "huids_lot" ON "huids" USING btree ("lot_id");--> statement-breakpoint
-CREATE INDEX "hallmark_trips_workshop" ON "hallmark_trips" USING btree ("workshop_id","status");
+CREATE INDEX "hallmark_weights_workshop" ON "hallmark_weights" USING btree ("workshop_id","status");

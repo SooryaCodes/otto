@@ -19,6 +19,8 @@ const nextConfig: NextConfig = {
   // Do not let `next dev` write AGENTS.md; the README carries the same note.
   agentRules: false,
   poweredByHeader: false,
+  // A phone photo of a hallmarking receipt is often over the 1 MB default; the API takes up to 8 MB.
+  experimental: { serverActions: { bodySizeLimit: "8mb" } },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
