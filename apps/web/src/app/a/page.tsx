@@ -2,7 +2,9 @@ import { Download, Lock } from "lucide-react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { decideSettlement, shareRecord, stopSharing } from "@/app/actions";
+import { Art } from "@/components/otto/art";
 import { Dual, dualInline } from "@/components/otto/dual";
+import { EmptyState } from "@/components/otto/empty-state";
 import { Grams } from "@/components/otto/grams";
 import { LangSwitcher } from "@/components/otto/lang-switcher";
 import { Money } from "@/components/otto/money";
@@ -37,7 +39,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
     const invalid = !res || (res.error instanceof ApiError && res.error.status < 500 && res.error.code !== "NETWORK");
     return (
       <main lang={locale} className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center gap-4 px-5 text-center">
-        <Lock className="size-7 text-gold" aria-hidden />
+        <Art name="bead" preload />
         <p className="text-lg font-medium">{invalid ? c("linkInvalid") : c("tryAgain")}</p>
       </main>
     );
@@ -123,7 +125,11 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
             ))}
           </ul>
         </Section>
-      ) : null}
+      ) : (
+        <EmptyState art="chai" compact className="mt-8">
+          {t("nothingWaiting")}
+        </EmptyState>
+      )}
 
       <Section id="lots" title={t("openLots")}>
         {openLots.length === 0 ? (

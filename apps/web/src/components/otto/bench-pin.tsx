@@ -6,6 +6,7 @@ import { useActionState, useState } from "react";
 import { benchDecide, type BenchState } from "@/app/actions";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./avatar";
+import { EmptyState } from "./empty-state";
 
 export interface BenchItem {
   weighingId: string;
@@ -121,7 +122,11 @@ export function BenchPin({
         <Avatar name={name} id={partyId} className="size-14 text-xl" />
         <h1 className="mt-4 font-serif text-[28px] leading-tight">{labels.waiting}</h1>
       </div>
-      {items.length === 0 ? <p className="mt-6 rounded-[20px] bg-surface p-6 text-center text-ink-2">{labels.nothingWaiting}</p> : null}
+      {items.length === 0 ? (
+        <EmptyState art="chai" className="mt-6">
+          {labels.nothingWaiting}
+        </EmptyState>
+      ) : null}
       {state?.error && state.error !== "BAD_PIN" ? <p className="mt-4 text-center text-bad">{labels.tryAgain}</p> : null}
       <ul className="mt-6 space-y-4">
         {items.map((item) => {

@@ -5,6 +5,7 @@ import { approveDraft, rejectDraft } from "@/app/actions";
 import { ApiProblem } from "@/components/otto/api-problem";
 import { Disclosure } from "@/components/otto/disclosure";
 import { DraftActions } from "@/components/otto/draft-actions";
+import { EmptyState } from "@/components/otto/empty-state";
 import { Simulated } from "@/components/otto/simulated";
 import { Status } from "@/components/otto/status";
 import type { AgentAction } from "@/lib/api";
@@ -37,7 +38,7 @@ export default async function ApprovalsPage({ searchParams }: PageProps<"/approv
       {current ? (
         <Draft action={current} />
       ) : (
-        <p className="rounded-[20px] bg-surface p-6 text-ink-2">Nothing is waiting. Otto AI will ask when it needs you.</p>
+        <EmptyState art="slips">Nothing is waiting. Otto AI will ask when it needs you.</EmptyState>
       )}
 
       {next.length > 0 ? (

@@ -6,6 +6,7 @@ import { formatDay, goldTone, gramsNumber } from "@/lib/format";
 import { agentKindLabel, riskLabel, riskTone, verdictLabel } from "@/lib/labels";
 import { Avatar } from "./avatar";
 import { Disclosure } from "./disclosure";
+import { EmptyState } from "./empty-state";
 import { Grams } from "./grams";
 import { Money } from "./money";
 import { Simulated } from "./simulated";
@@ -93,7 +94,9 @@ export function BoardView({ board, drafts = [], today }: { board: Board; drafts?
           </Link>
         </div>
         {needs.length === 0 ? (
-          <p className="rounded-[20px] bg-surface p-6 text-ink-2">Nothing needs you right now.</p>
+          <EmptyState art={rows.length > 0 ? "chai" : undefined} compact>
+            Nothing needs you right now.
+          </EmptyState>
         ) : (
           <ul className={needs.length === 1 ? "grid gap-4" : needs.length === 2 ? "grid gap-4 md:grid-cols-2" : "grid gap-4 md:grid-cols-3"}>
             {needs.map((n) => (
@@ -117,7 +120,12 @@ export function BoardView({ board, drafts = [], today }: { board: Board; drafts?
           Karigars
         </h2>
         <div className="rounded-[20px] bg-surface p-2 sm:p-3">
-          <div className="hidden grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.9fr)] gap-4 px-3 pt-2 pb-1 text-sm text-ink-2 md:grid">
+          {rows.length === 0 ? (
+            <EmptyState art="scale-rest" bare>
+              No gold is out yet. Karigars show here once gold is given.
+            </EmptyState>
+          ) : null}
+          <div className={rows.length === 0 ? "hidden" : "hidden grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.9fr)] gap-4 px-3 pt-2 pb-1 text-sm text-ink-2 md:grid"}>
             <span>Karigar</span>
             <span className="text-right">Gold held</span>
             <span>Next due</span>
