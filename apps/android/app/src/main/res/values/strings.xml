@@ -372,4 +372,30 @@
     <string name="trip_turnaround_h">%1$s h</string>
     <string name="plan_hallmark_measured">Hallmarking %1$s days, measured at %2$s over %3$s trips.</string>
     <string name="plan_hallmark_default">Hallmarking %1$s days, the fixed allowance until a centre has 3 trips back.</string>
+    <!-- Papers: the Kerala e-way warning and HUIDs from the hallmarking receipt. -->
+    <string name="eway_needed">E-way bill needed</string>
+    <string name="eway_total">%1$s g at your rate for today, GST included. Kerala needs an e-way bill from ₹10 lakh.</string>
+    <string name="eway_part_a">Part A for the e-way bill portal</string>
+    <string name="eway_part_a_note">Only Part A is needed in Kerala. Enter it on the portal before the gold moves. A CA should check it.</string>
+    <string name="eway_fill_in">Fill in</string>
+    <string name="eway_save_anyway">Save anyway</string>
+    <string name="eway_do_not_save">Do not save</string>
+    <string name="huid_title">HUIDs</string>
+    <string name="huid_none">No HUIDs yet. Add them from the hallmarking receipt.</string>
+    <string name="huid_add">Add HUID from the receipt</string>
+    <string name="huid_code">HUID</string>
+    <string name="huid_code_bad">Six letters or digits, like AB12CD</string>
+    <string name="huid_weight">Net weight (g)</string>
+    <string name="huid_weight_bad">Three decimals, like 14.320</string>
+    <string name="huid_article">What it is</string>
+    <string name="huid_centre">Hallmarking centre</string>
+    <string name="huid_photo">Photo of the receipt</string>
+    <string name="huid_photo_retake">Take the photo again</string>
+    <string name="huid_photo_taken">Receipt photo taken</string>
+    <string name="huid_photo_title">Photograph the receipt</string>
+    <string name="huid_save">Save HUID</string>
+    <string name="huid_status_in_stock">In stock</string>
+    <string name="huid_status_sold">Sold</string>
+    <string name="huid_status_melted">Melted</string>
+    <string name="huid_status_returned">Returned</string>
 </resources>

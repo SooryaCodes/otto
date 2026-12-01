@@ -15,6 +15,10 @@ import com.zevoralabs.otto.data.model.Direction
 import com.zevoralabs.otto.data.model.ItemType
 import com.zevoralabs.otto.data.model.Kind
 import com.zevoralabs.otto.data.model.Lot
+import com.zevoralabs.otto.data.papers.EwayItem
+import com.zevoralabs.otto.data.papers.EwayRequest
+import com.zevoralabs.otto.data.papers.EwayResult
+import com.zevoralabs.otto.ui.format.ReadingWeight
 import com.zevoralabs.otto.ui.format.Carats
 import com.zevoralabs.otto.ui.format.TouchText
 import com.zevoralabs.otto.ui.components.LoadState
@@ -23,6 +27,7 @@ import com.zevoralabs.otto.ui.components.load
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import java.io.File
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -54,6 +59,8 @@ sealed interface WeighStage {
     /** Photographing the touch testing slip. */
     data object SlipCamera : WeighStage
     data object Sending : WeighStage
+    /** Kerala's e-way limit is reached: the owner decides before anything is saved. */
+    data class EwayWarning(val result: EwayResult) : WeighStage
     /** Showing the result of the weighing saved under [clientId]. */
     data class Result(val clientId: String, val usedDemoReading: Boolean, val refusedReason: String?) : WeighStage
 }
@@ -172,10 +179,57 @@ class WeighViewModel(private val container: AppContainer, initialLotId: String?)
                 stoneCount = if (asksStones) stoneCountText.trim().toIntOrNull() else null,
                 stoneCarats = if (asksStones) Carats.normalize(stoneCaratsText) else null,
             )
-            val result = withContext(Dispatchers.IO) { repo.submitWeighing(item) }
-            Log.i(TAG, "Submit result: ${result.javaClass.simpleName}")
-            stage = WeighStage.Result(clientId, usedDemo, (result as? SubmitResult.Refused)?.reason)
+            // Gold given out or delivered: check Kerala's e-way limit before saving (Otto warns, the owner decides).
+            val warning = if (step == WeighStep.GIVE || step == WeighStep.DELIVER) ewayWarning(lot.id, phoneReading) else null
+            if (warning != null) {
+                pending = item to usedDemo
+                stage = WeighStage.EwayWarning(warning)
+                return@launch
+            }
+            submit(item, usedDemo)
         }
+    }
+
+    private var pending: Pair<QueuedWeighing, Boolean>? = null
+
+    /**
+     * The API's e-way check for this weight. Null when no warning is needed, or when it cannot be
+     * checked right now (offline, no rate): the weighing is then saved as before and the Papers page
+     * can check the trip later.
+     */
+    private suspend fun ewayWarning(lotId: String, reading: String): EwayResult? {
+        val weight = ReadingWeight.forCheck(reading) ?: return null
+        val purpose = if (step == WeighStep.DELIVER) EwayRequest.DELIVERY else EwayRequest.ISSUE
+        return try {
+            withTimeout(EWAY_TIMEOUT_MS) {
+                withContext(Dispatchers.IO) { container.papersApi().checkEway(EwayRequest(purpose, listOf(EwayItem(lotId, weight)))) }
+            }.takeIf { it.warn }
+        } catch (e: Exception) {
+            Log.i(TAG, "E-way check skipped: ${e.javaClass.simpleName}")
+            null
+        }
+    }
+
+    /** The owner saw the e-way warning and saves the weighing anyway. */
+    fun saveAnyway() {
+        val (item, usedDemo) = pending ?: return
+        pending = null
+        stage = WeighStage.Sending
+        viewModelScope.launch { submit(item, usedDemo) }
+    }
+
+    /** The owner stops after the e-way warning: nothing is saved and the photo is dropped. */
+    fun cancelAfterWarning() {
+        val (item, _) = pending ?: return
+        pending = null
+        viewModelScope.launch(Dispatchers.IO) { File(item.photoPath).delete() }
+        stage = WeighStage.Choose
+    }
+
+    private suspend fun submit(item: QueuedWeighing, usedDemo: Boolean) {
+        val result = withContext(Dispatchers.IO) { repo.submitWeighing(item) }
+        Log.i(TAG, "Submit result: ${result.javaClass.simpleName}")
+        stage = WeighStage.Result(item.clientId, usedDemo, (result as? SubmitResult.Refused)?.reason)
     }
 
     override fun onCleared() {
@@ -184,5 +238,6 @@ class WeighViewModel(private val container: AppContainer, initialLotId: String?)
 
     private companion object {
         const val TAG = "OttoWeigh"
+        const val EWAY_TIMEOUT_MS = 6_000L
     }
 }

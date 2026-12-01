@@ -366,4 +366,30 @@
     <string name="trip_turnaround_h">%1$s ঘ</string>
     <string name="plan_hallmark_measured">হলমার্কিং %1$s দিন, %2$s এ %3$s বারের মাপে।</string>
     <string name="plan_hallmark_default">হলমার্কিং %1$s দিন, নির্দিষ্ট সময়, যতক্ষণ না কোনো সেন্টার থেকে 3 বার ফেরত আসে।</string>
+    <!-- Papers: the Kerala e-way warning and HUIDs from the hallmarking receipt (draft until a native speaker from the trade checks it). -->
+    <string name="eway_needed">ই-ওয়ে বিল লাগবে</string>
+    <string name="eway_total">আজকের আপনার দরে %1$s g, GST সহ। কেরালায় ₹10 লাখ থেকে ই-ওয়ে বিল লাগে।</string>
+    <string name="eway_part_a">ই-ওয়ে বিল পোর্টালের জন্য পার্ট A</string>
+    <string name="eway_part_a_note">কেরালায় শুধু পার্ট A লাগে। সোনা রওনা হওয়ার আগে পোর্টালে দিন। CA-কে দিয়ে দেখিয়ে নিন।</string>
+    <string name="eway_fill_in">পূরণ করুন</string>
+    <string name="eway_save_anyway">তবুও সেভ করুন</string>
+    <string name="eway_do_not_save">সেভ করবেন না</string>
+    <string name="huid_title">HUID</string>
+    <string name="huid_none">এখনও কোনো HUID নেই। হলমার্কিং রসিদ থেকে যোগ করুন।</string>
+    <string name="huid_add">রসিদ থেকে HUID যোগ করুন</string>
+    <string name="huid_code">HUID</string>
+    <string name="huid_code_bad">ছয়টি অক্ষর বা সংখ্যা, যেমন AB12CD</string>
+    <string name="huid_weight">নেট ওজন (g)</string>
+    <string name="huid_weight_bad">তিন দশমিক, যেমন 14.320</string>
+    <string name="huid_article">কী জিনিস</string>
+    <string name="huid_centre">হলমার্কিং সেন্টার</string>
+    <string name="huid_photo">রসিদের ছবি</string>
+    <string name="huid_photo_retake">আবার ছবি তুলুন</string>
+    <string name="huid_photo_taken">রসিদের ছবি তোলা হয়েছে</string>
+    <string name="huid_photo_title">রসিদের ছবি তুলুন</string>
+    <string name="huid_save">HUID সেভ করুন</string>
+    <string name="huid_status_in_stock">স্টকে</string>
+    <string name="huid_status_sold">বিক্রি হয়েছে</string>
+    <string name="huid_status_melted">গলানো হয়েছে</string>
+    <string name="huid_status_returned">ফেরত এসেছে</string>
 </resources>

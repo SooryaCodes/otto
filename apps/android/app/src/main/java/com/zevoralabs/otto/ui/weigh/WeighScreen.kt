@@ -62,6 +62,7 @@ import com.zevoralabs.otto.ui.components.WeighingStatus
 import com.zevoralabs.otto.ui.components.WeighingThumb
 import com.zevoralabs.otto.ui.components.lotTitle
 import com.zevoralabs.otto.ui.nav.LocalContainer
+import com.zevoralabs.otto.ui.papers.EwayWarningStage
 import com.zevoralabs.otto.ui.theme.OttoColors
 import com.zevoralabs.otto.ui.theme.OttoShapes
 import com.zevoralabs.otto.ui.theme.OttoType
@@ -86,6 +87,10 @@ fun WeighScreen(initialLotId: String?, onClose: () -> Unit) {
             CameraStage(vm.reader, stringResource(R.string.touch_slip_title), vm::backToChoose, vm::onSlipCaptured)
         }
         WeighStage.Sending -> SendingStage()
+        is WeighStage.EwayWarning -> {
+            BackHandler(onBack = vm::cancelAfterWarning)
+            EwayWarningStage(stage.result, onSaveAnyway = vm::saveAnyway, onCancel = vm::cancelAfterWarning)
+        }
         is WeighStage.Result -> {
             BackHandler(onBack = onClose)
             ResultStage(vm, stage, onClose)

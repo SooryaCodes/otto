@@ -20,6 +20,7 @@ import { MoneyModule, MoneyService } from '../money/money.js';
 import { NumberChangeService } from '../parties/number-change.js';
 import { PartiesModule } from '../parties/parties.js';
 import { draftTouchAlert } from '../touch/touch-views.js';
+import { seedPaperSamples } from '../papers/demo-papers.js';
 
 export const DEMO_WORKSHOP_ID = 'ws_demo';
 
@@ -317,6 +318,7 @@ export class DemoService {
     const to = addDays(today, 9);
     await tx.insert(s.awayPeriods).values({ id: 'awy_demo_biswajit', workshopId: w, partyId: 'pty_demo_biswajit', fromDate: from, toDate: to, status: 'confirmed', setBy: 'karigar', createdBy: 'pty_demo_biswajit', confirmedAt: new Date() });
     await this.events.append(tx, w, { type: 'away.set', data: { awayId: 'awy_demo_biswajit', partyId: 'pty_demo_biswajit', from, to, by: 'karigar' } });
+    await seedPaperSamples(tx, this.events, this.files, w, ownerId, today);
   }
 }
 

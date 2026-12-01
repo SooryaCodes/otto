@@ -366,4 +366,30 @@
     <string name="trip_turnaround_h">%1$s घं</string>
     <string name="plan_hallmark_measured">हॉलमार्किंग %1$s दिन, %2$s पर %3$s बार से मापा गया।</string>
     <string name="plan_hallmark_default">हॉलमार्किंग %1$s दिन, तय समय, जब तक किसी सेंटर से 3 बार वापसी न हो।</string>
+    <!-- Papers: the Kerala e-way warning and HUIDs from the hallmarking receipt (draft until a native speaker from the trade checks it). -->
+    <string name="eway_needed">ई-वे बिल चाहिए</string>
+    <string name="eway_total">आज के आपके भाव पर %1$s g, GST मिलाकर। केरल में ₹10 लाख से ई-वे बिल चाहिए।</string>
+    <string name="eway_part_a">ई-वे बिल पोर्टल के लिए पार्ट A</string>
+    <string name="eway_part_a_note">केरल में सिर्फ़ पार्ट A चाहिए। सोना चलने से पहले पोर्टल पर भरें। CA से जँचवाएँ।</string>
+    <string name="eway_fill_in">भरें</string>
+    <string name="eway_save_anyway">फिर भी सहेजें</string>
+    <string name="eway_do_not_save">न सहेजें</string>
+    <string name="huid_title">HUID</string>
+    <string name="huid_none">अभी कोई HUID नहीं। हॉलमार्किंग रसीद से जोड़ें।</string>
+    <string name="huid_add">रसीद से HUID जोड़ें</string>
+    <string name="huid_code">HUID</string>
+    <string name="huid_code_bad">छह अक्षर या अंक, जैसे AB12CD</string>
+    <string name="huid_weight">नेट वज़न (g)</string>
+    <string name="huid_weight_bad">तीन दशमलव, जैसे 14.320</string>
+    <string name="huid_article">क्या है</string>
+    <string name="huid_centre">हॉलमार्किंग सेंटर</string>
+    <string name="huid_photo">रसीद की फ़ोटो</string>
+    <string name="huid_photo_retake">फ़ोटो फिर से लें</string>
+    <string name="huid_photo_taken">रसीद की फ़ोटो ले ली</string>
+    <string name="huid_photo_title">रसीद की फ़ोटो लें</string>
+    <string name="huid_save">HUID सहेजें</string>
+    <string name="huid_status_in_stock">स्टॉक में</string>
+    <string name="huid_status_sold">बिक गया</string>
+    <string name="huid_status_melted">गलाया गया</string>
+    <string name="huid_status_returned">वापस आया</string>
 </resources>

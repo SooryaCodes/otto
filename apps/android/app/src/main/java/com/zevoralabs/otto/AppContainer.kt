@@ -11,6 +11,9 @@ import com.zevoralabs.otto.data.api.RetrofitOttoApi
 import com.zevoralabs.otto.data.fake.FakeOttoApi
 import com.zevoralabs.otto.data.local.OttoDatabase
 import com.zevoralabs.otto.data.model.Weighing
+import com.zevoralabs.otto.data.papers.FakePapersApi
+import com.zevoralabs.otto.data.papers.PapersApi
+import com.zevoralabs.otto.data.papers.RetrofitPapersApi
 import com.zevoralabs.otto.data.queue.RoomQueueStore
 import com.zevoralabs.otto.data.queue.SendWeighingsWorker
 import com.zevoralabs.otto.data.queue.WeighingQueue
@@ -85,4 +88,17 @@ class AppContainer(context: Context) {
     )
 
     fun newScaleReader(): ScaleTextReader = ScaleTextReader()
+
+    // Papers: the e-way check and HUIDs (their own client, so OttoApi stays as it is).
+
+    @Volatile private var fakePapers: FakePapersApi? = null
+    @Volatile private var realPapers: Pair<String, PapersApi>? = null
+
+    /** The papers endpoints for this moment, from the same source as [api]. */
+    fun papersApi(): PapersApi {
+        val s = settings.current
+        if (s.useFake) return fakePapers ?: FakePapersApi(lot = { id -> fakeApi().lot(id) }).also { fakePapers = it }
+        realPapers?.let { (url, api) -> if (url == s.baseUrl) return api }
+        return RetrofitPapersApi.create(baseUrl = s.baseUrl, token = { settings.current.token }).also { realPapers = s.baseUrl to it }
+    }
 }

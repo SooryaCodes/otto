@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ApiProblem } from "@/components/otto/api-problem";
+import { EvidencePdfLink, LotPapers } from "@/components/otto/lot-papers";
 import { Grams } from "@/components/otto/grams";
 import { Replay } from "@/components/otto/replay";
 import { ScalePhoto } from "@/components/otto/scale-photo";
@@ -17,7 +18,7 @@ import { orLogin, ownerApi } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Lot" };
 
-export default async function LotPage({ params }: PageProps<"/lots/[id]">) {
+export default async function LotPage({ params, searchParams }: PageProps<"/lots/[id]">) {
   const { id } = await params;
   const path = `/lots/${id}`;
   const api = await ownerApi(path);
@@ -113,6 +114,7 @@ export default async function LotPage({ params }: PageProps<"/lots/[id]">) {
       </div>
 
       {trips.ok ? <LotTrips lotId={lot.id} trips={trips.data} /> : null}
+      <LotPapers lot={lot} sp={await searchParams} />
 
       <Replay events={chain.events} server={chain.verify} />
 
@@ -127,6 +129,8 @@ export default async function LotPage({ params }: PageProps<"/lots/[id]">) {
           <span className="block text-sm text-ink-2">The lot, its photo hashes and its chain, with a SHA-256 anyone can check.</span>
         </span>
       </a>
+
+      <EvidencePdfLink lotId={lot.id} />
     </div>
   );
 }

@@ -21,7 +21,7 @@ export interface BillLine {
 }
 
 export interface PaperData {
-  kind: 'labour_bill' | 'challan';
+  kind: 'labour_bill' | 'challan' | 'sale_bill';
   title: string;
   copy: string;
   number: string;
@@ -40,7 +40,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const CSS = `
 @page { size: A4; margin: 0 }
 * { box-sizing: border-box }
-body { margin: 0; font-family: Geist, Inter, system-ui, sans-serif; color: #1E1710; font-size: 9.5pt; line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact }
+body { margin: 0; font-family: Geist, Inter, 'Noto Sans', 'Noto Sans Malayalam', 'Noto Sans Devanagari', 'Noto Sans Bengali', 'Noto Sans Tamil', system-ui, sans-serif; color: #1E1710; font-size: 9.5pt; line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact }
 .page { width: 210mm; height: 297mm; padding: 14mm; position: relative; overflow: hidden }
 .mono { font-family: 'Geist Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums }
 .muted { color: #6E655A }

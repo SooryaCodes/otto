@@ -1,6 +1,6 @@
 "use client";
 
-import { Inbox, Package, Stamp, Sun, Tablet } from "lucide-react";
+import { FileText, Inbox, Package, Stamp, Sun, Tablet } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,7 @@ const ITEMS = [
   { href: "/approvals", label: "Otto AI", icon: Inbox },
   { href: "/bench", label: "Bench", icon: Tablet },
   { href: "/hallmarking", label: "Hallmarking", icon: Stamp },
+  { href: "/papers", label: "Papers", icon: FileText },
 ] as const;
 
 /** The owner's nav: plain rows, the active one filled with the surface colour. */

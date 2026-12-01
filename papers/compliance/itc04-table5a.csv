@@ -1,0 +1,4 @@
+GSTIN of Job Worker(JW),State (in case of unregistered JW),Original Challan Number issued by Principal,Original Challan Date issued by Principal (dd-mm-yyyy),Challan Number issued by Job worker,Challan Date issued by worker (dd-mm-yyyy),Nature of Job Work done,Description of Goods,Unique Quantity Code (UQC),Quantity,Losses and wastes: Unique Quantity Code (UQC),Losses and wastes: Quantity,Action
+,32-Kerala,JW/L3/1,01-12-2026,,,Making Plain bangles,22K 916 Plain bangles,GMS,57.30,,,Add
+,32-Kerala,JW/L3/1,01-12-2026,,,Making Plain bangles,"22K 916 Plain bangles, scrap back",GMS,1.42,GMS,0.36,Add
+,32-Kerala,JW/L5/1,01-12-2026,,,Making Kundan necklace,"22K 916 Kundan necklace, net of 6.000 g stones",GMS,39.40,,,Add
