@@ -42,6 +42,18 @@ export const envSchema = z
     WHATSAPP_APP_SECRET: z.string().optional(),
     WHATSAPP_TEMPLATE_CONFIRM: z.string().default('otto_confirm_weighing'),
     WHATSAPP_GRAPH_VERSION: z.string().default('v23.0'),
+    /**
+     * WhatsApp prices before GST, in paise per 1,000 messages (11,500 is ₹0.115 a message), so costs stay integers.
+     * India utility rate from 1 Oct 2026: Meta's pricing page
+     * (https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing) and Free Press Journal,
+     * 30 Sep 2026 (https://www.freepressjournal.in/tech/how-much-does-india-have-to-pay-for-whatsapp-messages-from-october-1).
+     * We have not read Meta's own India rate row; check it before billing anyone. Service messages are free for the
+     * first 1,000 a month per business number, then charged at the service rate. GST is 18% on top.
+     */
+    WHATSAPP_UTILITY_PAISE_PER_1000: z.coerce.number().int().min(0).default(11_500),
+    WHATSAPP_SERVICE_PAISE_PER_1000: z.coerce.number().int().min(0).default(11_500),
+    WHATSAPP_SERVICE_FREE_PER_MONTH: z.coerce.number().int().min(0).default(1000),
+    WHATSAPP_GST_BP: z.coerce.number().int().min(0).default(1800),
 
     AGENT_DRIVER: z.enum(['lyzr', 'simulated']).default('simulated'),
     LYZR_API_KEY: z.string().optional(),

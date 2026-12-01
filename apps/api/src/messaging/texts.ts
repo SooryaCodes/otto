@@ -117,3 +117,126 @@ const termsChanged: Record<Lang, (ws: string, lines: string) => string> = {
 export function termsChangedText(lang: Lang, workshop: string, lines: string[]): string {
   return termsChanged[lang](workshop, lines.join('\n'));
 }
+
+// Trust: notice, opt-in, guardian, complaints. Button titles stay within WhatsApp's 20 characters.
+
+export const BUTTONS: Record<Lang, { read: string; agree: string; refuse: string; yes: string; no: string }> = {
+  en: { read: 'I have read this', agree: 'I agree', refuse: 'I do not agree', yes: 'Yes', no: 'No' },
+  ml: { read: 'വായിച്ചു', agree: 'സമ്മതം', refuse: 'സമ്മതമല്ല', yes: 'അതെ', no: 'വേണ്ട' },
+  hi: { read: 'पढ़ लिया', agree: 'सहमत हूँ', refuse: 'सहमत नहीं', yes: 'हाँ', no: 'नहीं' },
+  bn: { read: 'পড়েছি', agree: 'রাজি', refuse: 'রাজি নই', yes: 'হ্যাঁ', no: 'না' },
+  ta: { read: 'படித்தேன்', agree: 'ஒப்புகிறேன்', refuse: 'ஒப்பவில்லை', yes: 'ஆம்', no: 'வேண்டாம்' },
+};
+
+const guardianAsk: Record<Lang, (link: string) => string> = {
+  en: (l) => `Tap a button to answer. The privacy notice and these words: ${l}`,
+  ml: (l) => `മറുപടിക്ക് ഒരു ബട്ടൺ അമർത്തുക. സ്വകാര്യതാ അറിയിപ്പും ഈ വാക്കുകളും: ${l}`,
+  hi: (l) => `जवाब के लिए एक बटन दबाएँ। गोपनीयता सूचना और ये शब्द: ${l}`,
+  bn: (l) => `উত্তর দিতে একটি বোতাম টিপুন। গোপনীয়তার নোটিশ আর এই কথাগুলো: ${l}`,
+  ta: (l) => `பதில் தர ஒரு பொத்தானை அழுத்தவும். தனியுரிமை அறிவிப்பும் இந்த வார்த்தைகளும்: ${l}`,
+};
+
+/** To a minor's guardian: the consent words exactly, then how to answer. */
+export function guardianRequestText(lang: Lang, words: string, link: string): string {
+  return `${words}\n${guardianAsk[lang](link)}`;
+}
+
+const gateBlocked: Record<Lang, Record<'GUARDIAN_PENDING' | 'GUARDIAN_REFUSED', string>> = {
+  en: { GUARDIAN_PENDING: 'Your guardian has not said OK yet, so nothing can be locked. The workshop has asked them.', GUARDIAN_REFUSED: 'Your guardian said no, so nothing can be locked. Please talk to the workshop.' },
+  ml: { GUARDIAN_PENDING: 'നിങ്ങളുടെ രക്ഷിതാവ് ഇതുവരെ സമ്മതം നൽകിയിട്ടില്ല, അതിനാൽ ഒന്നും ലോക്ക് ആകില്ല. വർക്ക്ഷോപ്പ് അവരോട് ചോദിച്ചിട്ടുണ്ട്.', GUARDIAN_REFUSED: 'നിങ്ങളുടെ രക്ഷിതാവ് സമ്മതിച്ചില്ല, അതിനാൽ ഒന്നും ലോക്ക് ആകില്ല. വർക്ക്ഷോപ്പുമായി സംസാരിക്കുക.' },
+  hi: { GUARDIAN_PENDING: 'आपके अभिभावक ने अभी हाँ नहीं कहा, इसलिए कुछ लॉक नहीं हो सकता। वर्कशॉप ने उनसे पूछा है।', GUARDIAN_REFUSED: 'आपके अभिभावक ने मना किया, इसलिए कुछ लॉक नहीं हो सकता। कृपया वर्कशॉप से बात करें।' },
+  bn: { GUARDIAN_PENDING: 'আপনার অভিভাবক এখনো রাজি হননি, তাই কিছু লক হবে না। ওয়ার্কশপ তাঁকে জিজ্ঞেস করেছে।', GUARDIAN_REFUSED: 'আপনার অভিভাবক রাজি হননি, তাই কিছু লক হবে না। ওয়ার্কশপের সঙ্গে কথা বলুন।' },
+  ta: { GUARDIAN_PENDING: 'உங்கள் பாதுகாவலர் இன்னும் ஒப்புதல் தரவில்லை, அதனால் எதுவும் பூட்டப்படாது. பட்டறை அவரிடம் கேட்டுள்ளது.', GUARDIAN_REFUSED: 'உங்கள் பாதுகாவலர் மறுத்தார், அதனால் எதுவும் பூட்டப்படாது. பட்டறையிடம் பேசுங்கள்.' },
+};
+
+/** Why a tap from a person under 18 did not lock anything. */
+export function gateBlockedText(lang: Lang, code: 'GUARDIAN_PENDING' | 'GUARDIAN_REFUSED'): string {
+  return gateBlocked[lang][code];
+}
+
+const noticeThanks: Record<Lang, string> = {
+  en: 'Thank you for reading. Now tap OK or Problem on the weight message.',
+  ml: 'വായിച്ചതിന് നന്ദി. ഇനി തൂക്കത്തിന്റെ മെസേജിൽ OK അല്ലെങ്കിൽ Problem അമർത്തുക.',
+  hi: 'पढ़ने के लिए धन्यवाद। अब वज़न वाले मैसेज पर OK या Problem दबाएँ।',
+  bn: 'পড়ার জন্য ধন্যবাদ। এবার ওজনের মেসেজে OK বা Problem টিপুন।',
+  ta: 'படித்ததற்கு நன்றி. இப்போது எடைச் செய்தியில் OK அல்லது Problem அழுத்தவும்.',
+};
+
+export function noticeThanksText(lang: Lang): string {
+  return noticeThanks[lang];
+}
+
+const complaintAck: Record<Lang, (ws: string, due: string) => string> = {
+  en: (ws, d) => `Your complaint is noted. ${ws} must answer by ${d}. You can see it on your account page.`,
+  ml: (ws, d) => `നിങ്ങളുടെ പരാതി രേഖപ്പെടുത്തി. ${d} നുള്ളിൽ ${ws} മറുപടി നൽകണം. അക്കൗണ്ട് പേജിൽ കാണാം.`,
+  hi: (ws, d) => `आपकी शिकायत दर्ज हो गई। ${ws} को ${d} तक जवाब देना होगा। आप इसे अपने अकाउंट पेज पर देख सकते हैं।`,
+  bn: (ws, d) => `আপনার অভিযোগ লেখা হয়েছে। ${ws}-কে ${d}-এর মধ্যে উত্তর দিতে হবে। অ্যাকাউন্ট পেজে দেখতে পাবেন।`,
+  ta: (ws, d) => `உங்கள் புகார் பதிவு செய்யப்பட்டது. ${d} க்குள் ${ws} பதில் தர வேண்டும். உங்கள் கணக்குப் பக்கத்தில் பார்க்கலாம்.`,
+};
+
+export function complaintAckText(lang: Lang, workshop: string, dueDate: string): string {
+  return complaintAck[lang](workshop, dueDate);
+}
+
+const grievanceAnswer: Record<Lang, (ws: string, answer: string) => string> = {
+  en: (ws, a) => `${ws} answered your complaint:\n${a}\nIf you are not satisfied, you can complain to the Data Protection Board of India.`,
+  ml: (ws, a) => `${ws} നിങ്ങളുടെ പരാതിക്ക് മറുപടി നൽകി:\n${a}\nതൃപ്തിയില്ലെങ്കിൽ ഇന്ത്യയിലെ ഡാറ്റ പ്രൊട്ടക്ഷൻ ബോർഡിൽ പരാതി നൽകാം.`,
+  hi: (ws, a) => `${ws} ने आपकी शिकायत का जवाब दिया:\n${a}\nसंतुष्ट न हों तो भारत के डेटा प्रोटेक्शन बोर्ड में शिकायत कर सकते हैं।`,
+  bn: (ws, a) => `${ws} আপনার অভিযোগের উত্তর দিয়েছে:\n${a}\nখুশি না হলে ভারতের ডেটা প্রোটেকশন বোর্ডে অভিযোগ করতে পারেন।`,
+  ta: (ws, a) => `${ws} உங்கள் புகாருக்கு பதில் அளித்தது:\n${a}\nதிருப்தி இல்லையென்றால் இந்திய தரவுப் பாதுகாப்பு வாரியத்திடம் புகார் செய்யலாம்.`,
+};
+
+/** The owner's answer goes to the karigar in his language; the answer itself is as the owner wrote it. */
+export function grievanceAnswerText(lang: Lang, workshop: string, answer: string): string {
+  return grievanceAnswer[lang](workshop, answer);
+}
+
+const optInAsk: Record<Lang, string> = {
+  en: 'Do you agree?',
+  ml: 'നിങ്ങൾ സമ്മതിക്കുന്നുണ്ടോ?',
+  hi: 'क्या आप सहमत हैं?',
+  bn: 'আপনি কি রাজি?',
+  ta: 'நீங்கள் ஒப்புக்கொள்கிறீர்களா?',
+};
+
+/** Asked once inside the window when a person writes to us and has not opted in: the words exactly, then the question. */
+export function optInQuestionText(lang: Lang, words: string): string {
+  return `${words}\n${optInAsk[lang]}`;
+}
+
+const optInDone: Record<Lang, Record<'in' | 'out', string>> = {
+  en: { in: 'Thank you. You will get messages about your gold. Reply STOP at any time.', out: 'Done. We will not send you messages unless you write to us first. Your account page still works.' },
+  ml: { in: 'നന്ദി. നിങ്ങളുടെ സ്വർണത്തെക്കുറിച്ചുള്ള മെസേജുകൾ ലഭിക്കും. എപ്പോൾ വേണമെങ്കിലും STOP അയക്കാം.', out: 'ശരി. നിങ്ങൾ ആദ്യം എഴുതാതെ ഞങ്ങൾ മെസേജ് അയക്കില്ല. അക്കൗണ്ട് പേജ് തുടർന്നും പ്രവർത്തിക്കും.' },
+  hi: { in: 'धन्यवाद। आपको अपने सोने के बारे में मैसेज मिलेंगे। कभी भी STOP भेजें।', out: 'ठीक है। जब तक आप पहले न लिखें, हम मैसेज नहीं भेजेंगे। आपका अकाउंट पेज चलता रहेगा।' },
+  bn: { in: 'ধন্যবাদ। আপনার সোনা নিয়ে মেসেজ পাবেন। যেকোনো সময় STOP পাঠান।', out: 'ঠিক আছে। আপনি আগে না লিখলে আমরা মেসেজ পাঠাব না। আপনার অ্যাকাউন্ট পেজ চালু থাকবে।' },
+  ta: { in: 'நன்றி. உங்கள் தங்கம் பற்றிய செய்திகள் வரும். எப்போது வேண்டுமானாலும் STOP அனுப்பலாம்.', out: 'சரி. நீங்கள் முதலில் எழுதாமல் நாங்கள் செய்தி அனுப்ப மாட்டோம். உங்கள் கணக்குப் பக்கம் தொடர்ந்து வேலை செய்யும்.' },
+};
+
+export function optInDoneText(lang: Lang, status: 'in' | 'out'): string {
+  return optInDone[lang][status];
+}
+
+const guardianDone: Record<Lang, Record<'confirmed' | 'refused', (minor: string) => string>> = {
+  en: { confirmed: (m) => `Thank you. ${m} can now confirm weights. You can take this back at any time by telling the workshop.`, refused: (m) => `Noted. Nothing will be issued to ${m} or confirmed by ${m}.` },
+  ml: { confirmed: (m) => `നന്ദി. ഇനി ${m} ന് തൂക്കങ്ങൾ ഉറപ്പിക്കാം. വർക്ക്ഷോപ്പിനെ അറിയിച്ച് എപ്പോൾ വേണമെങ്കിലും പിൻവലിക്കാം.`, refused: (m) => `രേഖപ്പെടുത്തി. ${m} ന് ഒന്നും നൽകില്ല, ${m} ഒന്നും ഉറപ്പിക്കില്ല.` },
+  hi: { confirmed: (m) => `धन्यवाद। अब ${m} वज़न पक्का कर सकता है। वर्कशॉप को बताकर आप कभी भी यह वापस ले सकते हैं।`, refused: (m) => `दर्ज किया। ${m} को कुछ नहीं दिया जाएगा और ${m} कुछ पक्का नहीं करेगा।` },
+  bn: { confirmed: (m) => `ধন্যবাদ। এখন ${m} ওজন নিশ্চিত করতে পারবে। ওয়ার্কশপকে জানিয়ে যেকোনো সময় ফিরিয়ে নিতে পারেন।`, refused: (m) => `লেখা হলো। ${m}-কে কিছু দেওয়া হবে না, ${m} কিছু নিশ্চিত করবে না।` },
+  ta: { confirmed: (m) => `நன்றி. இனி ${m} எடைகளை உறுதி செய்யலாம். பட்டறையிடம் சொல்லி எப்போது வேண்டுமானாலும் திரும்பப் பெறலாம்.`, refused: (m) => `பதிவு செய்யப்பட்டது. ${m} க்கு எதுவும் கொடுக்கப்படாது, ${m} எதையும் உறுதி செய்ய மாட்டார்.` },
+};
+
+export function guardianDoneText(lang: Lang, status: 'confirmed' | 'refused', minor: string): string {
+  return guardianDone[lang][status](minor);
+}
+
+/** For people affected by a breach (see docs/engineering/BREACH-RUNBOOK.md). The facts are filled in by a person. */
+const breach: Record<Lang, (ws: string, what: string, when: string, steps: string) => string> = {
+  en: (ws, w, t, s) => `${ws}: some of your data in Otto may have been seen by someone who should not see it.\nWhat: ${w}\nWhen: ${t}\nWhat you can do: ${s}\nAsk us anything by replying here.`,
+  ml: (ws, w, t, s) => `${ws}: Otto-യിലെ നിങ്ങളുടെ ചില വിവരങ്ങൾ കാണാൻ പാടില്ലാത്ത ആരോ കണ്ടിരിക്കാം.\nഎന്ത്: ${w}\nഎപ്പോൾ: ${t}\nനിങ്ങൾക്ക് ചെയ്യാവുന്നത്: ${s}\nസംശയങ്ങൾക്ക് ഇവിടെ മറുപടി അയക്കുക.`,
+  hi: (ws, w, t, s) => `${ws}: Otto में आपकी कुछ जानकारी शायद किसी ऐसे व्यक्ति ने देखी जिसे नहीं देखनी चाहिए थी।\nक्या: ${w}\nकब: ${t}\nआप क्या करें: ${s}\nकुछ भी पूछना हो तो यहाँ जवाब दें।`,
+  bn: (ws, w, t, s) => `${ws}: Otto-তে আপনার কিছু তথ্য হয়তো এমন কেউ দেখেছে যার দেখার কথা নয়।\nকী: ${w}\nকখন: ${t}\nআপনি যা করতে পারেন: ${s}\nকিছু জানতে চাইলে এখানে উত্তর দিন।`,
+  ta: (ws, w, t, s) => `${ws}: Otto-வில் உள்ள உங்கள் சில தகவல்களைப் பார்க்கக் கூடாத ஒருவர் பார்த்திருக்கலாம்.\nஎன்ன: ${w}\nஎப்போது: ${t}\nநீங்கள் செய்யக்கூடியது: ${s}\nஎதுவும் கேட்க இங்கே பதில் அனுப்புங்கள்.`,
+};
+
+export function breachNoticeText(lang: Lang, workshop: string, what: string, when: string, steps: string): string {
+  return breach[lang](workshop, what, when, steps);
+}

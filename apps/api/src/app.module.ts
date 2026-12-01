@@ -32,6 +32,7 @@ import { PartiesModule } from './parties/parties.js';
 import { ReadersModule } from './readers/scale-reader.js';
 import { StorageModule } from './storage/storage.js';
 import { WeighingsModule } from './weighings/weighings.js';
+import { TrustModule } from './trust/trust.module.js';
 
 const env = loadEnv();
 
@@ -59,6 +60,7 @@ const env = loadEnv();
     LinksModule,
     ReadersModule,
     MessagingModule,
+    TrustModule,
     SpeechModule,
     AuthModule,
     HealthModule,
