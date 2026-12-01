@@ -37,6 +37,7 @@ import com.zevoralabs.otto.data.model.MoneyLine
 import com.zevoralabs.otto.data.model.MoneyStatus
 import com.zevoralabs.otto.data.model.NewMoneyEntry
 import com.zevoralabs.otto.data.model.Party
+import com.zevoralabs.otto.data.model.PartyType
 import com.zevoralabs.otto.data.model.SettlementPreview
 import com.zevoralabs.otto.ui.components.CardHeading
 import com.zevoralabs.otto.ui.components.Chips
@@ -188,6 +189,8 @@ fun PersonScreen(partyId: String, onBack: () -> Unit) {
                             FigureWeight(data.party.balance?.heldFine)
                         }
                     }
+                    // Away days and voice receipts (the Planner), for the people who do the work.
+                    if (data.party.type != PartyType.SHOP) item { PersonPlannerSections(partyId, Modifier.padding(horizontal = ScreenPadding)) }
                     item { SettlementCard(data.preview, Modifier.padding(horizontal = ScreenPadding)) }
                     item { GiveMoneyCard(vm, Modifier.padding(horizontal = ScreenPadding)) }
                     item { MoneyGivenCard(data.money, Modifier.padding(horizontal = ScreenPadding)) }

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Body, Controller, Get, Inject, Injectable, Module, Param, Post, Query, Res } from '@nestjs/common';
-import { type IsoDate, type RiskLevel, canonicalJson, formatTouch, formatWeight, judgeLoss, parseTouch, planBack, riskFor, wastageFor } from '@otto/domain';
+import { type AwayPeriod, type IsoDate, type RiskLevel, canonicalJson, daysBetween, formatTouch, formatWeight, judgeLoss, parseTouch, planBack, riskFor, wastageFor } from '@otto/domain';
 import type { Response } from 'express';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
@@ -10,6 +10,7 @@ import { newId } from '../common/ids.js';
 import { DB, type Db } from '../db/db.module.js';
 import { confirmations, lots, orderLines, orders, parties, weighings } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
+import { PlannerModule, PlannerService } from '../planner/planner.service.js';
 import { FILE_STORE, type FileStore } from '../storage/storage.js';
 import { lockedWeighings, lossView, lotLoss, lotTouchBp } from './ledger-read.js';
 import { touchCheck, weighingExtras } from '../touch/touch-views.js';
@@ -53,6 +54,7 @@ export class LotsService {
     @Inject(DB) private readonly db: Db,
     private readonly events: EventsService,
     @Inject(FILE_STORE) private readonly files: FileStore,
+    private readonly planner: PlannerService,
   ) {}
 
   async createOrder(user: AuthUser, input: z.infer<typeof createOrderSchema>) {
@@ -72,6 +74,8 @@ export class LotsService {
   }
 
   async create(user: AuthUser, input: z.infer<typeof createLotSchema>) {
+    // Hallmarking days come from the usual centre's measured turnaround once it has three trips.
+    const { settings, hallmark } = await this.planner.settingsFor(user.workshopId);
     return this.db.transaction(async (tx) => {
       const [karigar] = await tx.select().from(parties).where(and(eq(parties.id, input.karigarId), eq(parties.workshopId, user.workshopId)));
       if (!karigar || karigar.type === 'shop') throw new AppError('BAD_KARIGAR', 'Choose a karigar or specialist for the lot');
@@ -81,7 +85,8 @@ export class LotsService {
         if (!order) throw notFound('Order');
         occasion = order.occasionDate;
       }
-      const due = input.dueDate ?? (occasion ? planBack(occasion).dueFromKarigar : null);
+      const due = input.dueDate ?? (occasion ? planBack(occasion, settings).dueFromKarigar : null);
+      const workDays = due ? Math.max(0, daysBetween(todayIst(), due)) : null;
       const count = await tx.$count(lots, eq(lots.workshopId, user.workshopId));
       const id = newId('lot');
       const ref = `L${count + 1}`;
@@ -98,12 +103,12 @@ export class LotsService {
       const terms = { wastageBp: wastageFor(karigar, input.itemType), labourPaisePerGram: karigar.labourPaisePerGram, creditTouchBp: karigar.creditTouchBp };
       const [row] = await tx
         .insert(lots)
-        .values({ id, workshopId: user.workshopId, orderId: input.orderId ?? null, karigarId: input.karigarId, ref, item: input.item, metal: input.metal, purityPpt: input.purityPpt, occasionDate: occasion, dueDate: due, ...terms, itemType: input.itemType, touchBp })
+        .values({ id, workshopId: user.workshopId, orderId: input.orderId ?? null, karigarId: input.karigarId, ref, item: input.item, metal: input.metal, purityPpt: input.purityPpt, occasionDate: occasion, dueDate: due, workDays, ...terms, itemType: input.itemType, touchBp })
         .returning();
       await this.events.append(tx, user.workshopId, {
         type: 'lot.opened',
         lotId: id,
-        data: { ref, karigarId: input.karigarId, item: input.item, metal: input.metal, purityPpt: input.purityPpt, itemType: input.itemType, touch: formatTouch(touchBp), occasionDate: occasion, dueDate: due, terms, by: user.id },
+        data: { ref, karigarId: input.karigarId, item: input.item, metal: input.metal, purityPpt: input.purityPpt, itemType: input.itemType, touch: formatTouch(touchBp), occasionDate: occasion, dueDate: due, workDays, hallmark: input.dueDate || !occasion ? null : { days: hallmark.days, source: hallmark.source, centre: hallmark.centre }, terms, by: user.id },
       });
       return this.view(row!, karigar.name, [], terms.wastageBp);
     });
@@ -121,7 +126,8 @@ export class LotsService {
       .where(and(...conds))
       .orderBy(asc(lots.dueDate), desc(lots.createdAt));
     const locked = await lockedWeighings(this.db, workshopId, { lotIds: rows.map((r) => r.lot.id) });
-    const views = rows.map((r) => this.view(r.lot, r.karigarName, locked.filter((w) => w.lotId === r.lot.id), r.lot.wastageBp ?? allowed.get(r.lot.karigarId)));
+    const away = await this.planner.confirmedAway(workshopId, [...new Set(rows.filter((r) => r.lot.status === 'open').map((r) => r.lot.karigarId))]);
+    const views = rows.map((r) => this.view(r.lot, r.karigarName, locked.filter((w) => w.lotId === r.lot.id), r.lot.wastageBp ?? allowed.get(r.lot.karigarId), away.get(r.lot.karigarId)));
     const order: Record<RiskLevel, number> = { late: 0, watch: 1, on_track: 2 };
     return views.sort((a, b) => order[a.risk] - order[b.risk]);
   }
@@ -152,17 +158,22 @@ export class LotsService {
         ...weighingExtras(w, lotTouch, w.slipKey ? await this.files.url(w.slipKey) : null),
       })),
     );
+    const { settings, hallmark } = await this.planner.settingsFor(workshopId, id);
+    const away = await this.planner.confirmedAway(workshopId, [r.lot.karigarId]);
     return {
-      ...this.view(r.lot, r.karigar.name, locked, r.lot.wastageBp ?? r.karigar.wastageBp),
-      plan: r.lot.occasionDate ? planBack(r.lot.occasionDate) : null,
+      ...this.view(r.lot, r.karigar.name, locked, r.lot.wastageBp ?? r.karigar.wastageBp, away.get(r.lot.karigarId)),
+      // Hallmarking days are the centre's measured turnaround once it has three trips, else the fixed allowance.
+      plan: r.lot.occasionDate ? { ...planBack(r.lot.occasionDate, settings), hallmark } : null,
       weighings: ws,
       /** The touch given out against the lowest touch tested on a returned piece, with the agreed tolerance. */
       touchCheck: touchCheck(rows, lotTouch, r.karigar.touchToleranceBp),
     };
   }
 
-  view(lot: LotRow, karigarName: string, locked: Awaited<ReturnType<typeof lockedWeighings>>, allowedBp?: number) {
+  view(lot: LotRow, karigarName: string, locked: Awaited<ReturnType<typeof lockedWeighings>>, allowedBp?: number, away?: AwayPeriod[]) {
     const loss = lotLoss(locked);
+    // Confirmed away days that push the work past its due date make the lot late before the date comes.
+    const impact = this.planner.impact(lot, away, lot.reportedDone || loss.pieceMg > 0);
     return {
       id: lot.id,
       ref: lot.ref,
@@ -189,7 +200,9 @@ export class LotsService {
       stones: loss.stoneMg === 0 && lot.itemType === 'plain' ? null : { gross: formatWeight(loss.grossMg), stones: formatWeight(loss.stoneMg), net: formatWeight(loss.pieceMg) },
       /** Fine metal, each weighing at its own touch. */
       fine: { issued: formatWeight(loss.issuedFineMg), returned: formatWeight(loss.returnedFineMg), out: formatWeight(loss.lossFineMg) },
-      risk: lot.status === 'closed' || !lot.dueDate ? ('on_track' as RiskLevel) : riskFor(lot.dueDate, todayIst(), lot.reportedDone || loss.pieceMg > 0),
+      risk: lot.status === 'closed' || !lot.dueDate ? ('on_track' as RiskLevel) : impact ? ('late' as RiskLevel) : riskFor(lot.dueDate, todayIst(), lot.reportedDone || loss.pieceMg > 0),
+      /** Set when the karigar's away days push this lot past its due date: only the dates, never why. */
+      away: impact ? { from: impact.away.from, to: impact.away.to, projected: impact.projected, lateByDays: impact.lateByDays } : null,
     };
   }
 
@@ -327,5 +340,5 @@ export class LotsController {
   }
 }
 
-@Module({ controllers: [LotsController], providers: [LotsService], exports: [LotsService] })
+@Module({ imports: [PlannerModule], controllers: [LotsController], providers: [LotsService], exports: [LotsService] })
 export class LotsModule {}

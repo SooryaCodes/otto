@@ -68,3 +68,19 @@ export function goldTone(index: number): string {
   const steps = ["var(--gold-deep)", "var(--gold)", "color-mix(in oklab, var(--gold) 72%, var(--gold-wash))", "color-mix(in oklab, var(--gold) 50%, var(--gold-wash))", "color-mix(in oklab, var(--gold) 32%, var(--gold-wash))", "color-mix(in oklab, var(--gold) 18%, var(--gold-wash))"];
   return steps[Math.min(index, steps.length - 1)]!;
 }
+
+/** Whole minutes of a hallmarking trip -> "1 day 3 h", "5 h", "4 days". */
+export function formatTurnaround(minutes: number | null | undefined): string {
+  if (minutes == null) return "";
+  const hours = Math.round(minutes / 60);
+  const days = Math.floor(hours / 24);
+  const rest = hours % 24;
+  if (days === 0) return `${Math.max(1, hours)} h`;
+  const d = `${days} ${days === 1 ? "day" : "days"}`;
+  return rest ? `${d} ${rest} h` : d;
+}
+
+/** Today in India as YYYY-MM-DD, for the earliest date a form allows. */
+export function todayInIndia(): string {
+  return new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+}
