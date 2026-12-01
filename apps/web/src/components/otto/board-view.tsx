@@ -172,7 +172,9 @@ function KarigarRow({ row, tone }: { row: BoardRow; tone?: string }) {
         <div className="flex min-w-0 items-center gap-3">
           <Avatar name={row.party.name} id={row.party.id} />
           <div className="min-w-0">
-            <p className="truncate font-medium">{row.party.name}</p>
+            <Link href={`/people/${row.party.id}`} className="block truncate font-medium hover:underline hover:underline-offset-4">
+              {row.party.name}
+            </Link>
             <p className="truncate text-sm text-ink-2">{role}</p>
           </div>
         </div>
@@ -202,7 +204,9 @@ function KarigarRow({ row, tone }: { row: BoardRow; tone?: string }) {
       <div className="flex items-center gap-3 md:hidden">
         <Avatar name={row.party.name} id={row.party.id} />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium">{row.party.name}</p>
+          <Link href={`/people/${row.party.id}`} className="block truncate font-medium hover:underline hover:underline-offset-4">
+            {row.party.name}
+          </Link>
           <p className="truncate text-sm text-ink-2">
             {due ? `Due ${due}` : "Nothing due"}
             {row.owedPaise > 0 ? <> · owed <Money paise={row.owedPaise} /></> : null}

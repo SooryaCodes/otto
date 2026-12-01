@@ -4,8 +4,10 @@
  */
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -157,17 +159,23 @@ export const weighings = pgTable(
   ],
 );
 
-export const confirmations = pgTable('confirmations', {
-  id: text('id').primaryKey(),
-  weighingId: text('weighing_id').notNull().references(() => weighings.id),
-  partyId: text('party_id').references(() => parties.id),
-  userId: text('user_id').references(() => users.id),
-  side: text('side', { enum: ['giver', 'receiver'] }).notNull(),
-  via: text('via', { enum: ['app', 'whatsapp', 'link', 'bench', 'voice', 'demo'] }).notNull(),
-  decision: text('decision', { enum: ['ok', 'problem'] }).notNull(),
-  note: text('note'),
-  createdAt: created(),
-});
+/** A signature on one thing: a weighing or a money entry (exactly one of the two ids is set). */
+export const confirmations = pgTable(
+  'confirmations',
+  {
+    id: text('id').primaryKey(),
+    weighingId: text('weighing_id').references(() => weighings.id),
+    moneyEntryId: text('money_entry_id').references((): AnyPgColumn => moneyEntries.id),
+    partyId: text('party_id').references(() => parties.id),
+    userId: text('user_id').references(() => users.id),
+    side: text('side', { enum: ['giver', 'receiver'] }).notNull(),
+    via: text('via', { enum: ['app', 'whatsapp', 'link', 'bench', 'voice', 'demo'] }).notNull(),
+    decision: text('decision', { enum: ['ok', 'problem'] }).notNull(),
+    note: text('note'),
+    createdAt: created(),
+  },
+  (t) => [check('confirmations_one_subject', sql`num_nonnulls(${t.weighingId}, ${t.moneyEntryId}) = 1`)],
+);
 
 /** One hash chain per workshop. seq is gapless; hash covers prevHash, seq and payload. */
 export const events = pgTable(
@@ -303,3 +311,52 @@ export const settlements = pgTable('settlements', {
   sentAt: timestamp('sent_at', { withTimezone: true }),
   decidedAt: timestamp('decided_at', { withTimezone: true }),
 });
+
+/**
+ * Money given to a karigar outside the settlement: a weekly advance or a part payment. Like a weighing
+ * it waits for his OK; only locked entries are taken off his labour at settlement, line by line.
+ */
+export const moneyEntries = pgTable(
+  'money_entries',
+  {
+    id: text('id').primaryKey(),
+    workshopId: text('workshop_id').notNull().references(() => workshops.id),
+    partyId: text('party_id').notNull().references(() => parties.id),
+    /** Made on the phone so a retry from the offline queue returns the first entry. */
+    clientId: text('client_id'),
+    kind: text('kind', { enum: ['advance', 'part_payment'] }).notNull(),
+    amountPaise: bigint('amount_paise', { mode: 'number' }).notNull(),
+    /** The day the money changed hands, YYYY-MM-DD. */
+    date: text('date').notNull(),
+    note: text('note'),
+    status: text('status', { enum: ['pending', 'locked', 'disputed'] }).notNull().default('pending'),
+    disputeNote: text('dispute_note'),
+    createdBy: text('created_by'),
+    createdAt: created(),
+    lockedAt: timestamp('locked_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('money_entries_client').on(t.workshopId, t.clientId),
+    index('money_entries_party').on(t.partyId, t.status),
+    check('money_entries_amount_positive', sql`${t.amountPaise} > 0`),
+  ],
+);
+
+/** A proposed WhatsApp number. It takes effect when he confirms from the old number or at the bench, or when the owner forces it with a reason. */
+export const numberChanges = pgTable(
+  'number_changes',
+  {
+    id: text('id').primaryKey(),
+    workshopId: text('workshop_id').notNull().references(() => workshops.id),
+    partyId: text('party_id').notNull().references(() => parties.id),
+    fromNumber: text('from_number'),
+    toNumber: text('to_number'),
+    status: text('status', { enum: ['pending', 'confirmed', 'refused', 'forced', 'cancelled'] }).notNull().default('pending'),
+    via: text('via', { enum: ['whatsapp', 'bench', 'forced', 'first', 'demo'] }),
+    reason: text('reason'),
+    requestedBy: text('requested_by'),
+    createdAt: created(),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+  },
+  (t) => [index('number_changes_party').on(t.partyId, t.status)],
+);

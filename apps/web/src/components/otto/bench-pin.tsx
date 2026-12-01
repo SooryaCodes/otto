@@ -9,8 +9,12 @@ import { Avatar } from "./avatar";
 import { EmptyState } from "./empty-state";
 
 export interface BenchItem {
-  weighingId: string;
-  weight: string | null;
+  /** What the PIN signs: a weighing, money he was given, or his new WhatsApp number. */
+  subject: "weighingId" | "moneyId" | "numberChangeId";
+  id: string;
+  /** The big figure: a weight ("62.000", shown with g), an amount ("₹2,000.00") or a masked number. */
+  figure: string | null;
+  unit?: "g";
   what: string;
   lot: string;
 }
@@ -24,6 +28,8 @@ export interface BenchLabels {
   problem: string;
   locked: string;
   problemSent: string;
+  numberDone: string;
+  numberKept: string;
   pinWrong: string;
   delete: string;
   tryAgain: string;
@@ -33,7 +39,7 @@ export interface BenchLabels {
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "del"] as const;
 
 /**
- * PIN pad, then the weighings waiting for this worker. The PIN is checked by
+ * PIN pad, then what is waiting for this worker: weighings, money he was given, a new number. The PIN is checked by
  * the API with each OK or Problem; nothing is decided here.
  */
 export function BenchPin({
@@ -53,7 +59,7 @@ export function BenchPin({
   const [results, setResults] = useState<Record<string, string>>({});
   const [state, formAction, pending] = useActionState(async (prev: BenchState, form: FormData) => {
     const next = await benchDecide(prev, form);
-    if (next?.status) setResults((r) => ({ ...r, [next.weighingId]: next.status! }));
+    if (next?.status) setResults((r) => ({ ...r, [next.id]: next.status! }));
     if (next?.error === "BAD_PIN") setPin("");
     return next;
   }, null);
@@ -130,27 +136,30 @@ export function BenchPin({
       {state?.error && state.error !== "BAD_PIN" ? <p className="mt-4 text-center text-bad">{labels.tryAgain}</p> : null}
       <ul className="mt-6 space-y-4">
         {items.map((item) => {
-          const done = results[item.weighingId];
+          const done = results[item.id];
+          const good = done === "locked" || done === "confirmed";
+          const doneText = done === "confirmed" ? labels.numberDone : done === "refused" ? labels.numberKept : good ? labels.locked : labels.problemSent;
           return (
-            <li key={item.weighingId} className="rounded-[20px] bg-surface p-5">
+            <li key={item.id} className="rounded-[20px] bg-surface p-5">
               <p className="text-ink-2">{item.what}</p>
               <p className="figure mt-2">
-                {item.weight ? (
+                {item.figure ? (
                   <span className="num whitespace-nowrap">
-                    {item.weight}
-                    <span className="unit">{" "}g</span>
+                    {item.figure}
+                    {item.unit ? <span className="unit">{" "}{item.unit}</span> : null}
                   </span>
                 ) : null}
               </p>
               <p className="mt-2 text-sm text-ink-2">{item.lot}</p>
               {done ? (
                 <p role="status" className="mt-5 flex items-center gap-2 rounded-[14px] bg-surface-2 p-4 font-medium">
-                  <span aria-hidden className={cn("size-2 rounded-full", done === "locked" ? "bg-good" : "bg-bad")} />
-                  {done === "locked" ? labels.locked : labels.problemSent}
+                  <span aria-hidden className={cn("size-2 rounded-full", good ? "bg-good" : "bg-bad")} />
+                  {doneText}
                 </p>
               ) : (
                 <form action={formAction} className="mt-5 grid grid-cols-2 gap-3">
-                  <input type="hidden" name="weighingId" value={item.weighingId} />
+                  <input type="hidden" name="subject" value={item.subject} />
+                  <input type="hidden" name="id" value={item.id} />
                   <input type="hidden" name="partyId" value={partyId} />
                   <input type="hidden" name="pin" value={pin} />
                   <button name="decision" value="ok" disabled={pending} className="h-14 rounded-full bg-ink text-lg font-semibold text-ground active:translate-y-px disabled:opacity-60">

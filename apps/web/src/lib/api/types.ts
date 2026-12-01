@@ -85,6 +85,8 @@ export interface PartyDetail extends Party {
   balance: Balance;
   openLots: Lot[];
   recent: Weighing[];
+  /** A number change waiting for him to confirm, if any. */
+  numberChange?: NumberChange | null;
 }
 
 // Lots
@@ -251,6 +253,8 @@ export interface DecisionResult {
 
 /** GET /confirm/:token, as the running API returns it. */
 export interface ConfirmView {
+  /** The running API marks which kind of link this is; a money link returns MoneyConfirmView. */
+  subject?: "weighing";
   party: { id: string; name: string; language: Language };
   weighing: Pick<Weighing, "id" | "direction" | "kind" | "weight" | "status" | "photoUrl" | "createdAt" | "touch" | "stones" | "gross" | "net" | "fine">;
   /** `purity` is a ready label such as "22K". */
@@ -281,6 +285,9 @@ export interface SettlementLine {
   amountPaise?: number;
   amountText?: string;
   weight?: WeightText;
+  /** Set on a money line (an advance or part payment taken off), so the page can name it in his language. */
+  moneyKind?: MoneyKind;
+  date?: IsoDate;
 }
 
 export interface Settlement {
@@ -292,6 +299,8 @@ export interface Settlement {
   totalText: string;
   status: "pending" | "approved" | "questioned";
   note?: string;
+  /** Money given but not taken off: still waiting for his OK, or he said Problem. */
+  notCounted?: SettlementLine[];
 }
 
 /**
@@ -323,6 +332,8 @@ export interface Account {
   lots: Lot[];
   entries: AccountEntry[];
   settlements: Settlement[];
+  /** Advances and part payments, newest first. */
+  money?: MoneyEntry[];
 }
 
 // Board
@@ -469,4 +480,107 @@ export interface AccuracyReport {
   runAt: IsoDate | null;
   rows: AccuracyRow[];
   sample: boolean;
+}
+
+// Money given outside the settlement: advances and part payments, signed like a weighing.
+
+export type MoneyKind = "advance" | "part_payment";
+export type MoneyStatus = "pending" | "locked" | "disputed";
+
+/** GET /money, POST /money, and `money` on the karigar's account. Amounts are integer paise. */
+export interface MoneyEntry {
+  id: string;
+  partyId: string;
+  party?: { id: string; name: string };
+  kind: MoneyKind;
+  amountPaise: number;
+  amountText: string;
+  /** The day the money changed hands. */
+  date: IsoDate;
+  note: string | null;
+  status: MoneyStatus;
+  disputeNote?: string | null;
+  confirmations: Confirmation[];
+  createdAt: IsoDateTime;
+  lockedAt?: IsoDateTime | null;
+  /** POST /money with a clientId already used returns the first entry. */
+  replayed?: boolean;
+}
+
+export interface NewMoneyEntry {
+  partyId: string;
+  kind: MoneyKind;
+  amountPaise: number;
+  date?: IsoDate;
+  note?: string;
+  clientId?: string;
+}
+
+/** One money line in a settlement: always a deduction, so `amountText` carries a minus. */
+export interface MoneyLine {
+  id: string;
+  kind: MoneyKind;
+  date: IsoDate;
+  amountPaise: number;
+  amountText: string;
+  label: string;
+}
+
+/** GET /settlements/preview?partyId=: the settlement as it would be drafted now. Saves nothing. */
+export interface SettlementPreview {
+  party: { id: string; name: string };
+  lines: { ref: string; item: string; issued: WeightText; piece: WeightText; scrap: WeightText; labour: string }[];
+  labour: string;
+  labourPaise: number;
+  money: { lines: MoneyLine[]; deductedPaise: number; deducted: string; waiting: MoneyLine[]; disputed: MoneyLine[] };
+  netPaise: number;
+  net: string;
+  saved: WeightText;
+  over: WeightText;
+  wastageIsWage: boolean;
+}
+
+/** GET /confirm/:token when the link is for money he was given. */
+export interface MoneyConfirmView {
+  subject: "money";
+  party: { id: string; name: string; language: Language };
+  money: { id: string; kind: MoneyKind; amountPaise: number; amountText: string; date: IsoDate; note: string | null; status: MoneyStatus; createdAt: IsoDateTime };
+  workshop: { name: string };
+  accountUrl?: string;
+}
+
+/** GET /bench/:workshopId/money. */
+export interface BenchMoney {
+  moneyId: string;
+  party: { id: string; name: string; hasPin: boolean };
+  kind: MoneyKind;
+  amountPaise: number;
+  amountText: string;
+  date: IsoDate;
+}
+
+// A WhatsApp number change, signed by both sides.
+
+export type NumberChangeStatus = "pending" | "confirmed" | "refused" | "forced" | "cancelled";
+
+/** The owner's view: both numbers in full. */
+export interface NumberChange {
+  id: string;
+  partyId: string;
+  from: string | null;
+  to: string | null;
+  status: NumberChangeStatus;
+  via: string | null;
+  reason: string | null;
+  createdAt: IsoDateTime;
+  decidedAt: IsoDateTime | null;
+}
+
+/** GET /bench/:workshopId/numbers: numbers masked to the last four digits. */
+export interface BenchNumber {
+  numberChangeId: string;
+  party: { id: string; name: string; hasPin: boolean };
+  from: string;
+  to: string;
+  createdAt: IsoDateTime;
 }
