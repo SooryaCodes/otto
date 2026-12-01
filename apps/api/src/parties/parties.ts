@@ -52,6 +52,10 @@ const createSchema = z.object({
     .optional(),
   /** He agreed to WhatsApp messages in person or on a signed paper, after being shown the opt-in words. */
   optIn: z.object({ channel: z.enum(['in_person', 'paper']) }).optional(),
+  /** The owner showed him the privacy notice in his language (on the phone or on paper) before adding him. */
+  noticeShown: z.object({ channel: z.enum(['in_person', 'paper']) }).optional(),
+  /** Receipts after a lock also as a voice note in his language. */
+  voiceReceipts: z.boolean().default(false),
 });
 // Not createSchema.partial(): Zod 4 still applies defaults inside partial(), which would reset a
 // person's language, number and terms whenever one field is patched.
@@ -81,6 +85,7 @@ const patchSchema = z.object({
     .object({ name: z.string().trim().min(1).max(80), whatsapp: z.string().regex(/^\+?[0-9 ]{8,16}$/) })
     .nullable()
     .optional(),
+  voiceReceipts: z.boolean().optional(),
 });
 const listQuery = z.object({ type: z.enum(['karigar', 'shop', 'specialist']).optional() });
 const numberSchema = z.object({ whatsapp: z.string().regex(/^\+?[0-9 ]{8,16}$/).nullable() });
@@ -100,6 +105,7 @@ export function partyView(p: PartyRow, balance?: BalanceMg, silver?: BalanceMg) 
     language: p.language,
     whatsapp: p.whatsapp,
     hasBenchPin: p.benchPinHash != null,
+    voiceReceipts: p.voiceReceipts,
     terms: {
       wastageBp: p.wastageBp,
       labourPaisePerGram: p.labourPaisePerGram,
@@ -182,6 +188,7 @@ export class PartiesService {
           language: input.language,
           whatsapp: input.whatsapp,
           benchPinHash: input.benchPin ? await argon2.hash(input.benchPin) : null,
+          voiceReceipts: input.voiceReceipts,
           ...input.terms,
           under18: input.under18,
           guardianName: guardian?.name ?? null,
@@ -197,13 +204,14 @@ export class PartiesService {
       if (input.optIn && input.whatsapp) {
         await this.privacy.recordOptIn(workshopId, id, { subject: 'self', decision: 'agreed', channel: input.optIn.channel, shown: await this.privacy.optInWordsFor(workshopId, input.language) }, tx);
       }
+      if (input.noticeShown) await this.privacy.noticeShownInPerson(workshopId, id, input.noticeShown.channel, tx);
       if (guardian?.optIn) {
         await this.privacy.recordOptIn(workshopId, id, { subject: 'guardian', decision: 'agreed', channel: guardian.optIn.channel, shown: await this.privacy.optInWordsFor(workshopId, input.language) }, tx);
       }
       return r!;
     });
     if (guardian) await this.askGuardian(workshopId, id);
-    return partyView(guardian || input.optIn ? await this.privacy.party(workshopId, id) : row);
+    return partyView(guardian || input.optIn || input.noticeShown ? await this.privacy.party(workshopId, id) : row);
   }
 
   /**
@@ -241,6 +249,7 @@ export class PartiesService {
         values.guardianStatus = null;
       }
     }
+    if (input.voiceReceipts !== undefined) values.voiceReceipts = input.voiceReceipts;
 
     const changes: Record<string, { from: unknown; to: unknown }> = {};
     for (const [key, to] of Object.entries(values)) {

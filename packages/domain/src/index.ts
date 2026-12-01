@@ -13,3 +13,5 @@ export * from './stones.js';
 export * from './privacy.js';
 export * from './trust.js';
 export * from './whatsapp.js';
+export * from './away.js';
+export * from './turnaround.js';

@@ -92,6 +92,32 @@
         "revoked": "Stopped"
       },
       "whatsappText": "My work record from Otto, signed by both sides: {link}"
+    },
+    "away": {
+      "title": "Days away",
+      "why": "Going home or to a festival? Add the dates. The workshop sees only that you are away, and the dates.",
+      "from": "First day away",
+      "to": "Last day away",
+      "add": "Add days away",
+      "save": "Save dates",
+      "range": "{from} to {to}",
+      "days": "{n, plural, one {# day} other {# days}}",
+      "noted": "Noted",
+      "proposed": "The workshop noted these dates. Are they right?",
+      "confirm": "Yes, these are right",
+      "notRight": "Not right",
+      "takeOff": "Take off",
+      "none": "No days away noted.",
+      "moved": "{n, plural, one {This moves # lot.} other {This moves # lots.}} The workshop will agree a new date with you.",
+      "errorDates": "These dates do not work. Check the first and last day.",
+      "errorOverlap": "These dates overlap days you already added."
+    },
+    "voice": {
+      "title": "Receipts by voice",
+      "on": "After each lock you also get a voice note in your language.",
+      "off": "After each lock you get a text receipt. You can also get it as a voice note.",
+      "turnOn": "Send voice notes too",
+      "turnOff": "Text only"
     }
   },
   "confirm": {
@@ -295,5 +321,19 @@
       "numberAsked": "Number change asked. Waiting for him.",
       "numberForced": "Number changed. Both numbers were told why."
     }
+  },
+  "help": {
+    "label": "What is this screen?",
+    "noVoice": "This device has no voice for this language, so here it is in words.",
+    "close": "Close",
+    "account": "This is your own account. The big number is the pure gold you hold for this workshop.",
+    "confirm": "Check the weight and the photo. Tap OK if it is right, or Problem if it is not.",
+    "bench": "Tap your name and enter your PIN. Then say OK to the gold waiting for you.",
+    "board": "All your gold out today, and what needs you. The big number is the pure gold with your karigars.",
+    "lots": "Every lot of gold you gave out, late ones first. Tap a lot to see each weighing and its plan.",
+    "lot": "Where this gold is and whether it is on time. Each weighing has its photo and who said OK.",
+    "approvals": "Otto AI drafted these. Nothing is sent or changed until you tap Approve.",
+    "hallmarking": "Trips to hallmarking centres. Otto measures each centre's real time from these and plans with it.",
+    "demo": "This is the sample workshop. Names and numbers are placeholders."
   }
 }

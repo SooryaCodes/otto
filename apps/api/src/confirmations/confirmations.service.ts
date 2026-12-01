@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { balancesByParty, formatCarats, formatTouch, formatWeight } from '@otto/domain';
+import { balancesByParty, formatCarats, formatTouch, formatWeight, inServiceWindow } from '@otto/domain';
 import { eq } from 'drizzle-orm';
 import { AppError, notFound } from '../common/errors.js';
 import { newId } from '../common/ids.js';
@@ -7,11 +7,13 @@ import { DB, type Db } from '../db/db.module.js';
 import { confirmations, disputes, lots, parties, weighings, workshops } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
 import { LinksService } from '../links/links.js';
+import { MESSENGER, type Messenger } from '../messaging/messenger.js';
 import { OutboxService } from '../messaging/outbox.js';
-import { confirmText, purityLabel, readBackText, receiptText, templateSlots } from '../messaging/texts.js';
+import { confirmText, purityLabel, readBackText, receiptText, spokenReceiptText, templateSlots } from '../messaging/texts.js';
 import { PrivacyService } from '../trust/privacy.service.js';
 import { lockedWeighings } from '../lots/ledger-read.js';
 import { LotsService } from '../lots/lots.js';
+import { TTS, type TextToSpeech } from '../voice/tts.js';
 
 export type Via = 'app' | 'whatsapp' | 'link' | 'bench' | 'voice' | 'demo';
 
@@ -36,8 +38,10 @@ export class ConfirmationsService {
     private readonly events: EventsService,
     private readonly links: LinksService,
     private readonly outbox: OutboxService,
+    @Inject(MESSENGER) private readonly messenger: Messenger,
     private readonly lots: LotsService,
     private readonly privacy: PrivacyService,
+    @Inject(TTS) private readonly tts: TextToSpeech,
   ) {}
 
   /** The counterparty for a weighing: the karigar on the lot. */
@@ -124,6 +128,18 @@ export class ConfirmationsService {
     const heldText = formatWeight(Math.max(0, held));
     const body = receiptText(party.language, weight, item, heldText, workshop, lot.metal);
     await this.outbox.toParty(party, { purpose: 'receipt', body, template: { params: [weight, item, heldText, workshop] }, weighingId, lotId: lot.id });
+    const to = { id: party.id, name: party.name, language: party.language, whatsapp: party.whatsapp };
+    // Only for someone who asked for it: the same receipt read aloud in his language.
+    // A voice note is free-form, so it only goes inside his 24-hour window.
+    if (party.voiceReceipts && this.messenger.sendVoice && inServiceWindow(party.lastInboundAt)) {
+      const spoken = spokenReceiptText(party.language, formatWeight(weighing.weightMg), item, formatWeight(Math.max(0, held)), ws?.name ?? 'the workshop', lot.metal);
+      const audio = await this.tts.speak(spoken, party.language, weighing.workshopId);
+      if (!audio.body) {
+        this.log.warn(`voice receipt for ${weighingId} not made (${audio.provider}); the text receipt went`);
+        return;
+      }
+      await this.messenger.sendVoice(weighing.workshopId, to, { body: audio.body, mime: audio.mime, voiceNote: audio.voiceNote, simulated: audio.simulated }, spoken);
+    }
   }
 
   async decide(weighingId: string, d: Decision) {

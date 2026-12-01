@@ -71,6 +71,18 @@ import com.zevoralabs.otto.data.model.OptInStatus
 import com.zevoralabs.otto.data.model.OwnerGrievance
 import com.zevoralabs.otto.data.model.ShownText
 import com.zevoralabs.otto.data.model.WhatsAppOptIn
+import com.zevoralabs.otto.data.model.AwayPeriod
+import com.zevoralabs.otto.data.model.AwayResult
+import com.zevoralabs.otto.data.model.AwayStatus
+import com.zevoralabs.otto.data.model.CentreTurnaround
+import com.zevoralabs.otto.data.model.HallmarkCentres
+import com.zevoralabs.otto.data.model.HallmarkPlan
+import com.zevoralabs.otto.data.model.HallmarkSource
+import com.zevoralabs.otto.data.model.HallmarkTrip
+import com.zevoralabs.otto.data.model.LotAway
+import com.zevoralabs.otto.data.model.NewAway
+import com.zevoralabs.otto.data.model.NewHallmarkTrip
+import com.zevoralabs.otto.data.model.PartyPatch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -110,6 +122,8 @@ class FakeOttoApi(
     private val seenHashes = mutableSetOf<String>()
     private val actions = mutableListOf<AgentAction>()
     private val grievances = FakeGrievances(today = { today }, now = ::now)
+    private val awayPeriods = mutableListOf<AwayPeriod>()
+    private val trips = mutableListOf<HallmarkTrip>()
     private var nextId = 100
     private var workshop = Workshop(
         id = "ws-1",
@@ -440,6 +454,100 @@ class FakeOttoApi(
         return change(actions[index]).also { actions[index] = it }
     }
 
+    // A person's page and the Planner
+
+    override suspend fun party(id: String): Party = io {
+        parties.firstOrNull { it.id == id } ?: throw ApiException(404, "NOT_FOUND", "Person not found")
+    }
+
+    override suspend fun updateParty(id: String, patch: PartyPatch): Party = io {
+        val index = parties.indexOfFirst { it.id == id }
+        if (index < 0) throw ApiException(404, "NOT_FOUND", "Person not found")
+        parties[index].copy(voiceReceipts = patch.voiceReceipts ?: parties[index].voiceReceipts).also { parties[index] = it }
+    }
+
+    override suspend fun awayFor(partyId: String): List<AwayPeriod> = io {
+        awayPeriods.filter { it.partyId == partyId && it.status != AwayStatus.CANCELLED }.sortedByDescending { it.from }
+    }
+
+    /** Same rules as the API: real dates, the last day not before the first, not over already, at most 120 days, no overlap. */
+    override suspend fun proposeAway(partyId: String, away: NewAway): AwayResult = io {
+        if (parties.none { it.id == partyId }) throw ApiException(404, "NOT_FOUND", "Person not found")
+        val from = runCatching { LocalDate.parse(away.from) }.getOrNull()
+        val to = runCatching { LocalDate.parse(away.to) }.getOrNull()
+        if (from == null || to == null) throw ApiException(400, "BAD_AWAY_DATES", "Dates must be YYYY-MM-DD")
+        if (to < from) throw ApiException(400, "BAD_AWAY_DATES", "The last day is before the first day")
+        if (to < today) throw ApiException(400, "BAD_AWAY_DATES", "These dates are over already")
+        val days = java.time.temporal.ChronoUnit.DAYS.between(from, to).toInt() + 1
+        if (days > 120) throw ApiException(400, "BAD_AWAY_DATES", "A trip can be at most 120 days. Add a second one if it is longer")
+        val clash = awayPeriods.firstOrNull { it.partyId == partyId && it.status != AwayStatus.CANCELLED && it.from <= away.to && away.from <= it.to }
+        if (clash != null) throw ApiException(409, "AWAY_OVERLAPS", "These dates overlap days already noted: ${clash.from} to ${clash.to}")
+        val created = AwayPeriod(
+            id = "awy-${nextId++}", partyId = partyId, from = away.from, to = away.to, days = days,
+            status = AwayStatus.PROPOSED, setBy = "owner", createdAt = nowIso(),
+        )
+        awayPeriods += created
+        Log.i(TAG, "Away dates for $partyId entered; waiting for his tap")
+        AwayResult(created)
+    }
+
+    override suspend fun cancelAway(partyId: String, awayId: String): AwayResult = io {
+        val index = awayPeriods.indexOfFirst { it.id == awayId && it.partyId == partyId }
+        if (index < 0) throw ApiException(404, "NOT_FOUND", "Away days not found")
+        val a = awayPeriods[index]
+        if (a.setBy != "owner") throw ApiException(403, "HIS_DATES", "He set these dates himself; only he can take them off")
+        AwayResult(a.copy(status = AwayStatus.CANCELLED).also { awayPeriods[index] = it })
+    }
+
+    override suspend fun hallmarkTrips(lotId: String?): List<HallmarkTrip> = io {
+        trips.filter { lotId == null || it.lot?.id == lotId }.sortedByDescending { OffsetDateTime.parse(it.sentAt).toInstant() }
+    }
+
+    override suspend fun sendToHallmarking(trip: NewHallmarkTrip, receiptJpeg: ByteArray?): HallmarkTrip = io {
+        val centre = trip.centre.trim().replace(Regex("\\s+"), " ")
+        if (centre.length < 2) throw ApiException(400, "BAD_DATA", "Give the centre's name")
+        if (trip.lotId == null && trip.pieces == null) throw ApiException(400, "BAD_DATA", "Give the lot or the number of pieces")
+        val lot = trip.lotId?.let { lots[it] ?: throw ApiException(404, "NOT_FOUND", "Lot not found") }
+        val id = "hmt-${nextId++}"
+        val photo = receiptJpeg?.let { File(photoDir, "$id.jpg").apply { parentFile?.mkdirs(); writeBytes(it) } }
+        val created = HallmarkTrip(
+            id = id, centre = centre, lot = lot?.let { LotRef(it.id, it.ref, it.item) }, pieces = trip.pieces,
+            sentAt = trip.sentAt ?: nowIso(),
+            receiptPhotoUrl = photo?.toURI()?.toString(), receiptPhotoSha256 = receiptJpeg?.let { PhotoHash.sha256Hex(it) },
+        )
+        trips += created
+        created
+    }
+
+    override suspend fun hallmarkBack(tripId: String, receivedAt: String?, receiptJpeg: ByteArray?): HallmarkTrip = io {
+        val index = trips.indexOfFirst { it.id == tripId }
+        if (index < 0) throw ApiException(404, "NOT_FOUND", "Hallmarking trip not found")
+        val t = trips[index]
+        if (t.receivedAt != null) throw ApiException(400, "ALREADY_BACK", "This trip is already marked as back")
+        val at = receivedAt ?: nowIso()
+        val minutes = java.time.Duration.between(OffsetDateTime.parse(t.sentAt), OffsetDateTime.parse(at)).toMinutes()
+        if (minutes < 0) throw ApiException(400, "BACK_BEFORE_SENT", "It cannot come back before it was sent")
+        val photo = receiptJpeg?.let { File(photoDir, "$tripId-back.jpg").apply { parentFile?.mkdirs(); writeBytes(it) } }
+        t.copy(
+            receivedAt = at,
+            turnaroundMinutes = minutes,
+            receiptPhotoUrl = photo?.toURI()?.toString() ?: t.receiptPhotoUrl,
+            receiptPhotoSha256 = receiptJpeg?.let { PhotoHash.sha256Hex(it) } ?: t.receiptPhotoSha256,
+        ).also { trips[index] = it }
+    }
+
+    override suspend fun hallmarkCentres(): HallmarkCentres = io {
+        val centres = turnaroundByCentre(trips)
+        val usual = centres.firstOrNull { it.trips > 0 }
+        HallmarkCentres(
+            centres = centres.map { it.copy(usedByPlanner = it.centre == usual?.centre) },
+            planner = usual?.let {
+                if (it.measured && it.days != null) HallmarkPlan(it.centre, it.days, HallmarkSource.MEASURED, it.trips, it.medianMinutes)
+                else HallmarkPlan(it.centre, 3, HallmarkSource.DEFAULT, it.trips, it.medianMinutes)
+            } ?: HallmarkPlan(),
+        )
+    }
+
     // Money given: advances and part payments he signs for
 
     private val money = mutableListOf<MoneyEntry>()
@@ -592,11 +700,16 @@ class FakeOttoApi(
         )
     }
 
+    /** Like the API's planner: the usual centre is measured at 2 days (4 trips back), so hallmarking takes 2, not the fixed 3. */
     private fun planBack(occasion: LocalDate): Plan {
+        val hallmarkDays = 2
         val fitting = occasion.minusDays(11)
-        val hallmark = fitting.minusDays(3)
+        val hallmark = fitting.minusDays(hallmarkDays.toLong())
         val due = hallmark.minusDays(4)
-        return Plan(occasion.toString(), fitting.toString(), hallmark.toString(), due.toString())
+        return Plan(
+            occasion.toString(), fitting.toString(), hallmark.toString(), due.toString(),
+            hallmark = HallmarkPlan(USUAL_CENTRE, hallmarkDays, HallmarkSource.MEASURED, trips = 4, medianMinutes = 27 * 60),
+        )
     }
 
     private suspend fun <T> io(block: suspend () -> T): T {
@@ -765,6 +878,7 @@ class FakeOttoApi(
         )
         grievances.answer("g-2", "Sent it again on WhatsApp. Sorry for the delay.", today.minusDays(18).atTime(10, 30).atOffset(ist))
 
+        seedPlanner()
         draft(
             "a-4", "payment_match", null, "p-pearl", "Payment from Pearl Gold House",
             "₹18,375.00 received by UPI matches the labour bill for Lot 13. Mark it paid?",
@@ -773,8 +887,69 @@ class FakeOttoApi(
         )
     }
 
+    /**
+     * The Planner's sample facts. Biswajit is away for four days from tomorrow, which pushes Lot 16
+     * past its due date. Hallmarking trips at two centres: the usual one has four back (about a day
+     * each, so it is measured), the other two (too few) and one still at the centre with Lot 14.
+     */
+    private fun seedPlanner() {
+        val from = today.plusDays(1)
+        val to = today.plusDays(4)
+        awayPeriods += AwayPeriod(
+            id = "awy-biswajit", partyId = "p-biswajit", from = from.toString(), to = to.toString(), days = 4,
+            status = AwayStatus.CONFIRMED, setBy = "karigar", createdAt = isoDaysAgo(1, 19, 10), confirmedAt = isoDaysAgo(1, 19, 10),
+        )
+        lots["l-16"]?.let { lots["l-16"] = it.copy(risk = Risk.LATE, away = LotAway(from.toString(), to.toString(), today.plusDays(6).toString(), 4)) }
+
+        fun trip(id: String, centre: String, daysAgo: Long, hours: Long?, pieces: Int?, lot: LotRef? = null) {
+            val sent = today.minusDays(daysAgo).atTime(10, 30).atOffset(ist)
+            val back = hours?.let { sent.plusHours(it) }
+            trips += HallmarkTrip(
+                id = id, centre = centre, lot = lot, pieces = pieces,
+                sentAt = sent.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
+                receivedAt = back?.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
+                turnaroundMinutes = hours?.let { it * 60 },
+            )
+        }
+        trip("hmt-1", USUAL_CENTRE, 34, 26, 12)
+        trip("hmt-2", USUAL_CENTRE, 27, 30, 8)
+        trip("hmt-3", USUAL_CENTRE, 20, 22, 15)
+        trip("hmt-4", USUAL_CENTRE, 13, 28, 10)
+        trip("hmt-5", OTHER_CENTRE, 30, 99, 20)
+        trip("hmt-6", OTHER_CENTRE, 16, 120, 18)
+        trip("hmt-7", OTHER_CENTRE, 1, null, null, LotRef("l-14", "14", "gold chain"))
+    }
+
     companion object {
         private const val TAG = "OttoFakeApi"
+        const val USUAL_CENTRE = "Sample Hallmarking Centre"
+        const val OTHER_CENTRE = "Town Assay Centre"
+
+        /**
+         * The server's turnaround per centre, imitated: the median of the last 10 trips back (lower whole
+         * mean of the two middle ones when even), any part of a day counted as a day, measured from 3 trips.
+         */
+        fun turnaroundByCentre(trips: List<HallmarkTrip>): List<CentreTurnaround> =
+            trips.groupBy { it.centre.trim().lowercase() }.values.map { group ->
+                val latest = group.sortedByDescending { OffsetDateTime.parse(it.sentAt).toInstant() }
+                val minutes = latest.filter { it.receivedAt != null }.take(10).map {
+                    it.turnaroundMinutes ?: java.time.Duration.between(OffsetDateTime.parse(it.sentAt), OffsetDateTime.parse(it.receivedAt)).toMinutes()
+                }.sorted()
+                val median = when {
+                    minutes.isEmpty() -> null
+                    minutes.size % 2 == 1 -> minutes[minutes.size / 2]
+                    else -> (minutes[minutes.size / 2 - 1] + minutes[minutes.size / 2]) / 2
+                }
+                CentreTurnaround(
+                    centre = latest.first().centre,
+                    trips = minutes.size,
+                    medianMinutes = median,
+                    days = median?.let { maxOf(1L, (it + 1439) / 1440).toInt() },
+                    measured = minutes.size >= 3,
+                    atCentre = group.count { it.receivedAt == null },
+                    lastSentAt = latest.first().sentAt,
+                )
+            }.sortedWith(compareByDescending<CentreTurnaround> { it.trips }.thenByDescending { it.lastSentAt?.let { t -> OffsetDateTime.parse(t).toInstant() } })
         private val NUMBER = Regex("(\\d{1,6})[.,](\\d{1,4})")
 
         /** The fake server's reading of display text, three decimals only (like the real Checker). */

@@ -66,6 +66,10 @@ export const envSchema = z
     SPEECH_DRIVER: z.enum(['sarvam', 'simulated']).default('simulated'),
     SARVAM_API_KEY: z.string().optional(),
     SARVAM_STT_MODEL: z.string().default('saaras:v4'),
+    /** Spoken receipts. bulbul:v3 speaks all five of our languages with one speaker name; bulbul:v4-flash needs a persona name. */
+    TTS_DRIVER: z.enum(['sarvam', 'simulated']).default('simulated'),
+    SARVAM_TTS_MODEL: z.string().default('bulbul:v3'),
+    SARVAM_TTS_SPEAKER: z.string().default('shubh'),
 
     DEMO_ENABLED: flag,
     SEED_OWNER_PHONE: z.string().default('+911000000000'),
@@ -87,6 +91,7 @@ export const envSchema = z
     );
     need(env.AGENT_DRIVER === 'lyzr', ['LYZR_API_KEY', 'LYZR_AGENT_ID'], 'AGENT_DRIVER=lyzr');
     need(env.SPEECH_DRIVER === 'sarvam', ['SARVAM_API_KEY'], 'SPEECH_DRIVER=sarvam');
+    need(env.TTS_DRIVER === 'sarvam', ['SARVAM_API_KEY'], 'TTS_DRIVER=sarvam');
     if (env.NODE_ENV === 'production') {
       for (const key of ['JWT_SECRET', 'LINK_SECRET', 'TOOLS_API_KEY'] as const) {
         if (env[key].startsWith('change-me') || env[key].length < 32) {

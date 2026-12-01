@@ -20,3 +20,10 @@ describe('classifyMessage', () => {
     expect(classifyMessage('')).toBe('unclear');
   });
 });
+
+describe('classifyMessage punctuation', () => {
+  it('reads a complaint or an OK followed by a colon', () => {
+    expect(classifyMessage('complaint: my receipt is wrong')).toBe('complaint');
+    expect(classifyMessage('ok: 62 g')).toBe('ok');
+  });
+});

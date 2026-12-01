@@ -5,6 +5,8 @@ import { ApiProblem } from "@/components/otto/api-problem";
 import { BenchPin } from "@/components/otto/bench-pin";
 import { Dual } from "@/components/otto/dual";
 import { LangSwitcher } from "@/components/otto/lang-switcher";
+import { HelpButton } from "@/components/otto/help-button";
+import { helpCopy } from "@/i18n/help";
 import { Logo } from "@/components/otto/logo";
 import { Avatar } from "@/components/otto/avatar";
 import { Button } from "@/components/ui/button";
@@ -70,7 +72,10 @@ export default async function BenchPage({ searchParams }: PageProps<"/bench">) {
     <main lang={locale} className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col px-5 pb-10">
       <div className="flex h-16 items-center justify-between gap-3">
         <Logo />
-        <LangSwitcher current={locale} path="/bench" query={query} />
+        <div className="flex shrink-0 items-center gap-2">
+          <HelpButton copy={await helpCopy(locale, "bench")} lang={locale} />
+          <LangSwitcher current={locale} path="/bench" query={query} />
+        </div>
       </div>
 
       {!person ? (

@@ -21,6 +21,7 @@ const grievanceSchema = z.object({ text: z.string().trim().min(5).max(1000), lot
 const guardianSchema = shownSchema.extend({ decision: z.enum(['agree', 'refuse']) });
 const benchNoticeSchema = shownSchema.extend({ partyId: z.string(), pin: z.string().regex(/^[0-9]{4}$/) });
 const optInSchema = z.object({ subject: z.enum(['self', 'guardian']).default('self'), channel: z.enum(['in_person', 'paper']), decision: z.enum(['agree', 'withdraw']).default('agree') });
+const noticeShownSchema = z.object({ channel: z.enum(['in_person', 'paper']) });
 const grievanceListQuery = z.object({ status: z.enum(['open', 'answered']).optional() });
 const answerSchema = z.object({ answer: z.string().trim().min(2).max(1000) });
 
@@ -161,6 +162,13 @@ export class OwnerTrustController {
     if (body.subject === 'guardian' && !p.under18) throw new AppError('NOT_UNDER_18', 'This person has no guardian');
     const words = await this.privacy.optInWordsFor(user.workshopId, p.language);
     await this.privacy.recordOptIn(user.workshopId, id, { subject: body.subject, decision: body.decision === 'agree' ? 'agreed' : 'withdrawn', channel: body.channel, shown: words });
+    return partyView(await this.privacy.party(user.workshopId, id));
+  }
+
+  /** He was shown the full notice in his language, on the owner's phone or on paper. */
+  @Post('parties/:id/notice')
+  async noticeShown(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body({ schema: noticeShownSchema }) body: z.infer<typeof noticeShownSchema>) {
+    await this.privacy.noticeShownInPerson(user.workshopId, id, body.channel);
     return partyView(await this.privacy.party(user.workshopId, id));
   }
 

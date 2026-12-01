@@ -34,6 +34,9 @@ import { StorageModule } from './storage/storage.js';
 import { WeighingsModule } from './weighings/weighings.js';
 import { MoneyModule } from './money/money.js';
 import { TrustModule } from './trust/trust.module.js';
+import { AwayModule } from './planner/away.js';
+import { HallmarkingModule } from './planner/hallmarking.js';
+import { TtsModule } from './voice/tts.js';
 
 const env = loadEnv();
 
@@ -82,6 +85,9 @@ const env = loadEnv();
     WorkshopModule,
     DemoModule,
     MoneyModule,
+    TtsModule,
+    AwayModule,
+    HallmarkingModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ErrorFilter },

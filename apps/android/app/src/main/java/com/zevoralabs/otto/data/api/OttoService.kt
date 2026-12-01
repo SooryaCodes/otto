@@ -23,6 +23,12 @@ import com.zevoralabs.otto.data.model.User
 import com.zevoralabs.otto.data.model.Weighing
 import com.zevoralabs.otto.data.model.Workshop
 import com.zevoralabs.otto.data.model.WorkshopPatch
+import com.zevoralabs.otto.data.model.AwayPeriod
+import com.zevoralabs.otto.data.model.AwayResult
+import com.zevoralabs.otto.data.model.HallmarkCentres
+import com.zevoralabs.otto.data.model.HallmarkTrip
+import com.zevoralabs.otto.data.model.NewAway
+import com.zevoralabs.otto.data.model.PartyPatch
 import okhttp3.MultipartBody
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -98,6 +104,36 @@ interface OttoService {
 
     @POST("agent/actions/{id}/reject")
     suspend fun rejectAction(@Path("id") id: String, @Body body: RejectRequest): AgentAction
+
+    @GET("parties/{id}")
+    suspend fun party(@Path("id") id: String): Party
+
+    @PATCH("parties/{id}")
+    suspend fun updateParty(@Path("id") id: String, @Body body: PartyPatch): Party
+
+    @GET("parties/{id}/away")
+    suspend fun awayFor(@Path("id") partyId: String): List<AwayPeriod>
+
+    @POST("parties/{id}/away")
+    suspend fun proposeAway(@Path("id") partyId: String, @Body body: NewAway): AwayResult
+
+    @POST("parties/{id}/away/{awayId}/cancel")
+    suspend fun cancelAway(@Path("id") partyId: String, @Path("awayId") awayId: String): AwayResult
+
+    @GET("hallmarking/trips")
+    suspend fun hallmarkTrips(@Query("lotId") lotId: String?): List<HallmarkTrip>
+
+    /** multipart: `data` (JSON) and, when there is one, `photo` (the centre's receipt, JPEG). */
+    @Multipart
+    @POST("hallmarking/trips")
+    suspend fun sendToHallmarking(@Part data: MultipartBody.Part, @Part photo: MultipartBody.Part?): HallmarkTrip
+
+    @Multipart
+    @POST("hallmarking/trips/{id}/received")
+    suspend fun hallmarkBack(@Path("id") tripId: String, @Part data: MultipartBody.Part, @Part photo: MultipartBody.Part?): HallmarkTrip
+
+    @GET("hallmarking/centres")
+    suspend fun hallmarkCentres(): HallmarkCentres
 
     @POST("money")
     suspend fun recordMoney(@Body body: NewMoneyEntry): MoneyEntry

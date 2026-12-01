@@ -135,17 +135,24 @@ export class PrivacyService {
    * The person read the notice. On the web the words are the full notice; on WhatsApp the short one
    * that was sent (passed in as `shown`).
    */
-  async readNotice(workshopId: string, partyId: string, given: ShownAck | null, channel: AckChannel, shownOverride?: ShownText) {
-    const p = await this.party(workshopId, partyId);
+  async readNotice(workshopId: string, partyId: string, given: ShownAck | null, channel: AckChannel, shownOverride?: ShownText, db?: DbOrTx) {
+    const p = await this.party(workshopId, partyId, db);
     const shown = shownOverride ?? privacyNotice(given!.lang);
     if (!shownOverride) this.verify(shown, given!);
     const at = new Date();
-    await this.db.transaction(async (tx) => {
+    const run = async (tx: DbOrTx) => {
       const ackId = await this.ack(tx, p, { kind: 'notice', subject: 'self', decision: 'read', shown, channel });
       await tx.update(parties).set({ noticeVersion: shown.version, noticeAt: at }).where(eq(parties.id, p.id));
       await this.events.append(tx, workshopId, { type: 'notice.read', data: { partyId: p.id, ackId, version: shown.version, lang: shown.lang, sha256: shown.sha256, channel } });
-    });
+    };
+    await (db ? run(db) : this.db.transaction(run));
     return { version: shown.version, at: at.toISOString() };
+  }
+
+  /** The owner showed him the full notice in his language, on the phone or on paper, and records it. */
+  async noticeShownInPerson(workshopId: string, partyId: string, channel: 'in_person' | 'paper', db?: DbOrTx) {
+    const p = await this.party(workshopId, partyId, db);
+    return this.readNotice(workshopId, partyId, null, channel, privacyNotice(p.language), db);
   }
 
   /** The WhatsApp notice for a person, with a link to the full one. */

@@ -26,6 +26,14 @@ import com.zevoralabs.otto.data.model.Weighing
 import com.zevoralabs.otto.data.model.WeighingData
 import com.zevoralabs.otto.data.model.Workshop
 import com.zevoralabs.otto.data.model.WorkshopPatch
+import com.zevoralabs.otto.data.model.AwayPeriod
+import com.zevoralabs.otto.data.model.AwayResult
+import com.zevoralabs.otto.data.model.HallmarkCentres
+import com.zevoralabs.otto.data.model.HallmarkReceived
+import com.zevoralabs.otto.data.model.HallmarkTrip
+import com.zevoralabs.otto.data.model.NewAway
+import com.zevoralabs.otto.data.model.NewHallmarkTrip
+import com.zevoralabs.otto.data.model.PartyPatch
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okhttp3.Interceptor
@@ -95,6 +103,35 @@ class RetrofitOttoApi(
 
     override suspend fun rejectAction(id: String, reason: String?): AgentAction =
         call { service.rejectAction(id, RejectRequest(reason)) }
+
+    override suspend fun party(id: String): Party = call { service.party(id) }
+
+    override suspend fun updateParty(id: String, patch: PartyPatch): Party = call { service.updateParty(id, patch) }
+
+    override suspend fun awayFor(partyId: String): List<AwayPeriod> = call { service.awayFor(partyId) }
+
+    override suspend fun proposeAway(partyId: String, away: NewAway): AwayResult = call { service.proposeAway(partyId, away) }
+
+    override suspend fun cancelAway(partyId: String, awayId: String): AwayResult = call { service.cancelAway(partyId, awayId) }
+
+    override suspend fun hallmarkTrips(lotId: String?): List<HallmarkTrip> = call { service.hallmarkTrips(lotId) }
+
+    override suspend fun sendToHallmarking(trip: NewHallmarkTrip, receiptJpeg: ByteArray?): HallmarkTrip = call {
+        service.sendToHallmarking(
+            HallmarkMultipart.dataPart(NewHallmarkTrip.serializer(), trip, json),
+            receiptJpeg?.let { HallmarkMultipart.photoPart(it) },
+        )
+    }
+
+    override suspend fun hallmarkBack(tripId: String, receivedAt: String?, receiptJpeg: ByteArray?): HallmarkTrip = call {
+        service.hallmarkBack(
+            tripId,
+            HallmarkMultipart.dataPart(HallmarkReceived.serializer(), HallmarkReceived(receivedAt), json),
+            receiptJpeg?.let { HallmarkMultipart.photoPart(it) },
+        )
+    }
+
+    override suspend fun hallmarkCentres(): HallmarkCentres = call { service.hallmarkCentres() }
 
     override suspend fun recordMoney(entry: NewMoneyEntry): MoneyEntry = call { service.recordMoney(entry) }
 

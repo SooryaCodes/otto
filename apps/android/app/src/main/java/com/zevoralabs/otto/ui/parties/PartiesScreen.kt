@@ -40,6 +40,7 @@ import com.zevoralabs.otto.ui.components.UpdatedNote
 import com.zevoralabs.otto.ui.components.Weight
 import com.zevoralabs.otto.ui.components.languageLabel
 import com.zevoralabs.otto.ui.components.load
+import com.zevoralabs.otto.ui.help.HelpButton
 import com.zevoralabs.otto.ui.nav.LocalContainer
 import com.zevoralabs.otto.ui.theme.OttoType
 import kotlinx.coroutines.launch
@@ -74,7 +75,15 @@ fun PartiesScreen(onAdd: () -> Unit, onPerson: (String) -> Unit = {}) {
 
     PullToRefreshBox(vm.refreshing, { vm.refresh(true) }, Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
-            item { ScreenTitle(stringResource(R.string.parties_title), action = { TextAction(stringResource(R.string.party_add), onAdd) }) }
+            item {
+                ScreenTitle(
+                    stringResource(R.string.parties_title),
+                    action = {
+                        TextAction(stringResource(R.string.party_add), onAdd)
+                        HelpButton(R.string.help_people)
+                    },
+                )
+            }
             item {
                 Chips(
                     options = listOf(

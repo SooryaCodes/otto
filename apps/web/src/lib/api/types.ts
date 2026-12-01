@@ -87,6 +87,8 @@ export interface Party {
   windowOpenUntil?: IsoDateTime | null;
   /** Silver account, kept apart from gold. Null when the person has no silver lots. */
   silver?: Balance | null;
+  /** Receipts after a lock also come as a voice note in his language. */
+  voiceReceipts?: boolean;
 }
 
 export interface PartyDetail extends Party {
@@ -153,6 +155,8 @@ export interface Lot {
   stones?: { gross: WeightText; stones: WeightText; net: WeightText } | null;
   /** Fine metal, each weighing at its own touch. */
   fine?: { issued: WeightText; returned: WeightText; out: WeightText };
+  /** Set when the karigar's away days push the lot past its due date: only the dates, never why. */
+  away?: LotAway | null;
 }
 
 export interface Plan {
@@ -160,6 +164,8 @@ export interface Plan {
   fitting: IsoDate;
   hallmarkFrom: IsoDate;
   dueFromKarigar: IsoDate;
+  /** How many days the plan allows for hallmarking, and where that number comes from. */
+  hallmark?: HallmarkPlan;
 }
 
 export interface LotDetail extends Lot {
@@ -650,6 +656,79 @@ export interface DemoLinks {
   record: string;
   /** The guardian page for the sample under-18 helper, when there is one. */
   guardian?: string | null;
+}
+
+// Planner: away days and hallmarking trips
+
+export interface LotAway {
+  from: IsoDate;
+  to: IsoDate;
+  /** The day the work is now expected to be done. */
+  projected: IsoDate;
+  lateByDays: number;
+}
+
+/** A karigar's days away. Only the dates are kept, never a reason. */
+export interface AwayPeriod {
+  id: string;
+  partyId: string;
+  from: IsoDate;
+  to: IsoDate;
+  days: number;
+  /** proposed: the owner entered it and it waits for his tap. Only confirmed days count in the Planner. */
+  status: "proposed" | "confirmed" | "cancelled";
+  setBy: "karigar" | "owner";
+  createdAt: IsoDateTime;
+  confirmedAt: IsoDateTime | null;
+}
+
+export interface AwayResult {
+  away: AwayPeriod;
+  /** His open lots these days push past their due date. */
+  affected: { lotId: string; ref: string; item: string; dueDate: IsoDate | null; projected: IsoDate; lateByDays: number }[];
+  /** Replans drafted for the owner to approve. */
+  drafted: number;
+}
+
+export interface HallmarkPlan {
+  centre: string | null;
+  days: number;
+  source: "measured" | "default";
+  trips: number;
+  medianMinutes: number | null;
+}
+
+export interface HallmarkTrip {
+  id: string;
+  centre: string;
+  lot: { id: string; ref: string; item: string } | null;
+  pieces: number | null;
+  sentAt: IsoDateTime;
+  receivedAt: IsoDateTime | null;
+  turnaroundMinutes: number | null;
+  receiptPhotoUrl: string | null;
+  receiptPhotoSha256: string | null;
+}
+
+export interface CentreTurnaround {
+  centre: string;
+  /** Trips back that the median is taken over (the last 10 at most). */
+  trips: number;
+  medianMinutes: number | null;
+  days: number | null;
+  /** Three or more trips back: the Planner uses this instead of the fixed allowance. */
+  measured: boolean;
+  atCentre: number;
+  lastSentAt: IsoDateTime | null;
+  usedByPlanner: boolean;
+}
+
+export interface HallmarkCentres {
+  centres: CentreTurnaround[];
+  planner: HallmarkPlan;
+  fallbackDays: number;
+  minTrips: number;
+  lastTrips: number;
 }
 
 // Money given outside the settlement: advances and part payments, signed like a weighing.

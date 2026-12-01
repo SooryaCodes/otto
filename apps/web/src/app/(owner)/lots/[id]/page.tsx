@@ -10,8 +10,8 @@ import { ScalePhoto } from "@/components/otto/scale-photo";
 import { Simulated } from "@/components/otto/simulated";
 import { Status } from "@/components/otto/status";
 import { WeighingFacts, ownerFactLabels } from "@/components/otto/weighing-facts";
-import { ApiError, type LotDetail, type Weighing } from "@/lib/api";
-import { formatDate, formatDateTime, formatDay, gramsNumber, karat, percentFromBp } from "@/lib/format";
+import { ApiError, type HallmarkTrip, type LotDetail, type Weighing } from "@/lib/api";
+import { formatDate, formatDateTime, formatDay, formatTurnaround, gramsNumber, karat, percentFromBp } from "@/lib/format";
 import { directionLabel, kindLabel, riskLabel, riskTone, statusTone, verdictLabel, verdictTone, viaLabel, weighingStatusLabel } from "@/lib/labels";
 import { load } from "@/lib/load";
 import { orLogin, ownerApi } from "@/lib/session";
@@ -30,6 +30,8 @@ export default async function LotPage({ params }: PageProps<"/lots/[id]">) {
   const [lot, chain] = res.data;
   // Messages and voice notes: their own call, so the lot still shows if it fails.
   const messages = await load(() => api.getLotMessages(id));
+  // Trips load on their own, so an older API without them still shows the lot.
+  const trips = await load(() => api.listHallmarkTrips({ lotId: id }));
   const note = [
     lot.ref,
     lot.karigar.name,
@@ -57,6 +59,12 @@ export default async function LotPage({ params }: PageProps<"/lots/[id]">) {
             {lot.status === "open" ? <Status tone={riskTone[lot.risk]}>{riskLabel[lot.risk]}</Status> : <Status>Closed</Status>}
           </div>
         </header>
+        {lot.away ? (
+          // Only "away" and the dates; nobody records why.
+          <p className="mt-3 text-[15px] text-bad">
+            {lot.karigar.name} is away {formatDay(lot.away.from)} to {formatDay(lot.away.to)}. Done about {formatDay(lot.away.projected)}, {lot.away.lateByDays} {lot.away.lateByDays === 1 ? "day" : "days"} late.
+          </p>
+        ) : null}
       </div>
 
       <Totals lot={lot} />
@@ -96,11 +104,19 @@ export default async function LotPage({ params }: PageProps<"/lots/[id]">) {
                 </div>
               ))}
             </dl>
+            {lot.plan.hallmark ? (
+              <p className="mt-4 text-sm text-ink-2">
+                {lot.plan.hallmark.source === "measured"
+                  ? `Hallmarking ${lot.plan.hallmark.days} days, measured at ${lot.plan.hallmark.centre} over ${lot.plan.hallmark.trips} trips.`
+                  : `Hallmarking ${lot.plan.hallmark.days} days, the fixed allowance until a centre has 3 trips back.`}
+              </p>
+            ) : null}
           </section>
         ) : null}
       </div>
 
       {messages.ok ? <VoiceNotes notes={messages.data.voiceNotes} /> : null}
+      {trips.ok ? <LotTrips lotId={lot.id} trips={trips.data} /> : null}
 
       <Replay events={chain.events} server={chain.verify} />
 
@@ -118,6 +134,39 @@ export default async function LotPage({ params }: PageProps<"/lots/[id]">) {
         </span>
       </a>
     </div>
+  );
+}
+
+function LotTrips({ lotId, trips }: { lotId: string; trips: HallmarkTrip[] }) {
+  return (
+    <section aria-labelledby="hallmarking" className="rounded-[20px] bg-surface p-2 sm:p-3">
+      <div className="flex items-center justify-between gap-3 px-3 pt-3 pb-2">
+        <h2 id="hallmarking" className="text-lg font-semibold">
+          Hallmarking
+        </h2>
+        <Link href={`/hallmarking?lot=${encodeURIComponent(lotId)}#record`} className="inline-flex min-h-10 items-center rounded-full px-3 text-sm font-medium text-gold-deep hover:bg-surface-2">
+          Record a trip
+        </Link>
+      </div>
+      {trips.length === 0 ? <p className="px-3 pb-4 text-ink-2">Not sent for hallmarking yet.</p> : null}
+      <ul>
+        {trips.map((t) => (
+          <li key={t.id} className="flex min-h-16 items-center gap-4 rounded-[14px] px-3 py-3">
+            {t.receiptPhotoUrl ? (
+              <a href={t.receiptPhotoUrl} target="_blank" rel="noreferrer" className="shrink-0" aria-label="Open the receipt photo">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={t.receiptPhotoUrl} alt="Receipt photo" className="size-14 rounded-[14px] bg-surface-2 object-cover" />
+              </a>
+            ) : null}
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-medium">{t.centre}</p>
+              <p className="text-sm text-ink-2">Sent {formatDateTime(t.sentAt)}</p>
+            </div>
+            {t.receivedAt ? <p className="num shrink-0 font-semibold">{formatTurnaround(t.turnaroundMinutes)}</p> : <Status tone="watch">At the centre</Status>}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

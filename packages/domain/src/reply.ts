@@ -33,7 +33,7 @@ function tokens(text: string): string[] {
   return text
     .toLowerCase()
     .normalize('NFC')
-    .replace(/[.,!?।॥"'()]/g, ' ')
+    .replace(/[.,:;!?।॥"'()]/g, ' ')
     .split(/\s+/)
     .filter(Boolean);
 }

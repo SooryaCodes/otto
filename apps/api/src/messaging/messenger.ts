@@ -28,6 +28,14 @@ export interface SendResult {
   simulated: boolean;
 }
 
+export interface VoiceAudio {
+  body: Buffer;
+  mime: string;
+  /** Ogg Opus: WhatsApp shows it as a voice note. Anything else plays as an audio file. */
+  voiceNote: boolean;
+  simulated: boolean;
+}
+
 export interface ReadBackRequest {
   workshopId: string;
   party: ConfirmRequest['party'];
@@ -98,6 +106,8 @@ export interface Messenger {
   /** A reply inside the 24-hour window with OK and Problem buttons for one weighing. */
   sendReadBack(req: ReadBackRequest): Promise<SendResult>;
   sendText(workshopId: string, party: ConfirmRequest['party'], body: string): Promise<SendResult>;
+  /** A spoken note (a voice note when the audio is Ogg Opus). `transcript` is what it says, kept in the message log. */
+  sendVoice?(workshopId: string, party: ConfirmRequest['party'], audio: VoiceAudio, transcript: string): Promise<SendResult>;
   /** Only the WhatsApp driver can fetch media. */
   downloadMedia?(mediaId: string): Promise<{ body: Buffer; mime: string }>;
 }
@@ -135,9 +145,9 @@ export function verifyMetaSignature(rawBody: Buffer, header: string | undefined,
 export class MessageLog {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  async out(workshopId: string, partyId: string, weighingId: string | null, channel: 'whatsapp' | 'simulated', body: string, providerId: string | null, status: string) {
+  async out(workshopId: string, partyId: string, weighingId: string | null, channel: 'whatsapp' | 'simulated', body: string, providerId: string | null, status: string, kind: 'text' | 'voice' = 'text') {
     const id = newId('msg');
-    await this.db.insert(messages).values({ id, workshopId, partyId, weighingId, direction: 'out', channel, body, providerId, status });
+    await this.db.insert(messages).values({ id, workshopId, partyId, weighingId, direction: 'out', channel, body, providerId, status, kind });
     return id;
   }
 
@@ -222,6 +232,12 @@ export class SimulatedMessenger implements Messenger {
 
   async sendText(workshopId: string, party: ConfirmRequest['party'], body: string): Promise<SendResult> {
     const messageId = await this.messageLog.out(workshopId, party.id, null, 'simulated', body, null, 'simulated');
+    return { messageId, providerId: null, simulated: true };
+  }
+
+  async sendVoice(workshopId: string, party: ConfirmRequest['party'], audio: VoiceAudio, transcript: string): Promise<SendResult> {
+    this.log.debug(`voice note to ${party.name} (${audio.body.length} bytes, ${audio.mime}): ${transcript.replace(/\n/g, ' | ')}`);
+    const messageId = await this.messageLog.out(workshopId, party.id, null, 'simulated', transcript, null, 'simulated', 'voice');
     return { messageId, providerId: null, simulated: true };
   }
 }
@@ -402,6 +418,30 @@ export class WhatsAppMessenger implements Messenger {
     if (!party.whatsapp) throw new Error(`${party.name} has no WhatsApp number`);
     const providerId = await this.post({ messaging_product: 'whatsapp', to: party.whatsapp.replace(/[^0-9]/g, ''), type: 'text', text: { body } });
     const messageId = await this.messageLog.out(workshopId, party.id, null, 'whatsapp', body, providerId, 'sent');
+    return { messageId, providerId, simulated: false };
+  }
+
+  /** Uploads the audio to WhatsApp, then sends it. Only Ogg Opus is sent as a voice note (`voice: true`). */
+  async sendVoice(workshopId: string, party: ConfirmRequest['party'], audio: VoiceAudio, transcript: string): Promise<SendResult> {
+    if (!party.whatsapp) throw new Error(`${party.name} has no WhatsApp number`);
+    const form = new FormData();
+    form.append('messaging_product', 'whatsapp');
+    form.append('type', audio.mime);
+    form.append('file', new Blob([new Uint8Array(audio.body)], { type: audio.mime }), audio.voiceNote ? 'receipt.ogg' : 'receipt.mp3');
+    const upload = await fetch(`https://graph.facebook.com/${this.env.WHATSAPP_GRAPH_VERSION}/${this.env.WHATSAPP_PHONE_NUMBER_ID}/media`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${this.env.WHATSAPP_TOKEN}` },
+      body: form,
+    });
+    const media = (await upload.json()) as { id?: string; error?: { message: string } };
+    if (!upload.ok || !media.id) throw new Error(`WhatsApp media upload failed (${upload.status}): ${media.error?.message ?? 'no id'}`);
+    const providerId = await this.post({
+      messaging_product: 'whatsapp',
+      to: party.whatsapp.replace(/[^0-9]/g, ''),
+      type: 'audio',
+      audio: audio.voiceNote ? { id: media.id, voice: true } : { id: media.id },
+    });
+    const messageId = await this.messageLog.out(workshopId, party.id, null, 'whatsapp', transcript, providerId, 'sent', 'voice');
     return { messageId, providerId, simulated: false };
   }
 }
