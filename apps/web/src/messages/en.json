@@ -152,5 +152,134 @@
       "kundan": "Kundan",
       "enamel": "Enamel"
     }
+  },
+  "papers": {
+    "nav": "Papers",
+    "title": "Papers",
+    "subtitle": "The e-way check, HUIDs and files for your CA. Every file needs a CA's check.",
+    "caCheck": "Needs a CA's check",
+    "saved": "Saved.",
+    "rate": {
+      "title": "Today's rate",
+      "why": "Otto uses no outside price feed. The e-way check and sale bills use your rate.",
+      "gold": "Gold, 22K, per gram (₹)",
+      "silver": "Silver, 999, per gram (₹)",
+      "pin": "Workshop PIN code",
+      "none": "Not set",
+      "setOn": "Set on {date}",
+      "old": "This is not today's rate. Update it before you check a trip.",
+      "save": "Save rate",
+      "ownerOnly": "Only the owner can change the rate."
+    },
+    "eway": {
+      "title": "Is an e-way bill needed?",
+      "subtitle": "Kerala asks for one when the gold moved is worth {limit} or more with tax, for job work and hallmarking too.",
+      "purpose": "What is moving",
+      "purposeIssue": "Gold given to a karigar",
+      "purposeHallmarking": "Pieces to a hallmarking centre",
+      "purposeDelivery": "Delivery to the shop",
+      "lot": "Lot",
+      "weight": "Weight in grams",
+      "weightHint": "Leave it empty to use what came back on the lot.",
+      "check": "Check",
+      "total": "{total} with tax, against {limit}",
+      "level": {
+        "below": "No e-way bill needed",
+        "near": "Close to the limit",
+        "required": "E-way bill needed",
+        "no_rate": "Set today's rate first",
+        "not_kerala": "Kerala's rule does not apply here"
+      },
+      "partA": "Part A data",
+      "partANote": "Only Part A is needed in Kerala. Enter it on the e-way bill portal before the goods move.",
+      "toFill": "Fill in",
+      "sheet": "Part A sheet (PDF)",
+      "json": "Part A data (JSON)",
+      "saveAnyway": "Save the trip anyway"
+    },
+    "ca": {
+      "title": "For your CA",
+      "holdings": "Gold held, entrusted and in hand",
+      "holdingsWhy": "Kerala Trade Circular 1/2025 asks every holder to keep this record.",
+      "on": "On",
+      "openingGold": "Opening gold stock (g)",
+      "openingSilver": "Opening silver stock (g)",
+      "itc04": "ITC-04: goods sent to job workers and back",
+      "itc04Why": "Rows to paste into the GST offline tool. The principal files it.",
+      "table4": "Table 4",
+      "table5a": "Table 5A",
+      "tally": "Tally Prime vouchers",
+      "tallyWhy": "Labour bills and sale bills, to import into Tally.",
+      "from": "From",
+      "to": "To",
+      "evidence": "Evidence for a karigar's account",
+      "evidenceWhy": "His whole record with its SHA-256 and Part A of the Section 63(4) certificate, as a draft for a lawyer.",
+      "karigar": "Karigar",
+      "pdf": "PDF",
+      "csv": "CSV",
+      "xml": "XML",
+      "json": "JSON"
+    },
+    "held": {
+      "gold": "Gold",
+      "silver": "Silver",
+      "held": "Held",
+      "jobWork": "With karigars",
+      "hallmarking": "At hallmarking",
+      "inHand": "In hand",
+      "needsOpening": "Enter the opening stock so this adds up."
+    },
+    "huid": {
+      "title": "HUIDs",
+      "subtitle": "Each hallmarked piece, from the centre's receipt.",
+      "none": "No HUIDs yet. Add them from the hallmarking receipt on the lot.",
+      "status": {
+        "in_stock": "In stock",
+        "sold": "Sold",
+        "melted": "Melted",
+        "returned": "Returned"
+      },
+      "move": {
+        "in_stock": "In stock",
+        "sold": "Mark sold",
+        "melted": "Mark melted",
+        "returned": "Mark returned"
+      },
+      "add": "Add HUIDs from the receipt",
+      "receiptPhoto": "Photo of the receipt",
+      "lines": "One piece per line: HUID, net weight, what it is",
+      "linesPlaceholder": "AB12CD 14.320 Bangle",
+      "centre": "Hallmarking centre",
+      "save": "Save HUIDs",
+      "receipt": "Receipt",
+      "saleBill": "Make a sale bill",
+      "saleBillWhy": "For pieces you hallmarked. Each HUID and the BIS purity line print on it.",
+      "hallmarking": "Hallmarking charges (₹)",
+      "makeBill": "Make the bill",
+      "billMade": "Sale bill {number} made: {total}"
+    },
+    "trip": {
+      "title": "Hallmarking",
+      "send": "Send to a hallmarking centre",
+      "pieces": "Pieces",
+      "sent": "Sent {weight} g on {date}",
+      "atCentre": "At the centre",
+      "back": "Back from the centre",
+      "backWeight": "Weight back (g)",
+      "backDone": "Back: {weight} g. The centre kept {kept} g."
+    },
+    "evidencePdf": "Download evidence PDF",
+    "evidencePdfWhy": "With its SHA-256 and Part A of the certificate, as a draft for a lawyer.",
+    "errors": {
+      "generic": "That did not work. Check the details and try again.",
+      "BAD_HUID": "A HUID is six letters or digits, like AB12CD.",
+      "HUID_TAKEN": "That HUID is already in Otto.",
+      "PHOTO_MISSING": "Add a photo of the receipt.",
+      "NO_RATE": "Set today's rate first.",
+      "NO_WEIGHT": "Add each piece's net weight from the receipt first.",
+      "BACK_EXCEEDS_SENT": "More came back than was sent. Weigh again.",
+      "BAD_AMOUNT": "Type the amount in rupees, like 11250.",
+      "PDF_NEEDS_API": "PDFs come from the Otto API. In sample mode, see the sample files."
+    }
   }
 }
