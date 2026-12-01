@@ -4,7 +4,7 @@ import { Public } from '../auth/auth.js';
 import { ENV, type Env } from '../config/env.js';
 import { LocalFileStore } from '../storage/storage.js';
 
-const TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', pdf: 'application/pdf', svg: 'image/svg+xml' };
+const TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', pdf: 'application/pdf', svg: 'image/svg+xml', ogg: 'audio/ogg', m4a: 'audio/mp4', mp3: 'audio/mpeg', wav: 'audio/wav' };
 
 /** Serves files when STORAGE_DRIVER=local. Keys contain random ids, so they cannot be guessed. Supabase uses signed URLs instead. */
 @Controller('files')

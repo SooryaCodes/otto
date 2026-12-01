@@ -7,7 +7,7 @@ import { DB, type Db } from '../db/db.module.js';
 import { agentActions, documents, lots, parties, weighings, workshops } from '../db/schema.js';
 import { LinksService } from '../links/links.js';
 import { LotsService, todayIst } from '../lots/lots.js';
-import { MESSENGER, type Messenger } from '../messaging/messenger.js';
+import { OutboxService } from '../messaging/outbox.js';
 import { reminderText, replanText } from '../messaging/texts.js';
 import { PapersService } from '../papers/papers.js';
 import { SettlementsService, settlementView } from '../settlements/settlements.js';
@@ -36,7 +36,7 @@ export class AgentRunner {
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(ENV) private readonly env: Env,
-    @Inject(MESSENGER) private readonly messenger: Messenger,
+    private readonly outbox: OutboxService,
     private readonly actions: AgentActionsService,
     private readonly lotsService: LotsService,
     private readonly papers: PapersService,
@@ -105,19 +105,34 @@ export class AgentRunner {
       const existing = await this.db.select({ data: agentActions.data }).from(agentActions).where(and(eq(agentActions.workshopId, workshopId), eq(agentActions.kind, 'reminder')));
       if (existing.some((a) => (a.data as { key?: string }).key === key)) continue;
       try {
-        await this.messenger.sendText(workshopId, { id: party.id, name: party.name, language: party.language, whatsapp: party.whatsapp }, body);
+        // Through the send policy: free-form in the window, the reminder template outside it (opted in only),
+        // otherwise not on WhatsApp and the owner is given the link. Recorded either way, so it is not retried.
+        const link = this.links.confirmUrl(token);
+        const result = await this.outbox.toParty(party, {
+          purpose: 'reminder',
+          body,
+          buttons: [
+            { id: `ok:${w.id}`, title: 'OK' },
+            { id: `problem:${w.id}`, title: 'Problem' },
+          ],
+          template: { params: [weight, lot.item], quickReplies: [`ok:${w.id}`, `problem:${w.id}`] },
+          weighingId: w.id,
+          lotId: lot.id,
+          link,
+        });
+        const delivered = result.route === 'session' || result.route === 'template';
         await this.actions.draft(workshopId, {
           kind: 'reminder',
           lotId: lot.id,
           partyId: party.id,
-          title: `${rung.action === 'voice_reminder' ? 'Voice' : 'Text'} reminder sent to ${party.name}`,
+          title: delivered ? `${rung.action === 'voice_reminder' ? 'Voice' : 'Text'} reminder sent to ${party.name}` : `Reminder for ${party.name} not sent on WhatsApp (${result.reason})`,
           body,
           reason: `Unconfirmed for ${Math.floor(ageHours)} hours`,
-          data: { key, weighingId: w.id, rung: rung.action },
+          data: { key, weighingId: w.id, rung: rung.action, route: result.route },
           source: 'rule',
           done: true,
         });
-        sent += 1;
+        if (delivered) sent += 1;
       } catch (error) {
         this.log.warn(`reminder to ${party.id} failed: ${error instanceof Error ? error.message : error}`);
       }

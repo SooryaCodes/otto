@@ -20,6 +20,7 @@ import { MoneyModule, MoneyService } from '../money/money.js';
 import { NumberChangeService } from '../parties/number-change.js';
 import { PartiesModule } from '../parties/parties.js';
 import { draftTouchAlert } from '../touch/touch-views.js';
+import { sampleGuardianLink, seedTrust, wipeTrust } from './demo-trust.js';
 
 export const DEMO_WORKSHOP_ID = 'ws_demo';
 
@@ -63,6 +64,7 @@ export class DemoService {
     @Inject(ENV) private readonly env: Env,
     @Inject(FILE_STORE) private readonly files: FileStore,
     private readonly events: EventsService,
+    private readonly links: LinksService,
   ) {}
 
   async reset() {
@@ -92,6 +94,7 @@ export class DemoService {
     await tx.delete(s.messages).where(eq(s.messages.workshopId, w));
     await tx.delete(s.payments).where(eq(s.payments.workshopId, w));
     await tx.delete(s.settlements).where(eq(s.settlements.workshopId, w));
+    await wipeTrust(tx, w);
     const partyIds = (await tx.select({ id: s.parties.id }).from(s.parties).where(eq(s.parties.workshopId, w))).map((r) => r.id);
     if (partyIds.length) await tx.delete(s.consents).where(inArray(s.consents.partyId, partyIds));
     await tx.delete(s.lots).where(eq(s.lots.workshopId, w));
@@ -255,6 +258,9 @@ export class DemoService {
     };
     await give('mny_demo_1', 'pty_demo_manoj', 'advance', 500_000, addDays(today, -18), 'Weekly advance', 'locked');
     await give('mny_demo_2', 'pty_demo_biswajit', 'advance', 200_000, today, 'Weekly advance', 'pending');
+
+    // The notice, opt-ins, an under-18 helper with his guardian, a complaint, message costs and a voice note.
+    await seedTrust(tx, { events: this.events, links: this.links, files: this.files }, w, 'Sample Gold Works');
   }
 }
 
@@ -323,6 +329,7 @@ export class DemoController {
       confirm: pending ? path(this.links.confirmUrl(this.links.sign({ kind: 'confirm', partyId: pending.partyId, weighingId: pending.id, workshopId: w }, 7))) : null,
       record: path(this.links.recordUrl(this.links.sign({ kind: 'record', partyId: 'pty_demo_manoj', consentId, workshopId: w }, 30))),
       bench: `/bench?w=${w}`,
+      guardian: await sampleGuardianLink(this.db, this.links, w).then((l) => (l ? path(l) : null)),
       confirmMoney: moneyWaiting ? path(this.links.confirmUrl(this.links.sign({ kind: 'money', partyId: moneyWaiting.partyId, moneyId: moneyWaiting.id, workshopId: w }, 7))) : null,
       simulated: true,
     };

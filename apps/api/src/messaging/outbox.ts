@@ -13,6 +13,9 @@ type PartyRow = typeof parties.$inferSelect;
 /** Why a message is sent. Each purpose that may start a conversation has one approved utility template. */
 export type Purpose =
   | 'confirm_weighing'
+  | 'confirm_money'
+  | 'money_receipt'
+  | 'number_change_ask'
   | 'reminder'
   | 'receipt'
   | 'read_back'
@@ -33,10 +36,13 @@ export type Purpose =
 /**
  * The utility templates, strictly transactional (no promotion, nothing vague), one per language on
  * Meta. null: a reply that is only ever sent inside the 24-hour window, as free-form text.
- * The confirm template's name comes from WHATSAPP_TEMPLATE_CONFIRM.
+ * The confirm, money and number templates' names come from WHATSAPP_TEMPLATE_CONFIRM, _MONEY and _NUMBER.
  */
 export const TEMPLATES: Record<Purpose, string | null> = {
   confirm_weighing: 'otto_confirm_weighing',
+  confirm_money: 'otto_confirm_money',
+  money_receipt: 'otto_money_receipt',
+  number_change_ask: 'otto_confirm_number',
   reminder: 'otto_confirm_reminder',
   receipt: 'otto_receipt',
   settlement_ready: 'otto_settlement_ready',
@@ -56,10 +62,12 @@ export const TEMPLATES: Record<Purpose, string | null> = {
 };
 
 /** When these cannot go on WhatsApp, the owner is told and given the signed link to hand over. */
-const NEEDS_AN_ANSWER: ReadonlySet<Purpose> = new Set(['confirm_weighing', 'reminder', 'settlement_ready', 'guardian_consent', 'grievance_answer']);
+const NEEDS_AN_ANSWER: ReadonlySet<Purpose> = new Set(['confirm_weighing', 'confirm_money', 'number_change_ask', 'reminder', 'settlement_ready', 'guardian_consent', 'grievance_answer']);
 
 const PURPOSE_WORDS: Partial<Record<Purpose, string>> = {
   confirm_weighing: 'the weight to confirm',
+  confirm_money: 'the money to confirm',
+  number_change_ask: 'the number change to confirm (it can also be confirmed at the bench)',
   reminder: 'the reminder',
   settlement_ready: 'the settlement',
   guardian_consent: "the guardian's consent request",
@@ -108,7 +116,10 @@ export class OutboxService {
   ) {}
 
   private templateName(purpose: Purpose): string | null {
-    return purpose === 'confirm_weighing' ? this.env.WHATSAPP_TEMPLATE_CONFIRM : TEMPLATES[purpose];
+    if (purpose === 'confirm_weighing') return this.env.WHATSAPP_TEMPLATE_CONFIRM;
+    if (purpose === 'confirm_money') return this.env.WHATSAPP_TEMPLATE_MONEY;
+    if (purpose === 'number_change_ask') return this.env.WHATSAPP_TEMPLATE_NUMBER;
+    return TEMPLATES[purpose];
   }
 
   /**
@@ -117,7 +128,7 @@ export class OutboxService {
    */
   async toParty(partyOrId: PartyRow | string, msg: Outgoing, opts: { recipient?: 'self' | 'guardian'; number?: string | null } = {}): Promise<OutboxResult> {
     const party = typeof partyOrId === 'string' ? (await this.db.select().from(parties).where(eq(parties.id, partyOrId)))[0] : partyOrId;
-    if (!party) throw new Error(`No person ${String(partyOrId)}`);
+    if (!party) throw new Error(`No person ${typeof partyOrId === 'string' ? partyOrId : partyOrId.id}`);
     const recipient = opts.recipient ?? 'self';
     const guardian = recipient === 'guardian';
     const number = opts.number !== undefined ? opts.number : guardian ? party.guardianWhatsapp : party.whatsapp;

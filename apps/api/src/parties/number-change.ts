@@ -7,7 +7,7 @@ import { ENV, type Env } from '../config/env.js';
 import { DB, type Db } from '../db/db.module.js';
 import { numberChanges, parties, workshops } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
-import { MESSENGER, type Messenger } from '../messaging/messenger.js';
+import { OutboxService } from '../messaging/outbox.js';
 import {
   maskNumber,
   numberChangeAskText,
@@ -46,7 +46,7 @@ export class NumberChangeService {
     @Inject(DB) private readonly db: Db,
     @Inject(ENV) private readonly env: Env,
     private readonly events: EventsService,
-    @Inject(MESSENGER) private readonly messenger: Messenger,
+    private readonly outbox: OutboxService,
   ) {}
 
   private async workshopName(workshopId: string) {
@@ -97,22 +97,32 @@ export class NumberChangeService {
     return { plan, change };
   }
 
+  /** A notice about a number change to one number, through the send policy (that number's own opt-in). */
+  private tell(party: PartyRow, number: string, body: string, ws: string, change: ChangeRow) {
+    return this.outbox.toParty(party, { purpose: 'number_changed', body, template: { params: [ws, maskNumber(change.fromNumber), maskNumber(change.toNumber)] } }, { number });
+  }
+
   private async tellProposed(party: PartyRow, change: ChangeRow) {
     const ws = await this.workshopName(party.workshopId);
-    const at = (whatsapp: string | null) => ({ id: party.id, name: party.name, language: party.language, whatsapp });
     if (change.status === 'confirmed') {
-      if (change.toNumber) await this.messenger.sendText(party.workshopId, at(change.toNumber), numberChangedText(party.language, ws, null, change.toNumber));
+      if (change.toNumber) await this.tell(party, change.toNumber, numberChangedText(party.language, ws, null, change.toNumber), ws, change);
       return;
     }
     // The old number gets the buttons: only a tap from there, or his PIN at the bench, changes it.
-    await this.messenger.sendButtons({
-      workshopId: party.workshopId,
-      party: at(change.fromNumber),
-      subjectId: change.id,
-      body: numberChangeAskText(party.language, ws, change.toNumber),
-      template: { name: this.env.WHATSAPP_TEMPLATE_NUMBER, params: [ws, maskNumber(change.toNumber)] },
-    });
-    if (change.toNumber) await this.messenger.sendText(party.workshopId, at(change.toNumber), numberChangeNoticeText(party.language, ws, change.toNumber));
+    await this.outbox.toParty(
+      party,
+      {
+        purpose: 'number_change_ask',
+        body: numberChangeAskText(party.language, ws, change.toNumber),
+        buttons: [
+          { id: `ok:${change.id}`, title: 'OK' },
+          { id: `problem:${change.id}`, title: 'Problem' },
+        ],
+        template: { params: [ws, maskNumber(change.toNumber)], quickReplies: [`ok:${change.id}`, `problem:${change.id}`] },
+      },
+      { number: change.fromNumber },
+    );
+    if (change.toNumber) await this.tell(party, change.toNumber, numberChangeNoticeText(party.language, ws, change.toNumber), ws, change);
   }
 
   /**
@@ -154,14 +164,13 @@ export class NumberChangeService {
     const [party] = await this.db.select().from(parties).where(eq(parties.id, change.partyId));
     if (!party) return;
     const ws = await this.workshopName(change.workshopId);
-    const at = (whatsapp: string | null) => ({ id: party.id, name: party.name, language: party.language, whatsapp });
     const both = async (body: string) => {
-      if (change.fromNumber) await this.messenger.sendText(change.workshopId, at(change.fromNumber), body);
-      if (change.toNumber) await this.messenger.sendText(change.workshopId, at(change.toNumber), body);
+      if (change.fromNumber) await this.tell(party, change.fromNumber, body, ws, change);
+      if (change.toNumber) await this.tell(party, change.toNumber, body, ws, change);
     };
     if (change.status === 'confirmed') await both(numberChangeDoneText(party.language, ws, change.fromNumber, change.toNumber));
     else if (change.status === 'forced') await both(numberChangeForcedText(party.language, ws, change.fromNumber, change.toNumber, change.reason ?? ''));
-    else if (change.status === 'refused' && change.fromNumber) await this.messenger.sendText(change.workshopId, at(change.fromNumber), numberChangeRefusedText(party.language, ws, change.fromNumber, change.toNumber));
+    else if (change.status === 'refused' && change.fromNumber) await this.tell(party, change.fromNumber, numberChangeRefusedText(party.language, ws, change.fromNumber, change.toNumber), ws, change);
   }
 
   /** Number changes waiting at the bench. The bench is a shared tablet, so numbers are masked. */

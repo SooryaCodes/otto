@@ -1,12 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { formatWeight } from '@otto/domain';
 import { and, desc, eq } from 'drizzle-orm';
 import type { AuthUser } from '../auth/auth.js';
 import { AppError, notFound } from '../common/errors.js';
 import { newId } from '../common/ids.js';
 import { DB, type Db } from '../db/db.module.js';
-import { agentActions, lots, parties, payments } from '../db/schema.js';
+import { agentActions, lots, parties, payments, weighings } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
-import { MESSENGER, type Messenger } from '../messaging/messenger.js';
+import { OutboxService } from '../messaging/outbox.js';
 import { PapersService } from '../papers/papers.js';
 import { SettlementsService } from '../settlements/settlements.js';
 import { todayIst } from '../lots/lots.js';
@@ -37,7 +38,7 @@ export class AgentActionsService {
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly events: EventsService,
-    @Inject(MESSENGER) private readonly messenger: Messenger,
+    private readonly outbox: OutboxService,
     private readonly papers: PapersService,
     private readonly settlements: SettlementsService,
   ) {}
@@ -100,13 +101,25 @@ export class AgentActionsService {
     const party = async () => {
       const [p] = a.partyId ? await this.db.select().from(parties).where(eq(parties.id, a.partyId)) : [];
       if (!p) throw new AppError('NO_PARTY', 'This draft has no one to send to');
-      return { id: p.id, name: p.name, language: p.language, whatsapp: p.whatsapp };
+      return p;
     };
+    // Free text the owner approved goes free-form inside the 24-hour window. Outside it only a template can
+    // go, so a reminder or a new date is sent as its template when the draft says which weighing or lot.
+    const delivered = (r: { route: string }) => r.route === 'session' || r.route === 'template';
 
     switch (a.kind) {
       case 'reminder': {
-        result = { ...(await this.messenger.sendText(user.workshopId, await party(), body)) };
-        status = 'sent';
+        const weighingId = typeof data.weighingId === 'string' ? data.weighingId : null;
+        const [w] = weighingId ? await this.db.select({ weightMg: weighings.weightMg, item: lots.item }).from(weighings).innerJoin(lots, eq(lots.id, weighings.lotId)).where(eq(weighings.id, weighingId)) : [];
+        const sent = await this.outbox.toParty(await party(), {
+          purpose: 'reminder',
+          body,
+          template: w?.weightMg != null ? { params: [formatWeight(w.weightMg), w.item], quickReplies: [`ok:${weighingId}`, `problem:${weighingId}`] } : undefined,
+          weighingId,
+          lotId: a.lotId,
+        });
+        result = { ...sent };
+        status = delivered(sent) ? 'sent' : 'approved';
         break;
       }
       case 'replan': {
@@ -116,7 +129,11 @@ export class AgentActionsService {
           await tx.update(lots).set({ dueDate: newDue, reportedDone: false }).where(and(eq(lots.id, a.lotId!), eq(lots.workshopId, user.workshopId)));
           await this.events.append(tx, user.workshopId, { type: 'lot.replanned', lotId: a.lotId, data: { from: data.oldDueDate ?? null, to: newDue, actionId: a.id, by: user.id } });
         });
-        if (a.partyId) result = { message: await this.messenger.sendText(user.workshopId, await party(), body) };
+        if (a.partyId) {
+          const [lot] = await this.db.select({ item: lots.item }).from(lots).where(eq(lots.id, a.lotId!));
+          const sent = await this.outbox.toParty(await party(), { purpose: 'due_date', body, template: lot ? { params: [lot.item, newDue] } : undefined, lotId: a.lotId });
+          result = { message: sent };
+        }
         status = 'sent';
         break;
       }

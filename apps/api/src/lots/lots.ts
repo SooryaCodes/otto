@@ -10,6 +10,7 @@ import { newId } from '../common/ids.js';
 import { DB, type Db } from '../db/db.module.js';
 import { confirmations, lots, orderLines, orders, parties, weighings } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
+import { PrivacyService } from '../trust/privacy.service.js';
 import { FILE_STORE, type FileStore } from '../storage/storage.js';
 import { lockedWeighings, lossView, lotLoss, lotTouchBp } from './ledger-read.js';
 import { touchCheck, weighingExtras } from '../touch/touch-views.js';
@@ -53,6 +54,7 @@ export class LotsService {
     @Inject(DB) private readonly db: Db,
     private readonly events: EventsService,
     @Inject(FILE_STORE) private readonly files: FileStore,
+    private readonly privacy: PrivacyService,
   ) {}
 
   async createOrder(user: AuthUser, input: z.infer<typeof createOrderSchema>) {
@@ -75,6 +77,8 @@ export class LotsService {
     return this.db.transaction(async (tx) => {
       const [karigar] = await tx.select().from(parties).where(and(eq(parties.id, input.karigarId), eq(parties.workshopId, user.workshopId)));
       if (!karigar || karigar.type === 'shop') throw new AppError('BAD_KARIGAR', 'Choose a karigar or specialist for the lot');
+      // Nothing is issued to someone under 18 until their guardian agrees.
+      this.privacy.assertCanIssue(karigar);
       let occasion = input.occasionDate ?? null;
       if (input.orderId && !occasion) {
         const [order] = await tx.select().from(orders).where(and(eq(orders.id, input.orderId), eq(orders.workshopId, user.workshopId)));
