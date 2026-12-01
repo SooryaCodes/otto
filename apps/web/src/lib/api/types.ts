@@ -53,6 +53,12 @@ export interface Terms {
   whoHallmarks: "shop" | "maker";
   scaleGapMg: number;
   purityPpt: number;
+  /** How far apart two touch tests may be before a return is flagged, basis points (40 = 0.40). */
+  touchToleranceBp?: number;
+  /** Touch-based settlement: returned pieces credited at this touch (9200 = 92.00). */
+  creditTouchBp?: number | null;
+  /** Wastage per item type, when it differs from the usual one. */
+  wastageByTypeBp?: Partial<Record<ItemType, number>> | null;
 }
 
 export interface Balance {
@@ -79,12 +85,16 @@ export interface Party {
   notice?: { version: string | null; at: IsoDateTime | null; current: string };
   /** Last message from this person plus 24 hours, while still open. */
   windowOpenUntil?: IsoDateTime | null;
+  /** Silver account, kept apart from gold. Null when the person has no silver lots. */
+  silver?: Balance | null;
 }
 
 export interface PartyDetail extends Party {
   balance: Balance;
   openLots: Lot[];
   recent: Weighing[];
+  /** A number change waiting for him to confirm, if any. */
+  numberChange?: NumberChange | null;
 }
 
 // Lots
@@ -103,6 +113,22 @@ export interface LotLoss {
   scrap?: WeightText;
 }
 
+export type ItemType = "plain" | "stone_set" | "kundan" | "enamel";
+
+/** Touch as the API sends it: "91.70", its basis points, whether it was tested on this weighing, and the slip photo. */
+export interface TouchInfo {
+  value: string;
+  bp: number;
+  measured: boolean;
+  slipUrl: string | null;
+}
+
+export interface Stones {
+  count: number | null;
+  weight: WeightText;
+  carats: string;
+}
+
 export interface Lot {
   id: string;
   ref: string;
@@ -118,6 +144,15 @@ export interface Lot {
   loss: LotLoss | null;
   risk: Risk;
   occasionDate?: IsoDate | null;
+  itemType?: ItemType;
+  /** The touch the metal was given out at, "91.70". */
+  touch?: string;
+  /** Touch-based settlement: pieces are credited at this touch. */
+  creditTouch?: string | null;
+  /** Returned pieces with stones: gross on the scale, stones and net gold. */
+  stones?: { gross: WeightText; stones: WeightText; net: WeightText } | null;
+  /** Fine metal, each weighing at its own touch. */
+  fine?: { issued: WeightText; returned: WeightText; out: WeightText };
 }
 
 export interface Plan {
@@ -130,7 +165,11 @@ export interface Plan {
 export interface LotDetail extends Lot {
   weighings: Weighing[];
   plan: Plan | null;
+  /** Touch given out against the lowest touch tested on a returned piece. */
+  touchCheck?: { issued: string; returned: string | null; tolerance: string; verdict: TouchVerdict | null } | null;
 }
+
+export type TouchVerdict = "same" | "within_tolerance" | "below_tolerance" | "higher";
 
 /** Running API payload: { type, lotId, data, at }. */
 export interface EventPayload {
@@ -203,6 +242,12 @@ export interface Weighing {
   confirmations?: Confirmation[];
   createdAt: IsoDateTime;
   lockedAt?: IsoDateTime | null;
+  touch?: TouchInfo;
+  stones?: Stones | null;
+  /** Gross on the scale; net is gold only (gross minus stones on a returned piece); fine at its touch. */
+  gross?: WeightText | null;
+  net?: WeightText | null;
+  fine?: WeightText | null;
 }
 
 /** Running API reply to POST /confirm/:token, /bench/confirm and /demo/simulate-reply. */
@@ -216,10 +261,12 @@ export interface DecisionResult {
 
 /** GET /confirm/:token, as the running API returns it. */
 export interface ConfirmView {
+  /** The running API marks which kind of link this is; a money link returns MoneyConfirmView. */
+  subject?: "weighing";
   party: { id: string; name: string; language: Language };
-  weighing: Pick<Weighing, "id" | "direction" | "kind" | "weight" | "status" | "photoUrl" | "createdAt">;
+  weighing: Pick<Weighing, "id" | "direction" | "kind" | "weight" | "status" | "photoUrl" | "createdAt" | "touch" | "stones" | "gross" | "net" | "fine">;
   /** `purity` is a ready label such as "22K". */
-  lot: { id: string; ref: string; item: string; purity: string; dueDate: IsoDate | null };
+  lot: { id: string; ref: string; item: string; purity: string; dueDate: IsoDate | null; metal?: Metal; itemType?: ItemType };
   /** The karigar's own account page, signed. */
   accountUrl?: string;
   /** Who weighed it, if the API sends it. */
@@ -253,6 +300,9 @@ export interface SettlementLine {
   amountPaise?: number;
   amountText?: string;
   weight?: WeightText;
+  /** Set on a money line (an advance or part payment taken off), so the page can name it in his language. */
+  moneyKind?: MoneyKind;
+  date?: IsoDate;
 }
 
 export interface Settlement {
@@ -264,6 +314,8 @@ export interface Settlement {
   totalText: string;
   status: "pending" | "approved" | "questioned";
   note?: string;
+  /** Money given but not taken off: still waiting for his OK, or he said Problem. */
+  notCounted?: SettlementLine[];
 }
 
 /**
@@ -272,7 +324,7 @@ export interface Settlement {
  */
 export interface AccountEntry {
   id: string;
-  lot: { id: string; ref: string; item: string; purity?: string };
+  lot: { id: string; ref: string; item: string; purity?: string; metal?: Metal; itemType?: ItemType };
   direction: Direction;
   kind: WeighingKind;
   weight: WeightText | null;
@@ -280,15 +332,23 @@ export interface AccountEntry {
   photoUrl: string;
   confirmations: Confirmation[];
   createdAt: IsoDateTime;
+  touch?: TouchInfo;
+  stones?: Stones | null;
+  gross?: WeightText | null;
+  net?: WeightText | null;
 }
 
 export interface Account {
   party: Party;
   balance: Balance;
+  /** His silver account, null when he has none. Never added into `balance`. */
+  silver?: Balance | null;
   /** Running API sends every lot, open and closed. */
   lots: Lot[];
   entries: AccountEntry[];
   settlements: Settlement[];
+  /** Advances and part payments, newest first. */
+  money?: MoneyEntry[];
 }
 
 // Board
@@ -301,6 +361,8 @@ export interface BoardRow {
   risk: Risk;
   owedPaise: number;
   lossVerdict: LossVerdict | null;
+  /** Fine silver held, null when this person has no silver lots. */
+  heldFineSilver?: WeightText | null;
 }
 
 /** API.md lists `alerts: [...]` without a shape. Running API: { kind, lotId, text }. */
@@ -316,7 +378,8 @@ export interface BoardAlert {
 }
 
 export interface Board {
-  totals: { heldFine: WeightText; openLots: number; atRisk: number; owedPaise: number; needsYou?: number };
+  /** heldFine is gold only; heldFineSilver is silver, null when there are no silver lots. */
+  totals: { heldFine: WeightText; openLots: number; atRisk: number; owedPaise: number; needsYou?: number; heldFineSilver?: WeightText | null };
   karigars: BoardRow[];
   alerts: BoardAlert[];
   /** Running API also sends the open lots. */
@@ -587,4 +650,107 @@ export interface DemoLinks {
   record: string;
   /** The guardian page for the sample under-18 helper, when there is one. */
   guardian?: string | null;
+}
+
+// Money given outside the settlement: advances and part payments, signed like a weighing.
+
+export type MoneyKind = "advance" | "part_payment";
+export type MoneyStatus = "pending" | "locked" | "disputed";
+
+/** GET /money, POST /money, and `money` on the karigar's account. Amounts are integer paise. */
+export interface MoneyEntry {
+  id: string;
+  partyId: string;
+  party?: { id: string; name: string };
+  kind: MoneyKind;
+  amountPaise: number;
+  amountText: string;
+  /** The day the money changed hands. */
+  date: IsoDate;
+  note: string | null;
+  status: MoneyStatus;
+  disputeNote?: string | null;
+  confirmations: Confirmation[];
+  createdAt: IsoDateTime;
+  lockedAt?: IsoDateTime | null;
+  /** POST /money with a clientId already used returns the first entry. */
+  replayed?: boolean;
+}
+
+export interface NewMoneyEntry {
+  partyId: string;
+  kind: MoneyKind;
+  amountPaise: number;
+  date?: IsoDate;
+  note?: string;
+  clientId?: string;
+}
+
+/** One money line in a settlement: always a deduction, so `amountText` carries a minus. */
+export interface MoneyLine {
+  id: string;
+  kind: MoneyKind;
+  date: IsoDate;
+  amountPaise: number;
+  amountText: string;
+  label: string;
+}
+
+/** GET /settlements/preview?partyId=: the settlement as it would be drafted now. Saves nothing. */
+export interface SettlementPreview {
+  party: { id: string; name: string };
+  lines: { ref: string; item: string; issued: WeightText; piece: WeightText; scrap: WeightText; labour: string }[];
+  labour: string;
+  labourPaise: number;
+  money: { lines: MoneyLine[]; deductedPaise: number; deducted: string; waiting: MoneyLine[]; disputed: MoneyLine[] };
+  netPaise: number;
+  net: string;
+  saved: WeightText;
+  over: WeightText;
+  wastageIsWage: boolean;
+}
+
+/** GET /confirm/:token when the link is for money he was given. */
+export interface MoneyConfirmView {
+  subject: "money";
+  party: { id: string; name: string; language: Language };
+  money: { id: string; kind: MoneyKind; amountPaise: number; amountText: string; date: IsoDate; note: string | null; status: MoneyStatus; createdAt: IsoDateTime };
+  workshop: { name: string };
+  accountUrl?: string;
+}
+
+/** GET /bench/:workshopId/money. */
+export interface BenchMoney {
+  moneyId: string;
+  party: { id: string; name: string; hasPin: boolean };
+  kind: MoneyKind;
+  amountPaise: number;
+  amountText: string;
+  date: IsoDate;
+}
+
+// A WhatsApp number change, signed by both sides.
+
+export type NumberChangeStatus = "pending" | "confirmed" | "refused" | "forced" | "cancelled";
+
+/** The owner's view: both numbers in full. */
+export interface NumberChange {
+  id: string;
+  partyId: string;
+  from: string | null;
+  to: string | null;
+  status: NumberChangeStatus;
+  via: string | null;
+  reason: string | null;
+  createdAt: IsoDateTime;
+  decidedAt: IsoDateTime | null;
+}
+
+/** GET /bench/:workshopId/numbers: numbers masked to the last four digits. */
+export interface BenchNumber {
+  numberChangeId: string;
+  party: { id: string; name: string; hasPin: boolean };
+  from: string;
+  to: string;
+  createdAt: IsoDateTime;
 }

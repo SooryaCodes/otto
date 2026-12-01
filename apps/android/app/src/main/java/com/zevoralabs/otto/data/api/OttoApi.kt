@@ -8,6 +8,9 @@ import com.zevoralabs.otto.data.model.ShownText
 import com.zevoralabs.otto.data.model.LoginResponse
 import com.zevoralabs.otto.data.model.Lot
 import com.zevoralabs.otto.data.model.LotEvents
+import com.zevoralabs.otto.data.model.MoneyEntry
+import com.zevoralabs.otto.data.model.NewMoneyEntry
+import com.zevoralabs.otto.data.model.SettlementPreview
 import com.zevoralabs.otto.data.model.NewLot
 import com.zevoralabs.otto.data.model.NewOrder
 import com.zevoralabs.otto.data.model.NewParty
@@ -54,8 +57,8 @@ interface OttoApi {
     /** POST /lots/:id/close: the loss becomes final. Normally the lot closes when its scrap is confirmed. */
     suspend fun closeLot(id: String): Lot
 
-    /** Multipart POST /weighings. Same `clientId` twice returns the first result. */
-    suspend fun postWeighing(data: WeighingData, photoJpeg: ByteArray): Weighing
+    /** Multipart POST /weighings. Same `clientId` twice returns the first result. [slipJpeg]: photo of the touch testing slip. */
+    suspend fun postWeighing(data: WeighingData, photoJpeg: ByteArray, slipJpeg: ByteArray? = null): Weighing
     suspend fun weighing(id: String): Weighing
 
     /** GET /weighings: the workshop's recent weighings (or only mine), newest first, with lot and karigar. */
@@ -65,6 +68,14 @@ interface OttoApi {
     suspend fun approveAction(id: String, editedText: String? = null): AgentAction
     suspend fun rejectAction(id: String, reason: String? = null): AgentAction
 
+    /** POST /money: an advance or part payment. It waits for the karigar's OK before it counts. */
+    suspend fun recordMoney(entry: NewMoneyEntry): MoneyEntry
+
+    /** GET /money: newest first, for one person or one status (pending: waiting for his OK). */
+    suspend fun money(partyId: String? = null, status: String? = null): List<MoneyEntry>
+
+    /** GET /settlements/preview: labour on confirmed returns, less money he signed for, line by line. */
+    suspend fun settlementPreview(partyId: String): SettlementPreview
     // Trust
 
     /** GET /whatsapp/opt-in-words?lang=: the words to show before recording an opt-in in person. */

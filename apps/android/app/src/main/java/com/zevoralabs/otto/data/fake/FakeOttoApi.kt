@@ -42,6 +42,23 @@ import com.zevoralabs.otto.data.model.Workshop
 import com.zevoralabs.otto.data.model.WorkshopPatch
 import com.zevoralabs.otto.data.model.WorkshopScale
 import com.zevoralabs.otto.data.model.LotRef
+import com.zevoralabs.otto.data.model.MoneyEntry
+import com.zevoralabs.otto.data.model.MoneyKind
+import com.zevoralabs.otto.data.model.MoneyLine
+import com.zevoralabs.otto.data.model.MoneyStatus
+import com.zevoralabs.otto.data.model.NewMoneyEntry
+import com.zevoralabs.otto.data.model.SettlementLotLine
+import com.zevoralabs.otto.data.model.SettlementMoney
+import com.zevoralabs.otto.data.model.SettlementPreview
+import com.zevoralabs.otto.data.model.ItemType
+import com.zevoralabs.otto.data.model.LotFine
+import com.zevoralabs.otto.data.model.LotStones
+import com.zevoralabs.otto.data.model.Stones
+import com.zevoralabs.otto.data.model.TouchCheck
+import com.zevoralabs.otto.data.model.TouchInfo
+import com.zevoralabs.otto.ui.format.Carats
+import com.zevoralabs.otto.ui.format.TouchText
+import com.zevoralabs.otto.ui.format.Units
 import com.zevoralabs.otto.data.settings.FakeScenario
 import com.zevoralabs.otto.data.GuardianCheck
 import com.zevoralabs.otto.data.model.Guardian
@@ -144,6 +161,7 @@ class FakeOttoApi(
             BoardKarigar(
                 party = PartyRef(p.id, p.name),
                 heldFine = p.balance?.heldFine ?: "0.000",
+                heldFineSilver = p.silver?.heldFine,
                 openLots = mine.size,
                 nextDue = mine.mapNotNull { it.dueDate }.minOrNull(),
                 risk = when {
@@ -160,6 +178,8 @@ class FakeOttoApi(
                 atRisk = open.count { it.risk != Risk.ON_TRACK },
                 owedPaise = 3_461_500,
                 needsYou = actions.count { it.status == "pending" },
+                // Silver is its own account: 85.000 g of 92.50 silver with Manoj.
+                heldFineSilver = parties.mapNotNull { it.silver?.heldFine }.takeIf { it.isNotEmpty() }?.let { all -> fromMg(all.sumOf(::toMg)) },
             ),
             karigars = karigars,
             lots = open,
@@ -248,6 +268,8 @@ class FakeOttoApi(
             returnedSoFar = ReturnedSoFar(),
             risk = Risk.ON_TRACK,
             plan = plan,
+            itemType = lot.itemType,
+            touch = lot.touch?.let(TouchText::normalize) ?: touchOfPurity(lot.purityPpt),
         )
         lots[created.id] = created
         created
@@ -302,7 +324,7 @@ class FakeOttoApi(
 
     // Weighings
 
-    override suspend fun postWeighing(data: WeighingData, photoJpeg: ByteArray): Weighing = io {
+    override suspend fun postWeighing(data: WeighingData, photoJpeg: ByteArray, slipJpeg: ByteArray?): Weighing = io {
         byClientId[data.clientId]?.let { existing ->
             Log.d(TAG, "Repeat clientId ${data.clientId}: returning the first result")
             return@io weighings.getValue(existing)
@@ -331,7 +353,21 @@ class FakeOttoApi(
         if (phone != null && scenario() == FakeScenario.WARN) {
             warn("OUTSIDE_SCALE_GAP", "The two scales differ by more than their usual gap. A third weighing may be needed.")
         }
+        // Touch, slip and stones, as the API echoes them. Net gold of a returned piece is the reading less its stones.
+        val touch = data.touch?.let(TouchText::normalize)
+        if (slipJpeg != null && touch == null) throw ApiException(400, "TOUCH_MISSING", "Type the touch printed on the slip")
+        val slip = slipJpeg?.let { File(photoDir, "$id-slip.jpg").apply { parentFile?.mkdirs(); writeBytes(it) } }
+        val stoneMg = data.stoneCarats?.let(Carats::toMg)
+        val returnedPiece = data.direction == Direction.RETURN && data.kind == Kind.PIECE
+        val lotTouch = lot.touch ?: touchOfPurity(lot.purityPpt)
+        if (touch != null && returnedPiece && touchBp(lotTouch) - touchBp(touch) > 40) {
+            warn("TOUCH_BELOW_ISSUE", "Touch $touch is below the $lotTouch given out, by more than the agreed 0.40. Fine gold is short. A melt and fire assay settles it.")
+        }
+        if (phone != null && returnedPiece && stoneMg != null && stoneMg >= toMg(phone)) {
+            block("STONES_EXCEED_GROSS", "The stones weigh as much as the whole piece or more. Check the stone weight.")
+        }
         val ok = findings.none { it.severity == "block" }
+        val net = if (ok && phone != null) fromMg(toMg(phone) - if (returnedPiece) (stoneMg ?: 0) else 0) else null
         val weighing = Weighing(
             id = id,
             lotId = lot.id,
@@ -345,6 +381,10 @@ class FakeOttoApi(
             status = if (ok) WeighingStatus.PENDING else WeighingStatus.BLOCKED,
             check = Check(ok, findings),
             createdAt = nowIso(),
+            touch = TouchInfo(touch ?: lotTouch, touchBp(touch ?: lotTouch), measured = touch != null, slipUrl = slip?.toURI()?.toString()),
+            stones = if (stoneMg != null || data.stoneCount != null) Stones(data.stoneCount, fromMg((stoneMg ?: 0).toLong()), Carats.fromMg(stoneMg ?: 0)) else null,
+            gross = if (ok) phone else null,
+            net = net,
         )
         weighings[id] = weighing
         weighingCreatedAt[id] = clock()
@@ -400,6 +440,88 @@ class FakeOttoApi(
         return change(actions[index]).also { actions[index] = it }
     }
 
+    // Money given: advances and part payments he signs for
+
+    private val money = mutableListOf<MoneyEntry>()
+    private val moneyCreatedAt = mutableMapOf<String, Long>()
+
+    init {
+        seedMoney()
+    }
+
+    override suspend fun recordMoney(entry: NewMoneyEntry): MoneyEntry = io {
+        entry.clientId?.let { cid -> money.firstOrNull { it.id == "m-$cid" }?.let { return@io it.copy(replayed = true) } }
+        val party = parties.firstOrNull { it.id == entry.partyId } ?: throw ApiException(404, "NOT_FOUND", "Party not found")
+        if (party.type == PartyType.SHOP) throw ApiException(400, "NOT_A_WORKER", "Advances and part payments are recorded for karigars and specialists")
+        if (entry.amountPaise <= 0 || entry.amountPaise > 100_000_000) throw ApiException(400, "MONEY_INVALID", "This entry cannot be recorded: AMOUNT")
+        val id = entry.clientId?.let { "m-$it" } ?: "m-${nextId++}"
+        val at = nowIso()
+        val created = MoneyEntry(
+            id = id, partyId = party.id, party = PartyRef(party.id, party.name), kind = entry.kind,
+            amountPaise = entry.amountPaise, amountText = rupeesText(entry.amountPaise), date = today.toString(), note = entry.note,
+            status = MoneyStatus.PENDING, confirmations = listOf(Confirmation("giver", "app", "ok", at)), createdAt = at,
+        )
+        money.add(0, created)
+        moneyCreatedAt[id] = clock()
+        created
+    }
+
+    override suspend fun money(partyId: String?, status: String?): List<MoneyEntry> = io {
+        settleMoney()
+        money.filter { (partyId == null || it.partyId == partyId) && (status == null || it.status == status) }.sortedByDescending { it.date }
+    }
+
+    /** Labour on returned pieces of closed lots at his rate, less every entry he signed for, line by line. */
+    override suspend fun settlementPreview(partyId: String): SettlementPreview = io {
+        settleMoney()
+        val party = parties.firstOrNull { it.id == partyId } ?: throw ApiException(404, "NOT_FOUND", "Party not found")
+        val rate = party.terms?.labourPaisePerGram ?: 0L
+        val lines = lots.values.filter { it.karigar.id == partyId && it.status == "closed" }.map { lot ->
+            val piece = lot.loss?.piece ?: "0.000"
+            SettlementLotLine(lot.ref, lot.item, piece, rupeesText(labourPaise(piece, rate)))
+        }
+        val labour = lines.sumOf { labourPaise(it.piece, rate) }
+        fun line(e: MoneyEntry) = MoneyLine(e.id, e.kind, e.date, e.amountPaise, rupeesText(-e.amountPaise))
+        val mine = money.filter { it.partyId == partyId }.sortedBy { it.date }
+        val taken = mine.filter { it.status == MoneyStatus.LOCKED }
+        val deducted = taken.sumOf { it.amountPaise }
+        SettlementPreview(
+            lines = lines, labour = rupeesText(labour), labourPaise = labour,
+            money = SettlementMoney(
+                lines = taken.map(::line), deductedPaise = deducted, deducted = rupeesText(deducted),
+                waiting = mine.filter { it.status == MoneyStatus.PENDING }.map(::line),
+                disputed = mine.filter { it.status == MoneyStatus.DISPUTED }.map(::line),
+            ),
+            netPaise = labour - deducted, net = rupeesText(labour - deducted),
+        )
+    }
+
+    /** Simulates the karigar tapping OK on money recorded in this session, as with weighings. Sample entries keep their state. */
+    private fun settleMoney() {
+        val now = clock()
+        money.replaceAll { e ->
+            val created = moneyCreatedAt[e.id]
+            if (e.status != MoneyStatus.PENDING || created == null || now - created < confirmAfterMs) e
+            else e.copy(status = MoneyStatus.LOCKED, lockedAt = nowIso(), confirmations = e.confirmations + Confirmation("receiver", "demo", "ok", nowIso()))
+        }
+    }
+
+    private fun seedMoney() {
+        fun entry(id: String, who: PartyRef, kind: String, paise: Long, daysAgo: Long, status: String, note: String?) {
+            val at = isoDaysAgo(daysAgo, 18, 0)
+            val signed = if (status == MoneyStatus.LOCKED) listOf(Confirmation("receiver", "whatsapp", "ok", at)) else emptyList()
+            money += MoneyEntry(
+                id = id, partyId = who.id, party = who, kind = kind, amountPaise = paise, amountText = rupeesText(paise),
+                date = today.minusDays(daysAgo).toString(), note = note, status = status,
+                confirmations = listOf(Confirmation("giver", "app", "ok", at)) + signed, createdAt = at,
+                lockedAt = if (status == MoneyStatus.LOCKED) at else null,
+            )
+        }
+        entry("m-1", PartyRef("p-manoj", "Manoj"), MoneyKind.ADVANCE, 200_000, 0, MoneyStatus.PENDING, "Weekly advance")
+        entry("m-2", PartyRef("p-ravi", "Ravi"), MoneyKind.ADVANCE, 500_000, 9, MoneyStatus.LOCKED, "Weekly advance")
+        entry("m-3", PartyRef("p-ravi", "Ravi"), MoneyKind.PART_PAYMENT, 300_000, 3, MoneyStatus.LOCKED, null)
+    }
+
     // The server's side, imitated
 
     /** Simulates the karigar tapping OK on WhatsApp a few seconds after a weighing passes. */
@@ -419,14 +541,30 @@ class FakeOttoApi(
 
     /** Issued and returned move only when a weighing locks. Confirming the scrap closes the lot. */
     private fun applyLocked(lot: Lot, w: Weighing): Lot {
-        val mg = w.weight?.let(::toMg) ?: return lot
+        val gross = w.weight?.let(::toMg) ?: return lot
+        // A returned piece counts by its net gold; its stones are not gold.
+        val mg = w.net?.let(::toMg) ?: gross
         val soFar = lot.returnedSoFar ?: ReturnedSoFar()
+        val fineMg = fineOf(mg, w.touch?.bp ?: touchBp(lot.touch ?: touchOfPurity(lot.purityPpt)))
+        val fine = lot.fine ?: LotFine("0.000", "0.000", "0.000")
         val updated = when (w.direction) {
-            Direction.ISSUE -> lot.copy(issued = fromMg(toMg(lot.issued) + mg))
+            Direction.ISSUE -> lot.copy(
+                issued = fromMg(toMg(lot.issued) + mg),
+                fine = LotFine(fromMg(toMg(fine.issued) + fineMg), fine.returned, fromMg(toMg(fine.out) + fineMg)),
+            )
             Direction.RETURN -> {
                 val piece = toMg(soFar.piece) + if (w.kind == Kind.SCRAP) 0 else mg
                 val scrap = toMg(soFar.scrap) + if (w.kind == Kind.SCRAP) mg else 0
-                lot.copy(returned = fromMg(piece + scrap), returnedSoFar = ReturnedSoFar(fromMg(piece), fromMg(scrap)))
+                val stones = w.stones?.takeIf { w.kind == Kind.PIECE }?.let { s ->
+                    val before = lot.stones ?: LotStones("0.000", "0.000", "0.000")
+                    LotStones(fromMg(toMg(before.gross) + gross), fromMg(toMg(before.stones) + toMg(s.weight)), fromMg(toMg(before.net) + mg))
+                } ?: lot.stones
+                lot.copy(
+                    returned = fromMg(piece + scrap),
+                    returnedSoFar = ReturnedSoFar(fromMg(piece), fromMg(scrap)),
+                    stones = stones,
+                    fine = LotFine(fine.issued, fromMg(toMg(fine.returned) + fineMg), fromMg(toMg(fine.out) - fineMg)),
+                )
             }
             else -> lot
         }
@@ -494,7 +632,7 @@ class FakeOttoApi(
         )
         parties += Party(
             "p-manoj", "Manoj", PartyType.KARIGAR, "hi", "+911000000003", karigarTerms, Balance("44.426", "44.426", "0.000"),
-            whatsappOptIn = optIn(15, OptInChannel.LINK), notice = read,
+            whatsappOptIn = optIn(15, OptInChannel.LINK), notice = read, silver = Balance("78.625", "78.625", "0.000"),
         )
         parties += Party(
             "p-ruby", "Ruby Jewellers", PartyType.SHOP, "en", "+911000000004", shopTerms, Balance("99.780", "99.780", "0.000"),
@@ -538,7 +676,20 @@ class FakeOttoApi(
             open("l-17", "17", ravi, "ring set", today.plusDays(9), "24.500", Risk.ON_TRACK),
             closed("l-14", "14", ravi, "gold chain", today, "100.250", "98.900", "0.880", "0.470", 47),
             closed("l-9", "9", ravi, "earrings", today.minusDays(12), "20.000", "19.700", "0.160", "0.140", 70),
-        ).forEach { lots[it.id] = it }
+            // Stone-set bangles: 24 stones (7.50 ct) given with the gold, back set in the piece.
+            open("l-19", "19", ravi, "stone-set bangles", today.plusDays(5), "50.120", Risk.ON_TRACK, piece = "49.600").copy(
+                itemType = ItemType.STONE_SET,
+                touch = "91.60",
+                stones = LotStones("51.100", "1.500", "49.600"),
+                fine = LotFine("45.910", "45.434", "0.476"),
+            ),
+        ).forEach { lots[it.id] = it.copy(touch = it.touch ?: touchOfPurity(it.purityPpt)) }
+        // Bangles given at 91.70 came back tested at 91.20: below the 0.40 tolerance.
+        lots["l-16"] = lots.getValue("l-16").copy(
+            touch = "91.70",
+            fine = LotFine("56.854", "55.814", "1.040"),
+            touchCheck = TouchCheck("91.70", "91.20", "0.40", "below_tolerance"),
+        )
 
         fun past(id: String, lotId: String, dir: String, kind: String, weight: String, days: Long, h: Int, m: Int) {
             val at = isoDaysAgo(days, h, m)
@@ -559,6 +710,15 @@ class FakeOttoApi(
         past("w-6", "l-16", Direction.ISSUE, Kind.METAL, "62.000", 3, 12, 20)
         past("w-8", "l-16", Direction.RETURN, Kind.PIECE, "61.200", 0, 9, 40)
         past("w-7", "l-17", Direction.ISSUE, Kind.METAL, "24.500", 2, 16, 45)
+        past("w-9", "l-19", Direction.ISSUE, Kind.METAL, "50.120", 3, 10, 5)
+        past("w-10", "l-19", Direction.RETURN, Kind.PIECE, "51.100", 0, 11, 20)
+        weighings["w-9"] = weighings.getValue("w-9").copy(stones = Stones(24, "1.500", "7.50"), touch = TouchInfo("91.60", 9160))
+        weighings["w-10"] = weighings.getValue("w-10").copy(stones = Stones(24, "1.500", "7.50"), touch = TouchInfo("91.60", 9160), gross = "51.100", net = "49.600")
+        weighings["w-6"] = weighings.getValue("w-6").copy(touch = TouchInfo("91.70", 9170, measured = true))
+        weighings["w-8"] = weighings.getValue("w-8").copy(
+            touch = TouchInfo("91.20", 9120, measured = true),
+            check = Check(true, listOf(Finding("TOUCH_BELOW_ISSUE", "warn", "Touch 91.20 is below the 91.70 given out, by more than the agreed 0.40. Fine gold is short. A melt and fire assay settles it."))),
+        )
 
         fun draft(
             id: String, kind: String, lotId: String?, partyId: String?, title: String, body: String, reason: String,
@@ -641,6 +801,28 @@ class FakeOttoApi(
             val mg = whole.toLong() * 1000 + frac.toLong()
             return if (negative) -mg else mg
         }
+
+        /** Labour on a returned piece, rounded half up to the paisa, in whole numbers only: 98.900 g at ₹350 -> 3461500. */
+        fun labourPaise(piece: String, ratePaisePerGram: Long): Long = (toMg(piece) * ratePaisePerGram + 500) / 1000
+
+        /** 346150000 -> "₹34,61,500.00", Indian grouping, as the API writes it. */
+        fun rupeesText(paise: Long): String {
+            val sign = if (paise < 0) "-" else ""
+            val abs = kotlin.math.abs(paise)
+            val digits = (abs / 100).toString()
+            val last3 = digits.takeLast(3)
+            val rest = digits.dropLast(3)
+            val grouped = if (rest.isEmpty()) last3 else rest.reversed().chunked(2).joinToString(",").reversed() + "," + last3
+            return "$sign₹$grouped.${(abs % 100).toString().padStart(2, '0')}"
+        }
+        /** "91.70" -> 9170. */
+        fun touchBp(touch: String): Int = (Units.scaled(touch, 2) ?: 0L).toInt()
+
+        /** 916 -> "91.60": a lot with no touch of its own counts at its purity. */
+        fun touchOfPurity(ppt: Int): String = "${ppt / 10}.${(ppt % 10) * 10}".let { if (it.substringAfter('.').length == 1) it + "0" else it }
+
+        /** Fine metal at a touch: nearest milligram, half away from zero, the API's one rule. */
+        fun fineOf(mg: Long, touchBp: Int): Long = (mg * touchBp + 5_000) / 10_000
 
         fun fromMg(mg: Long): String {
             val sign = if (mg < 0) "-" else ""

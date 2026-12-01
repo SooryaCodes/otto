@@ -95,6 +95,8 @@ data class Party(
     val notice: NoticeState = NoticeState(),
     /** Last message from them plus 24 hours, while that window is still open. */
     val windowOpenUntil: String? = null,
+    /** Silver account, kept apart from gold. Null when the person has no silver lots. */
+    val silver: Balance? = null,
 )
 
 @Serializable
@@ -147,6 +149,10 @@ data class NewLot(
     val metal: String,
     val purityPpt: Int,
     val dueDate: String? = null,
+    /** plain, stone_set, kundan or enamel. */
+    val itemType: String = ItemType.PLAIN,
+    /** The touch the metal is given out at, "91.70". Absent: the purity. */
+    val touch: String? = null,
 )
 
 /** Set only once the lot is closed: issued = piece + scrap + loss, worked out by the API. */
@@ -195,6 +201,17 @@ data class Lot(
     val weighings: List<Weighing> = emptyList(),
     /** Present on GET /lots/:id when the lot belongs to an order with an occasion date. */
     val plan: Plan? = null,
+    val itemType: String = ItemType.PLAIN,
+    /** The touch the metal was given out at, "91.70". */
+    val touch: String? = null,
+    /** Touch-based settlement: returned pieces credited at this touch. */
+    val creditTouch: String? = null,
+    /** Returned pieces with stones: gross, stones and net gold, worked out by the API. */
+    val stones: LotStones? = null,
+    /** Fine metal given, back and still out, each weighing at its own touch. */
+    val fine: LotFine? = null,
+    /** GET /lots/:id: touch given out against the lowest touch tested on a returned piece. */
+    val touchCheck: TouchCheck? = null,
 )
 
 object Risk {
@@ -260,6 +277,11 @@ data class WeighingData(
     val photoHash: String,
     val capturedAt: String,
     val clientId: String,
+    /** Touch from the testing slip, "91.70". Omitted when not tested (the lot's touch counts). */
+    val touch: String? = null,
+    /** Stones handed over with the gold, or set in a returned piece. */
+    val stoneCount: Int? = null,
+    val stoneCarats: String? = null,
 )
 
 @Serializable
@@ -309,6 +331,12 @@ data class Weighing(
     val lot: LotRef? = null,
     /** GET /weighings (recent) only: the lot's karigar. */
     val karigar: PartyRef? = null,
+    val touch: TouchInfo? = null,
+    val stones: Stones? = null,
+    /** Gross on the scale; net is the gold in it (a returned piece without its stones); fine at its touch. */
+    val gross: String? = null,
+    val net: String? = null,
+    val fine: String? = null,
 ) {
     val allFindings: List<Finding> get() = check?.findings ?: findings
 
@@ -326,6 +354,8 @@ data class BoardTotals(
     val owedPaise: Long = 0,
     /** Pending Otto AI drafts. */
     val needsYou: Int? = null,
+    /** Fine silver out, never added into [heldFine]. Null when there are no silver lots. */
+    val heldFineSilver: String? = null,
 )
 
 @Serializable
@@ -340,6 +370,7 @@ data class BoardKarigar(
     val risk: String = Risk.ON_TRACK,
     val owedPaise: Long = 0,
     val lossVerdict: String? = null,
+    val heldFineSilver: String? = null,
 )
 
 @Serializable
@@ -393,3 +424,116 @@ data class ApiErrorBody(val error: ApiErrorDetail)
 
 @Serializable
 data class ApiErrorDetail(val code: String, val message: String = "", val details: JsonElement? = null)
+
+// Money given: advances and part payments, signed by the karigar like a weighing
+
+object MoneyKind {
+    const val ADVANCE = "advance"
+    const val PART_PAYMENT = "part_payment"
+}
+
+object MoneyStatus {
+    const val PENDING = "pending"
+    const val LOCKED = "locked"
+    const val DISPUTED = "disputed"
+}
+
+/** GET /money and POST /money. Amounts are integer paise with the API's rupee text; the app never sums them. */
+@Serializable
+data class MoneyEntry(
+    val id: String,
+    val partyId: String,
+    val party: PartyRef? = null,
+    val kind: String,
+    val amountPaise: Long,
+    val amountText: String,
+    /** The day the money changed hands, YYYY-MM-DD. */
+    val date: String,
+    val note: String? = null,
+    val status: String,
+    val disputeNote: String? = null,
+    val confirmations: List<Confirmation> = emptyList(),
+    val createdAt: String = "",
+    val lockedAt: String? = null,
+    val replayed: Boolean = false,
+)
+
+/** POST /money. Without a date the API uses today in India. `clientId` makes a retry return the first entry. */
+@Serializable
+data class NewMoneyEntry(
+    val partyId: String,
+    val kind: String,
+    val amountPaise: Long,
+    val note: String? = null,
+    val clientId: String? = null,
+)
+
+/** One money line in a settlement: always a deduction, so `amountText` carries a minus. */
+@Serializable
+data class MoneyLine(
+    val id: String,
+    val kind: String,
+    val date: String,
+    val amountPaise: Long,
+    val amountText: String,
+    val label: String = "",
+)
+
+@Serializable
+data class SettlementMoney(
+    val lines: List<MoneyLine> = emptyList(),
+    val deductedPaise: Long = 0,
+    val deducted: String = "",
+    val waiting: List<MoneyLine> = emptyList(),
+    val disputed: List<MoneyLine> = emptyList(),
+)
+
+@Serializable
+data class SettlementLotLine(
+    val ref: String,
+    val item: String,
+    val piece: String = "0.000",
+    val labour: String = "",
+)
+
+/** GET /settlements/preview?partyId=: what a settlement would pay him today. Saves nothing. */
+@Serializable
+data class SettlementPreview(
+    val lines: List<SettlementLotLine> = emptyList(),
+    val labour: String = "",
+    val labourPaise: Long = 0,
+    val money: SettlementMoney = SettlementMoney(),
+    val netPaise: Long = 0,
+    val net: String = "",
+)
+
+// Touch, stones and metals
+
+object ItemType {
+    const val PLAIN = "plain"
+    const val STONE_SET = "stone_set"
+    const val KUNDAN = "kundan"
+    const val ENAMEL = "enamel"
+    val all = listOf(PLAIN, STONE_SET, KUNDAN, ENAMEL)
+
+    /** Work whose returned pieces carry stones, kundan or enamel that are not gold. */
+    fun hasStones(type: String?): Boolean = type != null && type != PLAIN
+}
+
+/** A weighing's touch: "91.70", whether it was tested on this weighing, and the slip photo. */
+@Serializable
+data class TouchInfo(val value: String, val bp: Int = 0, val measured: Boolean = false, val slipUrl: String? = null)
+
+/** Stones on a weighing: count, weight in grams ("1.500") and carats ("7.50"). */
+@Serializable
+data class Stones(val count: Int? = null, val weight: String = "0.000", val carats: String = "0.00")
+
+@Serializable
+data class LotStones(val gross: String, val stones: String, val net: String)
+
+@Serializable
+data class LotFine(val issued: String, val returned: String, val out: String)
+
+@Serializable
+data class TouchCheck(val issued: String, val returned: String? = null, val tolerance: String = "", val verdict: String? = null)
+

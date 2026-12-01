@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { ApiProblem } from "@/components/otto/api-problem";
 import { BenchPin } from "@/components/otto/bench-pin";
@@ -13,6 +14,7 @@ import { translators } from "@/i18n/server";
 import { getApi, isFakeApi } from "@/lib/api";
 import { FAKE_WORKSHOP_ID, SAMPLE_PIN } from "@/lib/api/fixtures";
 import { inDemo } from "@/lib/demo";
+import { formatDay } from "@/lib/format";
 import { load } from "@/lib/load";
 import { getSessionToken } from "@/lib/session";
 
@@ -43,9 +45,15 @@ export default async function BenchPage({ searchParams }: PageProps<"/bench">) {
   const ws = await workshopId(w);
   const query = { w, p };
   const res = ws ? await load(() => getApi().benchWaiting(ws)) : null;
+  // Money he was given and a new number wait here too. If either list fails, the weighings still show.
+  const moneyRes = ws ? await load(() => getApi().benchMoney(ws)) : null;
+  const numbersRes = ws ? await load(() => getApi().benchNumbers(ws)) : null;
+  const moneyRows = moneyRes?.ok ? moneyRes.data : [];
+  const numberRows = numbersRes?.ok ? numbersRes.data : [];
+  const m = await getTranslations({ locale, namespace: "money" });
 
   const people = new Map<string, { id: string; name: string; hasPin: boolean }>();
-  if (res?.ok) for (const row of res.data) people.set(row.party.id, row.party);
+  if (res?.ok) for (const row of [...res.data, ...moneyRows, ...numberRows]) people.set(row.party.id, row.party);
   const person = p ? people.get(p) : undefined;
   // Before a first OK: the privacy notice, after the PIN. Not while a guardian's OK is still missing.
   const rows = res?.ok && person ? res.data.filter((row) => row.party.id === person.id) : [];
@@ -92,13 +100,37 @@ export default async function BenchPage({ searchParams }: PageProps<"/bench">) {
             name={person.name}
             backHref={base({})}
             notice={notice?.ok ? notice.data : null}
-            items={rows.map((row) => ({
-              weighingId: row.weighingId,
-              weight: row.weight,
-              what: `${c(`direction.${row.direction}`)} · ${c(`kind.${row.kind}`)}`,
-              lot: `${c("lot", { ref: row.lot.ref })} · ${row.lot.item}`,
-              guardianPending: row.guardianPending,
-            }))}
+            items={[
+              ...res.data
+                .filter((row) => row.party.id === person.id)
+                .map((row) => ({
+                  subject: "weighingId" as const,
+                  id: row.weighingId,
+                  figure: row.weight,
+                  unit: "g" as const,
+                  what: `${c(`direction.${row.direction}`)} · ${c(`kind.${row.kind}`)}`,
+                  lot: `${c("lot", { ref: row.lot.ref })} · ${row.lot.item}`,
+                  guardianPending: row.guardianPending,
+                })),
+              ...moneyRows
+                .filter((row) => row.party.id === person.id)
+                .map((row) => ({
+                  subject: "moneyId" as const,
+                  id: row.moneyId,
+                  figure: row.amountText,
+                  what: m(`kind.${row.kind}`),
+                  lot: m("confirm.givenOn", { date: formatDay(row.date, locale) }),
+                })),
+              ...numberRows
+                .filter((row) => row.party.id === person.id)
+                .map((row) => ({
+                  subject: "numberChangeId" as const,
+                  id: row.numberChangeId,
+                  figure: row.to,
+                  what: m("bench.numberWhat"),
+                  lot: m("bench.numberFrom", { from: row.from }),
+                })),
+            ]}
             labels={{
               pinTitle: t("pinTitle", { name: person.name }),
               back: t("back", { name: person.name }),
@@ -108,6 +140,8 @@ export default async function BenchPage({ searchParams }: PageProps<"/bench">) {
               problem: t("problem"),
               locked: t("locked"),
               problemSent: t("problemSent"),
+              numberDone: m("bench.numberDone"),
+              numberKept: m("bench.numberKept"),
               pinWrong: t("pinWrong"),
               delete: t("delete"),
               tryAgain: c("tryAgain"),

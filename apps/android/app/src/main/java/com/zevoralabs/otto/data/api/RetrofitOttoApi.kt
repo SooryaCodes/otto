@@ -12,6 +12,9 @@ import com.zevoralabs.otto.data.model.LoginRequest
 import com.zevoralabs.otto.data.model.LoginResponse
 import com.zevoralabs.otto.data.model.Lot
 import com.zevoralabs.otto.data.model.LotEvents
+import com.zevoralabs.otto.data.model.MoneyEntry
+import com.zevoralabs.otto.data.model.NewMoneyEntry
+import com.zevoralabs.otto.data.model.SettlementPreview
 import com.zevoralabs.otto.data.model.NewLot
 import com.zevoralabs.otto.data.model.NewOrder
 import com.zevoralabs.otto.data.model.NewParty
@@ -71,10 +74,11 @@ class RetrofitOttoApi(
 
     override suspend fun closeLot(id: String): Lot = call { service.closeLot(id) }
 
-    override suspend fun postWeighing(data: WeighingData, photoJpeg: ByteArray): Weighing = call {
+    override suspend fun postWeighing(data: WeighingData, photoJpeg: ByteArray, slipJpeg: ByteArray?): Weighing = call {
         service.postWeighing(
             WeighingMultipart.dataPart(data, json),
             WeighingMultipart.photoPart(data.clientId, photoJpeg),
+            WeighingMultipart.slipPart(data.clientId, slipJpeg),
         )
     }
 
@@ -92,6 +96,11 @@ class RetrofitOttoApi(
     override suspend fun rejectAction(id: String, reason: String?): AgentAction =
         call { service.rejectAction(id, RejectRequest(reason)) }
 
+    override suspend fun recordMoney(entry: NewMoneyEntry): MoneyEntry = call { service.recordMoney(entry) }
+
+    override suspend fun money(partyId: String?, status: String?): List<MoneyEntry> = call { service.money(partyId, status) }
+
+    override suspend fun settlementPreview(partyId: String): SettlementPreview = call { service.settlementPreview(partyId) }
     override suspend fun optInWords(lang: String): ShownText = call { service.optInWords(lang) }
 
     override suspend fun grievances(status: String?): List<OwnerGrievance> = call { service.grievances(status) }

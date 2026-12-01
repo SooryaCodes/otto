@@ -10,6 +10,9 @@ import com.zevoralabs.otto.data.model.LoginRequest
 import com.zevoralabs.otto.data.model.LoginResponse
 import com.zevoralabs.otto.data.model.Lot
 import com.zevoralabs.otto.data.model.LotEvents
+import com.zevoralabs.otto.data.model.MoneyEntry
+import com.zevoralabs.otto.data.model.NewMoneyEntry
+import com.zevoralabs.otto.data.model.SettlementPreview
 import com.zevoralabs.otto.data.model.NewLot
 import com.zevoralabs.otto.data.model.NewOrder
 import com.zevoralabs.otto.data.model.NewParty
@@ -79,7 +82,7 @@ interface OttoService {
     /** multipart: `data` (JSON) first so the server has it before the file, then `photo` (JPEG). */
     @Multipart
     @POST("weighings")
-    suspend fun postWeighing(@Part data: MultipartBody.Part, @Part photo: MultipartBody.Part): Weighing
+    suspend fun postWeighing(@Part data: MultipartBody.Part, @Part photo: MultipartBody.Part, @Part slip: MultipartBody.Part? = null): Weighing
 
     @GET("weighings/{id}")
     suspend fun weighing(@Path("id") id: String): Weighing
@@ -96,6 +99,14 @@ interface OttoService {
     @POST("agent/actions/{id}/reject")
     suspend fun rejectAction(@Path("id") id: String, @Body body: RejectRequest): AgentAction
 
+    @POST("money")
+    suspend fun recordMoney(@Body body: NewMoneyEntry): MoneyEntry
+
+    @GET("money")
+    suspend fun money(@Query("partyId") partyId: String?, @Query("status") status: String?): List<MoneyEntry>
+
+    @GET("settlements/preview")
+    suspend fun settlementPreview(@Query("partyId") partyId: String): SettlementPreview
     // Trust
 
     @GET("whatsapp/opt-in-words")

@@ -11,6 +11,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 /** States of a weighing in the offline queue. */
@@ -47,6 +49,12 @@ data class QueuedWeighing(
     val weighingId: String? = null,
     val resultJson: String? = null,
     val createdAtMillis: Long,
+    /** Touch typed from the testing slip ("91.70"), and the slip photo file. Added in schema version 2. */
+    val touch: String? = null,
+    val slipPath: String? = null,
+    /** Stones handed over or set in a returned piece: count and carats ("7.50"). */
+    val stoneCount: Int? = null,
+    val stoneCarats: String? = null,
 )
 
 /** Last good copy of a list, shown with its time when the phone is offline. */
@@ -114,13 +122,23 @@ interface CacheDao {
     suspend fun clear()
 }
 
-@Database(entities = [QueuedWeighing::class, CacheEntry::class], version = 1, exportSchema = true)
+@Database(entities = [QueuedWeighing::class, CacheEntry::class], version = 2, exportSchema = true)
 abstract class OttoDatabase : RoomDatabase() {
     abstract fun queueDao(): QueueDao
     abstract fun cacheDao(): CacheDao
 
     companion object {
         fun create(context: Context): OttoDatabase =
-            Room.databaseBuilder(context.applicationContext, OttoDatabase::class.java, "otto.db").build()
+            Room.databaseBuilder(context.applicationContext, OttoDatabase::class.java, "otto.db").addMigrations(MIGRATION_1_2).build()
+
+        /** Version 2: touch, slip photo and stones on a queued weighing. Weighings already waiting keep their place. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE queued_weighings ADD COLUMN touch TEXT")
+                db.execSQL("ALTER TABLE queued_weighings ADD COLUMN slipPath TEXT")
+                db.execSQL("ALTER TABLE queued_weighings ADD COLUMN stoneCount INTEGER")
+                db.execSQL("ALTER TABLE queued_weighings ADD COLUMN stoneCarats TEXT")
+            }
+        }
     }
 }

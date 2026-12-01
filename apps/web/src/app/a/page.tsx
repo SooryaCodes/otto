@@ -1,5 +1,6 @@
 import { Download, Lock, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { headers } from "next/headers";
 import { decideSettlement, shareRecord, stopSharing } from "@/app/actions";
 import { ComplaintsPart, GuardianCard, NoticeFirst, WhatsAppPart, accountErrorText, noticeHref } from "@/components/otto/account-trust";
@@ -7,8 +8,11 @@ import { Dual, dualInline } from "@/components/otto/dual";
 import { Grams } from "@/components/otto/grams";
 import { LangSwitcher } from "@/components/otto/lang-switcher";
 import { Money } from "@/components/otto/money";
+import { MoneyMine } from "@/components/otto/money-mine";
 import { ScalePhoto } from "@/components/otto/scale-photo";
 import { Status } from "@/components/otto/status";
+import { WeighingFacts, type FactLabels } from "@/components/otto/weighing-facts";
+import { touchWords } from "@/i18n/touch";
 import { pickLocale, type Locale } from "@/i18n/locales";
 import { translators, type Translators } from "@/i18n/server";
 import { ApiError, getApi, type AccountEntry, type Consent, type Settlement, type ShownText } from "@/lib/api";
@@ -20,6 +24,7 @@ export const metadata: Metadata = { title: "My account", robots: { index: false 
 
 type T = Translators["account"];
 type C = Translators["common"];
+type M = Awaited<ReturnType<typeof getTranslations<"money">>>;
 
 export default async function AccountPage({ searchParams }: PageProps<"/a">) {
   const sp = await searchParams;
@@ -29,7 +34,10 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
   const tr = await translators(locale);
   const { account: t, common: c } = tr;
   const tEn = locale === "en" ? null : tr.en.account;
+  const touch = await touchWords(locale);
   const gloss = (key: Parameters<T>[0]) => (tEn ? tEn(key) : null);
+  const m = await getTranslations({ locale, namespace: "money" });
+  const mEn = locale === "en" ? null : await getTranslations({ locale: "en", namespace: "money" });
 
   if (!res || !res.ok) {
     const invalid = !res || (res.error instanceof ApiError && res.error.status < 500 && res.error.code !== "NETWORK");
@@ -100,13 +108,37 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
         </dl>
       </section>
 
+      {account.silver ? (
+        // Silver is its own account: never added into the gold above.
+        <section aria-label={touch.t("silverWithMe")} className="mt-4 rounded-[20px] bg-surface p-5">
+          <p className="text-ink-2">{touch.t("silverWithMe")}</p>
+          <p className="mt-2 text-3xl font-semibold">
+            <Grams value={account.silver.heldFine} />
+          </p>
+          <dl className="mt-4 grid grid-cols-2 gap-4">
+            <div>
+              <dt className="text-sm text-ink-2">{touch.t("silverGiven")}</dt>
+              <dd className="mt-1 font-semibold">
+                <Grams value={account.silver.issuedFine} />
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm text-ink-2">{touch.t("silverReturned")}</dt>
+              <dd className="mt-1 font-semibold">
+                <Grams value={account.silver.returnedFine} />
+              </dd>
+            </div>
+          </dl>
+        </section>
+      ) : null}
+
       {errorCode ? <p className="mt-4 rounded-[14px] bg-bad/10 p-4 text-bad">{accountErrorText(errorCode, tr)}</p> : null}
 
       {waiting.length > 0 ? (
         <Section id="waiting" title={t("settlementStatus.pending")}>
           <ul className="space-y-4">
             {waiting.map((s) => (
-              <SettlementCard key={s.id} s={s} token={token} locale={locale} t={t} tEn={tEn} />
+              <SettlementCard key={s.id} s={s} token={token} locale={locale} t={t} tEn={tEn} m={m} />
             ))}
           </ul>
         </Section>
@@ -122,7 +154,9 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
                 <div className="min-w-0">
                   <p className="truncate font-medium">{lot.item}</p>
                   <p className="text-sm text-ink-2">
-                    {c("lot", { ref: lot.ref })} · {karat(lot.purityPpt)}
+                    {c("lot", { ref: lot.ref })} · {lot.metal === "silver" ? touch.t("silver") : karat(lot.purityPpt)}
+                    {lot.touch ? ` · ${touch.t("touchValue", { value: lot.touch })}` : ""}
+                    {lot.itemType && lot.itemType !== "plain" ? ` · ${touch.t(`itemType.${lot.itemType}`)}` : ""}
                     {lot.dueDate ? ` · ${c("due", { date: formatDay(lot.dueDate, locale) })}` : ""}
                   </p>
                 </div>
@@ -133,13 +167,15 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
         )}
       </Section>
 
+      {account.money ? <MoneyMine entries={account.money} locale={locale} m={m} title={dualInline(m("mine.title"), mEn ? mEn("mine.title") : null)} /> : null}
+
       <Section id="entries" title={t("entries")}>
         {account.entries.length === 0 ? (
           <p className="rounded-[20px] bg-surface p-5 text-ink-2">{t("noEntries")}</p>
         ) : (
           <ul className="rounded-[20px] bg-surface p-2">
             {account.entries.map((e) => (
-              <Entry key={e.id} e={e} locale={locale} t={t} c={c} />
+              <Entry key={e.id} e={e} locale={locale} t={t} c={c} facts={touch.labels} />
             ))}
           </ul>
         )}
@@ -149,7 +185,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
         <Section id="settlements" title={t("settlements")}>
           <ul className="space-y-4">
             {settled.map((s) => (
-              <SettlementCard key={s.id} s={s} token={token} locale={locale} t={t} tEn={tEn} />
+              <SettlementCard key={s.id} s={s} token={token} locale={locale} t={t} tEn={tEn} m={m} />
             ))}
           </ul>
         </Section>
@@ -334,7 +370,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
   );
 }
 
-function Entry({ e, locale, t, c }: { e: AccountEntry; locale: Locale; t: T; c: C }) {
+function Entry({ e, locale, t, c, facts }: { e: AccountEntry; locale: Locale; t: T; c: C; facts: FactLabels }) {
   return (
     <li className="flex items-center gap-3 rounded-[14px] px-2 py-2.5">
       <a href={e.photoUrl} target="_blank" rel="noreferrer" className="shrink-0" aria-label={c("seePhoto")}>
@@ -348,6 +384,7 @@ function Entry({ e, locale, t, c }: { e: AccountEntry; locale: Locale; t: T; c: 
           <span className="shrink-0 text-sm text-ink-2">{formatDay(e.createdAt.slice(0, 10), locale)}</span>
         </p>
         <p className="text-sm text-ink-2">{c(`direction.${e.direction}`)}</p>
+        <WeighingFacts w={e} labels={facts} />
         <Status tone={statusTone[e.status]} className="mt-1 whitespace-normal">
           {c(`status.${e.status}`)}
         </Status>
@@ -356,25 +393,49 @@ function Entry({ e, locale, t, c }: { e: AccountEntry; locale: Locale; t: T; c: 
   );
 }
 
-function SettlementCard({ s, token, locale, t, tEn }: { s: Settlement; token: string; locale: Locale; t: T; tEn: T | null }) {
+/** A money line is named in his language ("Advance, Thu 12 Nov"); other lines keep the API's English label. */
+function lineLabel(line: Settlement["lines"][number], locale: Locale, m: M) {
+  if (line.moneyKind) return <dt className="text-ink-2">{`${m(`kind.${line.moneyKind}`)}, ${formatDay(line.date, locale)}`}</dt>;
+  return (
+    <dt className="text-ink-2" lang="en">
+      {line.label}
+    </dt>
+  );
+}
+
+function SettlementCard({ s, token, locale, t, tEn, m }: { s: Settlement; token: string; locale: Locale; t: T; tEn: T | null; m: M }) {
   const action = decideSettlement.bind(null, token, s.id);
   const en = (key: Parameters<T>[0]) => (tEn ? tEn(key) : null);
   return (
     <li className="rounded-[20px] bg-surface p-5">
       <div className="flex items-baseline justify-between gap-3">
         <p className="text-lg font-semibold">{s.period}</p>
-        <p className="truncate text-sm text-ink-2">{s.counterparty.name}</p>
+        {s.counterparty.name ? <p className="truncate text-sm text-ink-2">{s.counterparty.name}</p> : null}
       </div>
       <dl className="mt-4 space-y-2.5 text-[15px]">
         {s.lines.map((line) => (
           <div key={line.label} className="flex items-baseline justify-between gap-3">
-            <dt className="text-ink-2" lang="en">
-              {line.label}
-            </dt>
+            {lineLabel(line, locale, m)}
             <dd>{line.weight ? <Grams value={line.weight} /> : <Money paise={line.amountPaise} text={line.amountText} />}</dd>
           </div>
         ))}
       </dl>
+      {s.notCounted?.length ? (
+        <div className="mt-4 rounded-[14px] bg-surface-2 px-4 py-3 text-[15px]">
+          <p className="font-medium">{m("settlement.notCounted")}</p>
+          <p className="text-sm text-ink-2">{m("settlement.notCountedHint")}</p>
+          <dl className="mt-2 space-y-1.5">
+            {s.notCounted.map((line) => (
+              <div key={line.label} className="flex items-baseline justify-between gap-3">
+                {lineLabel(line, locale, m)}
+                <dd className="text-ink-2">
+                  <Money paise={Math.abs(line.amountPaise ?? 0)} />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ) : null}
       <div className="mt-4 rounded-[14px] bg-surface-2 px-4 py-3">
         <p className="text-sm text-ink-2">{dualInline(t("youReceive"), en("youReceive"))}</p>
         <Money paise={s.totalPaise} text={s.totalText} className="mt-1 block text-2xl font-semibold" />

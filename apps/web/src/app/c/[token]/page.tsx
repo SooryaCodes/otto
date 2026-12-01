@@ -7,7 +7,10 @@ import { Dual, dualInline } from "@/components/otto/dual";
 import { Grams } from "@/components/otto/grams";
 import { LangSwitcher } from "@/components/otto/lang-switcher";
 import { NoticeText } from "@/components/otto/notice-text";
+import { MoneyConfirm } from "@/components/otto/money-confirm";
 import { ScalePhoto } from "@/components/otto/scale-photo";
+import { WeighingFacts } from "@/components/otto/weighing-facts";
+import { touchWords } from "@/i18n/touch";
 import { pickLocale } from "@/i18n/locales";
 import { translators } from "@/i18n/server";
 import { ApiError, getApi } from "@/lib/api";
@@ -25,6 +28,7 @@ export default async function ConfirmPage({ params, searchParams }: PageProps<"/
   const tr = await translators(locale);
   const { confirm: t, common: c } = tr;
   const en = locale === "en" ? null : tr.en;
+  const touch = await touchWords(locale);
 
   if (!res.ok) {
     const invalid = res.error instanceof ApiError && res.error.status < 500 && res.error.code !== "NETWORK";
@@ -36,6 +40,10 @@ export default async function ConfirmPage({ params, searchParams }: PageProps<"/
     );
   }
 
+  const failedAny = typeof sp.error === "string";
+  const langAny = sp.lang === locale ? locale : "";
+  if (res.data.subject === "money") return <MoneyConfirm view={res.data} token={token} locale={locale} failed={failedAny} lang={langAny} />;
+
   const view = res.data;
   const w = view.weighing;
   const from = view.from?.name ?? c("channel.owner");
@@ -46,7 +54,7 @@ export default async function ConfirmPage({ params, searchParams }: PageProps<"/
   const notice = w.status === "pending" && noticeNeeded ? await load(() => getApi().getNotice(locale)) : null;
   const action = confirmWeighing.bind(null, token);
   const lang = sp.lang === locale ? locale : "";
-  const lotParts = [c("lot", { ref: view.lot.ref }), view.lot.item, view.lot.purity, view.lot.dueDate ? c("due", { date: formatDay(view.lot.dueDate, locale) }) : null].filter(
+  const lotParts = [c("lot", { ref: view.lot.ref }), view.lot.item, view.lot.metal === "silver" ? touch.t("silver") : view.lot.purity, view.lot.dueDate ? c("due", { date: formatDay(view.lot.dueDate, locale) }) : null].filter(
     (x): x is string => !!x,
   );
 
@@ -73,6 +81,8 @@ export default async function ConfirmPage({ params, searchParams }: PageProps<"/
         <p className="figure mt-2">
           <Grams value={w.weight} empty={c("notRead")} />
         </p>
+        {w.stones && w.direction === "return" ? <p className="mt-1 text-sm text-ink-2">{touch.t("gross")}</p> : null}
+        <WeighingFacts w={w} labels={touch.labels} className="mt-3 text-[15px]" />
         <p className="mt-3 text-sm text-ink-2">
           {lotParts.map((part, i) => (
             <span key={i}>

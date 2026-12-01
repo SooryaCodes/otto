@@ -44,6 +44,11 @@ Web: Next.js                                                  [apps/web]
 6. OK: the weighing is `locked`, an event is chained, balances update.
 7. Problem: a dispute opens. The usual scale gap first, then a third scale both named, then a neutral person. Every weighing is kept.
 
+## Money and numbers are signed the same way
+
+- **Advances and part payments** (`apps/api/src/money`) are entries the owner records and the karigar confirms through the same channels as a weighing: WhatsApp OK and Problem, the signed link, the bench PIN, and a voice reply read back for a tap. OK locks, Problem disputes and tells the owner. A settlement takes off only locked entries, one line each (`netMoney` in `packages/domain/src/money.ts`); waiting and disputed ones are listed, never taken off.
+- **A WhatsApp number change** (`apps/api/src/parties/number-change.ts`) is proposed by the owner and takes effect when the karigar taps OK from his old number or enters his PIN at the bench. If the old phone is lost, the owner forces it with a written reason; that goes into the chain and to both numbers. Rules: `packages/domain/src/number-change.ts`.
+
 ## Otto AI
 
 - One orchestrator agent on Lyzr holds a goal per open lot: delivered on time, settled by both sides, papers drafted, nobody owed.
@@ -54,7 +59,7 @@ Web: Next.js                                                  [apps/web]
 
 ## Data
 
-PostgreSQL. Main tables: `workshops`, `users`, `parties`, `terms`, `orders`, `order_lines`, `lots`, `weighings`, `confirmations`, `disputes`, `events`, `agent_actions`, `documents`, `payments`, `consents`, `ai_calls`. Schema lives in `apps/api/src/db/schema.ts` (Drizzle), migrations in `apps/api/drizzle/`.
+PostgreSQL. Main tables: `workshops`, `users`, `parties`, `terms`, `orders`, `order_lines`, `lots`, `weighings`, `confirmations`, `disputes`, `events`, `agent_actions`, `documents`, `payments`, `consents`, `ai_calls`, `money_entries`, `number_changes`. A row in `confirmations` signs either a weighing or a money entry, never both. Schema lives in `apps/api/src/db/schema.ts` (Drizzle), migrations in `apps/api/drizzle/`.
 
 ## Hosting
 

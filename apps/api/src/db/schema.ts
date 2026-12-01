@@ -4,8 +4,10 @@
  */
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -82,6 +84,12 @@ export const parties = pgTable(
     noticeAt: timestamp('notice_at', { withTimezone: true }),
     /** Opens the 24-hour WhatsApp service window. */
     lastInboundAt: timestamp('last_inbound_at', { withTimezone: true }),
+    /** How far apart two touch tests of the same gold may be before a return is flagged (basis points). */
+    touchToleranceBp: integer('touch_tolerance_bp').notNull().default(40),
+    /** Touch-based settlement: returns are credited at this touch whatever the test says. Null: tested touch. */
+    creditTouchBp: integer('credit_touch_bp'),
+    /** Wastage allowed per item type (stone_set, kundan, enamel), when it differs from the usual one. */
+    wastageByTypeBp: jsonb('wastage_by_type_bp').$type<Partial<Record<'plain' | 'stone_set' | 'kundan' | 'enamel', number>>>(),
   },
   (t) => [index('parties_workshop_type').on(t.workshopId, t.type)],
 );
@@ -125,6 +133,12 @@ export const lots = pgTable(
     status: text('status', { enum: ['open', 'closed'] }).notNull().default('open'),
     createdAt: created(),
     closedAt: timestamp('closed_at', { withTimezone: true }),
+    /** Plain work, or work whose returned pieces carry stones, kundan or enamel. */
+    itemType: text('item_type', { enum: ['plain', 'stone_set', 'kundan', 'enamel'] }).notNull().default('plain'),
+    /** The lot's touch in basis points (9170 = 91.70). A weighing with no touch of its own counts at this. */
+    touchBp: integer('touch_bp'),
+    /** Touch-based settlement agreed when the lot was issued: returns credited at this touch. */
+    creditTouchBp: integer('credit_touch_bp'),
   },
   (t) => [index('lots_workshop_status').on(t.workshopId, t.status), index('lots_karigar').on(t.karigarId)],
 );
@@ -149,6 +163,14 @@ export const weighings = pgTable(
     createdBy: text('created_by'),
     createdAt: created(),
     lockedAt: timestamp('locked_at', { withTimezone: true }),
+    /** Touch tested on this weighing (basis points). Null: the lot's touch. */
+    touchBp: integer('touch_bp'),
+    /** Photo of the testing slip, and its SHA-256. */
+    slipKey: text('slip_key'),
+    slipHash: text('slip_hash'),
+    /** Stones handed over with an issue, or set in a returned piece (net gold = weight - stones). */
+    stoneCount: integer('stone_count'),
+    stoneMg: integer('stone_mg'),
   },
   (t) => [
     uniqueIndex('weighings_client').on(t.workshopId, t.clientId),
@@ -157,17 +179,23 @@ export const weighings = pgTable(
   ],
 );
 
-export const confirmations = pgTable('confirmations', {
-  id: text('id').primaryKey(),
-  weighingId: text('weighing_id').notNull().references(() => weighings.id),
-  partyId: text('party_id').references(() => parties.id),
-  userId: text('user_id').references(() => users.id),
-  side: text('side', { enum: ['giver', 'receiver'] }).notNull(),
-  via: text('via', { enum: ['app', 'whatsapp', 'link', 'bench', 'voice', 'demo'] }).notNull(),
-  decision: text('decision', { enum: ['ok', 'problem'] }).notNull(),
-  note: text('note'),
-  createdAt: created(),
-});
+/** A signature on one thing: a weighing or a money entry (exactly one of the two ids is set). */
+export const confirmations = pgTable(
+  'confirmations',
+  {
+    id: text('id').primaryKey(),
+    weighingId: text('weighing_id').references(() => weighings.id),
+    moneyEntryId: text('money_entry_id').references((): AnyPgColumn => moneyEntries.id),
+    partyId: text('party_id').references(() => parties.id),
+    userId: text('user_id').references(() => users.id),
+    side: text('side', { enum: ['giver', 'receiver'] }).notNull(),
+    via: text('via', { enum: ['app', 'whatsapp', 'link', 'bench', 'voice', 'demo'] }).notNull(),
+    decision: text('decision', { enum: ['ok', 'problem'] }).notNull(),
+    note: text('note'),
+    createdAt: created(),
+  },
+  (t) => [check('confirmations_one_subject', sql`num_nonnulls(${t.weighingId}, ${t.moneyEntryId}) = 1`)],
+);
 
 /** One hash chain per workshop. seq is gapless; hash covers prevHash, seq and payload. */
 export const events = pgTable(
@@ -191,10 +219,17 @@ export const disputes = pgTable('disputes', {
   weighingId: text('weighing_id').notNull().references(() => weighings.id),
   openedBy: text('opened_by').notNull(),
   reason: text('reason').notNull(),
-  stage: text('stage', { enum: ['scale_gap', 'third_scale', 'neutral_person', 'closed'] }).notNull().default('scale_gap'),
+  stage: text('stage', { enum: ['scale_gap', 'third_scale', 'assay', 'neutral_person', 'closed'] }).notNull().default('scale_gap'),
   outcome: text('outcome'),
   createdAt: created(),
   closedAt: timestamp('closed_at', { withTimezone: true }),
+  /** weight: the numbers on two scales differ. touch: the purity tests differ. */
+  kind: text('kind', { enum: ['weight', 'touch'] }).notNull().default('weight'),
+  /** Melt and fire assay: the centre both sides named, and its result. */
+  assayCentre: text('assay_centre'),
+  assayTouchBp: integer('assay_touch_bp'),
+  assayNote: text('assay_note'),
+  assayAt: timestamp('assay_at', { withTimezone: true }),
 });
 
 export const agentActions = pgTable(
@@ -314,6 +349,55 @@ export const settlements = pgTable('settlements', {
   sentAt: timestamp('sent_at', { withTimezone: true }),
   decidedAt: timestamp('decided_at', { withTimezone: true }),
 });
+
+/**
+ * Money given to a karigar outside the settlement: a weekly advance or a part payment. Like a weighing
+ * it waits for his OK; only locked entries are taken off his labour at settlement, line by line.
+ */
+export const moneyEntries = pgTable(
+  'money_entries',
+  {
+    id: text('id').primaryKey(),
+    workshopId: text('workshop_id').notNull().references(() => workshops.id),
+    partyId: text('party_id').notNull().references(() => parties.id),
+    /** Made on the phone so a retry from the offline queue returns the first entry. */
+    clientId: text('client_id'),
+    kind: text('kind', { enum: ['advance', 'part_payment'] }).notNull(),
+    amountPaise: bigint('amount_paise', { mode: 'number' }).notNull(),
+    /** The day the money changed hands, YYYY-MM-DD. */
+    date: text('date').notNull(),
+    note: text('note'),
+    status: text('status', { enum: ['pending', 'locked', 'disputed'] }).notNull().default('pending'),
+    disputeNote: text('dispute_note'),
+    createdBy: text('created_by'),
+    createdAt: created(),
+    lockedAt: timestamp('locked_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('money_entries_client').on(t.workshopId, t.clientId),
+    index('money_entries_party').on(t.partyId, t.status),
+    check('money_entries_amount_positive', sql`${t.amountPaise} > 0`),
+  ],
+);
+
+/** A proposed WhatsApp number. It takes effect when he confirms from the old number or at the bench, or when the owner forces it with a reason. */
+export const numberChanges = pgTable(
+  'number_changes',
+  {
+    id: text('id').primaryKey(),
+    workshopId: text('workshop_id').notNull().references(() => workshops.id),
+    partyId: text('party_id').notNull().references(() => parties.id),
+    fromNumber: text('from_number'),
+    toNumber: text('to_number'),
+    status: text('status', { enum: ['pending', 'confirmed', 'refused', 'forced', 'cancelled'] }).notNull().default('pending'),
+    via: text('via', { enum: ['whatsapp', 'bench', 'forced', 'first', 'demo'] }),
+    reason: text('reason'),
+    requestedBy: text('requested_by'),
+    createdAt: created(),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+  },
+  (t) => [index('number_changes_party').on(t.partyId, t.status)],
+);
 
 /**
  * Every text a person was shown and what they did with it: the privacy notice read, a WhatsApp

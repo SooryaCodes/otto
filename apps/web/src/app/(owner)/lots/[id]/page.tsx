@@ -9,6 +9,7 @@ import { Replay } from "@/components/otto/replay";
 import { ScalePhoto } from "@/components/otto/scale-photo";
 import { Simulated } from "@/components/otto/simulated";
 import { Status } from "@/components/otto/status";
+import { WeighingFacts, ownerFactLabels } from "@/components/otto/weighing-facts";
 import { ApiError, type LotDetail, type Weighing } from "@/lib/api";
 import { formatDate, formatDateTime, formatDay, gramsNumber, karat, percentFromBp } from "@/lib/format";
 import { directionLabel, kindLabel, riskLabel, riskTone, statusTone, verdictLabel, verdictTone, viaLabel, weighingStatusLabel } from "@/lib/labels";
@@ -29,7 +30,17 @@ export default async function LotPage({ params }: PageProps<"/lots/[id]">) {
   const [lot, chain] = res.data;
   // Messages and voice notes: their own call, so the lot still shows if it fails.
   const messages = await load(() => api.getLotMessages(id));
-  const note = [lot.ref, lot.karigar.name, `${karat(lot.purityPpt)} ${lot.metal}`, lot.dueDate ? `due ${formatDay(lot.dueDate)}` : null].filter(Boolean).join(" · ");
+  const note = [
+    lot.ref,
+    lot.karigar.name,
+    lot.metal === "silver" ? `silver ${lot.purityPpt}` : `${karat(lot.purityPpt)} gold`,
+    lot.touch ? `touch ${lot.touch}` : null,
+    lot.itemType && lot.itemType !== "plain" ? itemTypeLabel[lot.itemType] : null,
+    lot.creditTouch ? `credited at ${lot.creditTouch}` : null,
+    lot.dueDate ? `due ${formatDay(lot.dueDate)}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <div className="space-y-10">
@@ -49,6 +60,8 @@ export default async function LotPage({ params }: PageProps<"/lots/[id]">) {
       </div>
 
       <Totals lot={lot} />
+
+      {lot.touchCheck?.returned ? <TouchCheckLine check={lot.touchCheck} /> : null}
 
       <div className={lot.plan ? "grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]" : ""}>
         <section aria-labelledby="weighings" className="rounded-[20px] bg-surface p-2 sm:p-3">
@@ -155,9 +168,74 @@ function Totals({ lot }: { lot: LotDetail }) {
           <div className="text-ink-2">No piece came back</div>
         )}
       </dl>
+      {lot.stones ? (
+        // Stone-set work: the pieces weigh more than their gold. Net gold is what counts.
+        <dl className="mt-3 flex flex-wrap items-center gap-x-8 gap-y-2 text-[15px]">
+          <div className="flex gap-2">
+            <dt className="text-ink-2">Gross back</dt>
+            <dd>
+              <Grams value={lot.stones.gross} />
+            </dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="text-ink-2">Stones</dt>
+            <dd>
+              <Grams value={lot.stones.stones} />
+            </dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="text-ink-2">Net gold</dt>
+            <dd className="font-semibold">
+              <Grams value={lot.stones.net} />
+            </dd>
+          </div>
+        </dl>
+      ) : null}
+      {lot.fine ? (
+        <dl className="mt-3 flex flex-wrap items-center gap-x-8 gap-y-2 text-[15px]">
+          <div className="flex gap-2">
+            <dt className="text-ink-2">Pure {lot.metal === "silver" ? "silver" : "gold"} given</dt>
+            <dd>
+              <Grams value={lot.fine.issued} />
+            </dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="text-ink-2">Pure back</dt>
+            <dd>
+              <Grams value={lot.fine.returned} />
+            </dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="text-ink-2">Pure still out</dt>
+            <dd className="font-semibold">
+              <Grams value={lot.fine.out} />
+            </dd>
+          </div>
+        </dl>
+      ) : null}
     </section>
   );
 }
+
+/** One line for the touch check: what was given, what came back, and whether it is inside the agreed tolerance. */
+function TouchCheckLine({ check }: { check: NonNullable<LotDetail["touchCheck"]> }) {
+  const short = check.verdict === "below_tolerance";
+  return (
+    <section aria-label="Touch check" className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] bg-surface p-5 sm:px-8">
+      <p className="text-[15px]">
+        <span className="text-ink-2">Touch given</span> <span className="num font-semibold">{check.issued}</span>
+        <span className="text-ink-2">, back</span> <span className="num font-semibold">{check.returned}</span>
+        <span className="text-ink-2">. Agreed gap {check.tolerance}.</span>
+      </p>
+      <Status tone={short ? "bad" : "good"}>{short ? "Touch short" : "Touch within terms"}</Status>
+      {short ? (
+        <p className="w-full text-sm text-ink-2">Ask for a second test. If you still differ, send a sample for melt and fire assay at the centre you both named.</p>
+      ) : null}
+    </section>
+  );
+}
+
+const itemTypeLabel = { plain: "Plain", stone_set: "Stone-set", kundan: "Kundan", enamel: "Enamel" } as const;
 
 function WeighingRow({ w }: { w: Weighing }) {
   const findings = w.check?.findings ?? w.findings ?? [];
@@ -172,7 +250,9 @@ function WeighingRow({ w }: { w: Weighing }) {
               <Grams value={w.weight} empty="No agreed weight" />
             </p>
             <p className="truncate text-sm text-ink-2">
-              {directionLabel[w.direction]} · {kindLabel[w.kind]} · {formatDateTime(w.createdAt)}
+              {directionLabel[w.direction]} · {kindLabel[w.kind]}
+              {w.touch?.measured ? ` · touch ${w.touch.value}` : ""}
+              {w.stones && w.direction === "return" && w.net ? ` · net ${w.net} g` : ""} · {formatDateTime(w.createdAt)}
             </p>
           </div>
           <Status tone={statusTone[w.status]} className="hidden sm:inline-flex">
@@ -182,6 +262,7 @@ function WeighingRow({ w }: { w: Weighing }) {
           <ChevronDown aria-hidden className="size-4 shrink-0 text-ink-2 transition-transform group-open:rotate-180" />
         </summary>
         <div className="space-y-2 px-3 pb-4 pl-[88px] text-sm text-ink-2">
+          <WeighingFacts w={w} labels={ownerFactLabels} showLotTouch />
           <p className="sm:hidden">
             <Status tone={statusTone[w.status]}>{weighingStatusLabel[w.status]}</Status>
           </p>

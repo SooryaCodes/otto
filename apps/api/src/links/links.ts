@@ -12,6 +12,8 @@ export type LinkClaims =
   | { kind: 'confirm'; partyId: string; weighingId: string; workshopId: string }
   | { kind: 'account'; partyId: string; workshopId: string }
   | { kind: 'record'; partyId: string; consentId: string; workshopId: string }
+  /** A money entry to confirm. Opens the same confirm page (/c) as a weighing. */
+  | { kind: 'money'; partyId: string; moneyId: string; workshopId: string }
   /** Sent to the guardian of a person under 18; partyId is the minor's. */
   | { kind: 'guardian'; partyId: string; workshopId: string };
 
@@ -31,6 +33,17 @@ export class LinksService {
     try {
       const claims = this.jwt.verify<LinkClaims>(token);
       if (claims.kind !== kind) throw new Error('wrong link kind');
+      return claims as Extract<LinkClaims, { kind: K }>;
+    } catch {
+      throw new AppError('LINK_INVALID', 'This link is not valid or has expired. Ask for a new one.', HttpStatus.UNAUTHORIZED);
+    }
+  }
+
+  /** For a page that serves more than one kind of link, such as the confirm page. */
+  verifyOneOf<K extends LinkClaims['kind']>(token: string, kinds: readonly K[]): Extract<LinkClaims, { kind: K }> {
+    try {
+      const claims = this.jwt.verify<LinkClaims>(token);
+      if (!(kinds as readonly string[]).includes(claims.kind)) throw new Error('wrong link kind');
       return claims as Extract<LinkClaims, { kind: K }>;
     } catch {
       throw new AppError('LINK_INVALID', 'This link is not valid or has expired. Ask for a new one.', HttpStatus.UNAUTHORIZED);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NOTICE_VERSION } from '../src/privacy.js';
-import { confirmGate, grievanceClock, grievanceDueDate, guardianProblems, issueGate, optInStatus, sameNumber } from '../src/trust.js';
+import { sameNumber } from '../src/number-change.js';
+import { confirmGate, grievanceClock, grievanceDueDate, guardianProblems, issueGate, optInStatus } from '../src/trust.js';
 
 describe('guardian for a person under 18', () => {
   it('asks for nothing when the person is 18 or over', () => {

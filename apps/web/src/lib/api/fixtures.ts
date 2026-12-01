@@ -10,9 +10,18 @@
  * The pages never do this: they only show what the client returns.
  */
 import {
+  averageTouch,
+  fineFromTouch,
+  formatCarats,
+  formatTouch,
+  judgeTouch,
+  parseCarats,
+  parseTouch,
   appendEvent,
   balancesByParty,
   canonicalJson,
+  formatRupees,
+  settle,
   formatWeight,
   judgeLoss,
   lotLoss,
@@ -22,6 +31,7 @@ import {
   type LockedWeighing,
 } from "@otto/domain";
 import { ApiError, type OttoApi } from "./client";
+import * as money from "./fixtures-money";
 import type {
   Account,
   AccountEntry,
@@ -36,6 +46,7 @@ import type {
   Decision,
   DecisionResult,
   Finding,
+  ItemType,
   Language,
   Lot,
   LotDetail,
@@ -87,6 +98,10 @@ interface LotSeed {
   risk: Risk;
   plan: Plan | null;
   orderRef?: string;
+  itemType?: ItemType;
+  /** The touch given out at, "91.70". Absent: the purity. */
+  touch?: string;
+  metal?: "gold" | "silver";
 }
 
 interface Store {
@@ -214,6 +229,7 @@ function seedLots(): LotSeed[] {
       ref: "L-0021",
       karigarId: "k-ravi",
       item: "22K stone-set bangles",
+      itemType: "stone_set",
       purityPpt: 916,
       dueDate: "2026-12-12",
       status: "open",
@@ -225,6 +241,7 @@ function seedLots(): LotSeed[] {
       ref: "L-0022",
       karigarId: "k-selvam",
       item: "22K temple chain",
+      touch: "91.70",
       purityPpt: 916,
       dueDate: "2026-12-20",
       status: "open",
@@ -254,6 +271,31 @@ function seedLots(): LotSeed[] {
       risk: "on_track",
       plan: null,
     },
+    {
+      id: "lot-26",
+      ref: "L-0026",
+      karigarId: "k-manoj",
+      item: "Kundan necklace",
+      itemType: "kundan",
+      touch: "91.60",
+      purityPpt: 916,
+      dueDate: "2026-12-08",
+      status: "open",
+      risk: "on_track",
+      plan: null,
+    },
+    {
+      id: "lot-27",
+      ref: "L-0027",
+      karigarId: "k-ramesh",
+      item: "Silver anklets",
+      metal: "silver",
+      purityPpt: 925,
+      dueDate: "2026-12-14",
+      status: "open",
+      risk: "on_track",
+      plan: null,
+    },
   ];
 }
 
@@ -278,6 +320,9 @@ interface WeighingSeed {
   createdAt: string;
   confirmedAt?: string;
   findings?: Finding[];
+  touch?: string;
+  stoneCount?: number;
+  stoneCarats?: string;
 }
 
 function seedWeighings(parties: Party[], lots: LotSeed[]): Weighing[] {
@@ -311,9 +356,32 @@ function seedWeighings(parties: Party[], lots: LotSeed[]): Weighing[] {
     // Shafeeq, waiting for his OK on WhatsApp
     { id: "w-120", lotId: "lot-19", direction: "issue", kind: "piece", phone: "35.000", cloud: "35.000", status: "pending", createdAt: at("2026-11-30", "09:12") },
     // Ravi, waiting at the bench
-    { id: "w-130", lotId: "lot-21", direction: "issue", kind: "metal", phone: "50.120", cloud: "50.120", status: "pending", createdAt: at("2026-11-30", "10:15") },
+    { id: "w-130", lotId: "lot-21", direction: "issue", kind: "metal", phone: "50.120", cloud: "50.120", status: "pending", createdAt: at("2026-11-30", "10:15"), stoneCount: 24, stoneCarats: "7.50" },
     // Selvam
-    { id: "w-140", lotId: "lot-22", direction: "issue", kind: "metal", phone: "41.300", cloud: "41.300", status: "locked", createdAt: at("2026-11-16", "12:20"), confirmedAt: at("2026-11-16", "12:31") },
+    { id: "w-140", lotId: "lot-22", direction: "issue", kind: "metal", phone: "41.300", cloud: "41.300", status: "locked", createdAt: at("2026-11-16", "12:20"), confirmedAt: at("2026-11-16", "12:31"), touch: "91.70" },
+    {
+      id: "w-141",
+      lotId: "lot-22",
+      direction: "return",
+      kind: "piece",
+      phone: "40.900",
+      cloud: "40.900",
+      status: "pending",
+      createdAt: at("2026-11-30", "10:40"),
+      touch: "91.20",
+      findings: [
+        {
+          code: "TOUCH_BELOW_ISSUE",
+          severity: "warn",
+          message: "Touch 91.20 is below the 91.70 given out, by more than the agreed 0.40. Fine gold is short. A melt and fire assay settles it.",
+        },
+      ],
+    },
+    // Manoj, kundan necklace: 36 stones (30.00 ct) given with the gold, back set in the piece.
+    { id: "w-170", lotId: "lot-26", direction: "issue", kind: "metal", phone: "40.000", cloud: "40.000", status: "locked", createdAt: at("2026-11-20", "10:00"), confirmedAt: at("2026-11-20", "10:06"), touch: "91.60", stoneCount: 36, stoneCarats: "30.00" },
+    { id: "w-171", lotId: "lot-26", direction: "return", kind: "piece", phone: "45.400", cloud: "45.400", status: "locked", createdAt: at("2026-11-29", "17:10"), confirmedAt: at("2026-11-29", "17:18"), touch: "91.60", stoneCount: 36, stoneCarats: "30.00" },
+    // Ramesh, silver anklets: its own account, never added into gold.
+    { id: "w-180", lotId: "lot-27", direction: "issue", kind: "metal", phone: "250.000", cloud: "250.000", status: "locked", createdAt: at("2026-11-26", "11:00"), confirmedAt: at("2026-11-26", "11:12") },
     // Ramesh
     { id: "w-160", lotId: "lot-23", direction: "issue", kind: "metal", phone: "18.400", cloud: "18.400", status: "locked", createdAt: at("2026-11-12", "15:02"), confirmedAt: at("2026-11-12", "15:20") },
     // Rahul, under 18, waiting for his guardian's OK
@@ -353,6 +421,7 @@ function seedWeighings(parties: Party[], lots: LotSeed[]): Weighing[] {
       confirmations,
       createdAt: s.createdAt,
       lockedAt: s.status === "locked" ? (s.confirmedAt ?? null) : null,
+      ...extrasFor(s, lot),
     } satisfies Weighing;
   });
 }
@@ -423,7 +492,8 @@ function seedSettlements(): Record<string, Settlement[]> {
         counterparty: { id: WORKSHOP.id, name: WORKSHOP.name },
         lines: [
           { label: "Labour, 61.470 g at ₹200 a gram", amountPaise: 1229400, amountText: "₹12,294.00" },
-          { label: "Advance, 12 Nov", amountPaise: -500000, amountText: "-₹5,000.00" },
+          // Taken from the advance he signed for (fixtures-money.ts), not typed in.
+          money.settlementLineOf("m-manoj-1"),
           { label: "TDS, 1%", amountPaise: -12294, amountText: "-₹122.94" },
           { label: "Gold over the agreed wastage, carried to December", weight: "0.577" },
         ],
@@ -560,7 +630,7 @@ function seed(): Store {
     lots,
     weighings,
     chains: buildChains(lots, weighings, parties),
-    confirmTokens: { "demo-w120": "w-120", "demo-w130": "w-130", "demo-w170": "w-170" },
+    confirmTokens: { "demo-w120": "w-120", "demo-w130": "w-130", "demo-w141": "w-141", "demo-w170": "w-170" },
     accountTokens: {
       "demo-biswajit": "k-biswajit",
       "demo-manoj": "k-manoj",
@@ -585,7 +655,7 @@ function seed(): Store {
       "k-ramesh": "near_limit",
       "k-rahul": null,
     },
-    actions: seedActions(),
+    actions: [touchAction(), ...seedActions()],
     alerts: seedAlerts(),
     clock: 0,
   };
@@ -628,13 +698,16 @@ function lockedFor(s: Store): LockedWeighing[] {
       grossMg: scrap ? 0 : mg,
       scrapMg: scrap ? mg : 0,
       purityPpt: lot.purityPpt,
+      touchBp: w.touch?.bp ?? lotTouchBp(lot),
+      stoneMg: w.direction === "return" && w.stones ? parseWeight(w.stones.weight) : 0,
+      metal: lot.metal ?? "gold",
     });
   }
   return out;
 }
 
-function balanceOf(s: Store, partyId: string) {
-  const b = balancesByParty(lockedFor(s)).get(partyId);
+function balanceOf(s: Store, partyId: string, metal: "gold" | "silver" = "gold") {
+  const b = balancesByParty(lockedFor(s), metal).get(partyId);
   return {
     heldFine: formatWeight(b?.heldFineMg ?? 0),
     issuedFine: formatWeight(b?.issuedFineMg ?? 0),
@@ -650,8 +723,13 @@ function toLot(s: Store, seedLot: LotSeed): Lot {
     ref: seedLot.ref,
     karigar: { id: p.id, name: p.name },
     item: seedLot.item,
-    metal: "gold",
+    metal: seedLot.metal ?? "gold",
     purityPpt: seedLot.purityPpt,
+    itemType: seedLot.itemType ?? "plain",
+    touch: formatTouch(lotTouchBp(seedLot)),
+    creditTouch: null,
+    stones: loss.stoneMg === 0 && (seedLot.itemType ?? "plain") === "plain" ? null : { gross: formatWeight(loss.grossMg), stones: formatWeight(loss.stoneMg), net: formatWeight(loss.pieceMg) },
+    fine: { issued: formatWeight(loss.issuedFineMg), returned: formatWeight(loss.returnedFineMg), out: formatWeight(loss.lossFineMg) },
     occasionDate: seedLot.plan?.occasion ?? null,
     dueDate: seedLot.dueDate,
     status: seedLot.status,
@@ -678,6 +756,7 @@ function toLotDetail(s: Store, seedLot: LotSeed): LotDetail {
     ...toLot(s, seedLot),
     weighings: s.weighings.filter((w) => w.lotId === seedLot.id),
     plan: seedLot.plan,
+    touchCheck: touchCheckOf(s, seedLot),
   };
 }
 
@@ -704,7 +783,7 @@ function entriesFor(s: Store, partyId: string): AccountEntry[] {
       const lot = s.lots.find((l) => l.id === w.lotId)!;
       return {
         id: w.id,
-        lot: { id: lot.id, ref: lot.ref, item: lot.item, purity: lot.purityPpt === 750 ? "18K" : "22K" },
+        lot: { id: lot.id, ref: lot.ref, item: lot.item, purity: purityText(lot), metal: lot.metal ?? "gold", itemType: lot.itemType ?? "plain" },
         direction: w.direction,
         kind: w.kind,
         weight: w.weight,
@@ -712,6 +791,10 @@ function entriesFor(s: Store, partyId: string): AccountEntry[] {
         photoUrl: w.photoUrl,
         confirmations: w.confirmations ?? [],
         createdAt: w.createdAt,
+        touch: w.touch,
+        stones: w.stones,
+        gross: w.gross,
+        net: w.net,
       };
     });
 }
@@ -726,9 +809,11 @@ function board(s: Store): Board {
       const dues = open.map((l) => l.dueDate).filter((d): d is string => !!d).sort();
       const risk = open.reduce<Risk>((worst, l) => (RISK_ORDER.indexOf(l.risk) > RISK_ORDER.indexOf(worst) ? l.risk : worst), "on_track");
       const balance = balanceOf(s, p.id);
+      const silver = hasSilver(s, p.id) ? balanceOf(s, p.id, "silver") : null;
       return {
-        party: { ...p, balance },
+        party: { ...p, balance, silver },
         heldFine: balance.heldFine,
+        heldFineSilver: silver?.heldFine ?? null,
         openLots: open.length,
         nextDue: dues[0] ?? null,
         risk,
@@ -737,10 +822,12 @@ function board(s: Store): Board {
       };
     });
   const heldMg = rows.reduce((sum, r) => sum + parseWeight(r.heldFine), 0);
+  const silverRows = rows.filter((r) => r.heldFineSilver != null);
   const openLots = s.lots.filter((l) => l.status === "open");
   return {
     totals: {
       heldFine: formatWeight(heldMg),
+      heldFineSilver: silverRows.length ? formatWeight(silverRows.reduce((sum, r) => sum + parseWeight(r.heldFineSilver!), 0)) : null,
       openLots: openLots.length,
       atRisk: openLots.filter((l) => l.risk !== "on_track").length,
       owedPaise: rows.reduce((sum, r) => sum + r.owedPaise, 0),
@@ -809,6 +896,7 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
         balance: balanceOf(s, id),
         openLots: s.lots.filter((l) => l.karigarId === id && l.status === "open").map((l) => toLot(s, l)),
         recent: s.weighings.filter((w) => s.lots.find((l) => l.id === w.lotId)?.karigarId === id),
+        numberChange: money.pendingNumber(id),
       };
     },
 
@@ -862,6 +950,18 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
 
     async getConfirm(t) {
       const s = store();
+      const given = money.moneyForToken(t);
+      if (given) {
+        const p = party(s, given.partyId);
+        const accountToken = Object.entries(s.accountTokens).find(([, id]) => id === p.id)?.[0];
+        return {
+          subject: "money",
+          party: { id: p.id, name: p.name, language: p.language },
+          money: { id: given.id, kind: given.kind, amountPaise: given.amountPaise, amountText: given.amountText, date: given.date, note: given.note, status: given.status, createdAt: given.createdAt },
+          workshop: { name: WORKSHOP.name },
+          accountUrl: accountToken ? `/a?t=${accountToken}` : undefined,
+        };
+      }
       const weighingId = s.confirmTokens[t];
       if (!weighingId) throw new ApiError(401, "LINK_INVALID", "This link is not valid");
       const w = s.weighings.find((x) => x.id === weighingId)!;
@@ -870,8 +970,8 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
       const accountToken = Object.entries(s.accountTokens).find(([, id]) => id === p.id)?.[0];
       const view: ConfirmView = {
         party: { id: p.id, name: p.name, language: p.language },
-        weighing: { id: w.id, direction: w.direction, kind: w.kind, weight: w.weight, status: w.status, photoUrl: w.photoUrl, createdAt: w.createdAt },
-        lot: { id: lot.id, ref: lot.ref, item: lot.item, purity: lot.purityPpt === 750 ? "18K" : "22K", dueDate: lot.dueDate },
+        weighing: { id: w.id, direction: w.direction, kind: w.kind, weight: w.weight, status: w.status, photoUrl: w.photoUrl, createdAt: w.createdAt, touch: w.touch, stones: w.stones, gross: w.gross, net: w.net, fine: w.fine },
+        lot: { id: lot.id, ref: lot.ref, item: lot.item, purity: purityText(lot), dueDate: lot.dueDate, metal: lot.metal ?? "gold", itemType: lot.itemType ?? "plain" },
         accountUrl: accountToken ? `/a?t=${accountToken}` : undefined,
         from: { name: WORKSHOP.name },
         ...confirmTrustFields(trustBase(), p.id),
@@ -880,6 +980,8 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
     },
     async postConfirm(t, body) {
       const s = store();
+      const given = money.moneyForToken(t);
+      if (given) return money.decideMoney(given.id, body.decision, "link", body.note) as DecisionResult;
       const weighingId = s.confirmTokens[t];
       if (!weighingId) throw new ApiError(401, "LINK_INVALID", "This link is not valid");
       const lot = s.lots.find((l) => l.id === s.weighings.find((w) => w.id === weighingId)?.lotId);
@@ -888,13 +990,24 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
     },
     async benchConfirm(body) {
       const s = store();
+      if (body.moneyId) {
+        const e = money.listMoney().find((x) => x.id === body.moneyId);
+        if (!e) throw new ApiError(404, "NOT_FOUND", "Money entry not found");
+        if (e.partyId !== body.partyId) throw new ApiError(400, "WRONG_PERSON", "This entry is for someone else");
+        if (body.pin !== SAMPLE_PIN) throw new ApiError(401, "BAD_PIN", "Wrong PIN");
+        return money.decideMoney(e.id, body.decision ?? "ok", "bench");
+      }
+      if (body.numberChangeId) {
+        const c = money.benchNumber(party(s, body.partyId), body.numberChangeId, body.decision ?? "ok", body.pin === SAMPLE_PIN);
+        return { id: c.id, status: c.status };
+      }
       const w = s.weighings.find((x) => x.id === body.weighingId);
       const lot = w && s.lots.find((l) => l.id === w.lotId);
       if (!w || !lot) throw new ApiError(404, "NOT_FOUND", "Weighing not found");
       if (lot.karigarId !== body.partyId) throw new ApiError(400, "WRONG_PERSON", "This weighing is for someone else");
       if (body.pin !== SAMPLE_PIN) throw new ApiError(401, "BAD_PIN", "Wrong PIN");
       assertCanConfirm(trustBase(), lot.karigarId);
-      return decide(s, body.weighingId, body.decision ?? "ok", "bench");
+      return decide(s, w.id, body.decision ?? "ok", "bench");
     },
     async benchWaiting(workshopId) {
       const s = store();
@@ -922,12 +1035,15 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
       if (!partyId) throw new ApiError(401, "LINK_INVALID", "This link is not valid");
       const p = party(s, partyId);
       const balance = balanceOf(s, partyId);
+      const silver = hasSilver(s, partyId) ? balanceOf(s, partyId, "silver") : null;
       const account: Account = {
-        party: { ...p, ...trustPartyFields(trustBase(), p), balance },
+        party: { ...p, ...trustPartyFields(trustBase(), p), balance, silver },
         balance,
+        silver,
         lots: s.lots.filter((l) => l.karigarId === partyId).map((l) => toLot(s, l)),
         entries: entriesFor(s, partyId),
         settlements: s.settlements[partyId] ?? [],
+        money: money.listMoney({ partyId }),
       };
       return account;
     },
@@ -1064,16 +1180,79 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
 
     async demoReset() {
       reset();
+      money.resetMoney();
       return { workshopId: FAKE_WORKSHOP_ID, simulated: true };
     },
     async demoSession() {
       return { accessToken: FAKE_OWNER_TOKEN, user: OWNER, simulated: true };
     },
     async simulateReply(body) {
+      const note = body.decision === "problem" ? "Simulated: the karigar tapped Problem" : undefined;
+      if (body.moneyId) return money.decideMoney(body.moneyId, body.decision, "demo", note);
       const s = store();
       const lot = s.lots.find((l) => l.id === s.weighings.find((w) => w.id === body.weighingId)?.lotId);
       if (lot) assertCanConfirm(trustBase(), lot.karigarId);
-      return decide(s, body.weighingId, body.decision, "demo", body.decision === "problem" ? "Simulated: the karigar tapped Problem" : undefined);
+      return decide(s, body.weighingId ?? "", body.decision, "demo", note);
+    },
+
+    async recordMoney(body) {
+      requireOwner(token);
+      return money.recordMoney(party(store(), body.partyId), body, "2026-11-30");
+    },
+    async listMoney(query) {
+      requireOwner(token);
+      return money.listMoney(query);
+    },
+    async settlementPreview(partyId) {
+      requireOwner(token);
+      const s = store();
+      const p = party(s, partyId);
+      // Labour on confirmed returns not settled yet, on his terms; then money he signed for, line by line.
+      const locked = lockedFor(s).filter((w) => w.partyId === partyId && !money.moneyStore().settledLots.includes(w.lotId));
+      const lotIds = [...new Set(locked.filter((w) => w.direction === "return" && w.grossMg > 0).map((w) => w.lotId))];
+      const result = settle(
+        lotIds.map((lotId) => {
+          const lot = s.lots.find((l) => l.id === lotId)!;
+          const ws = locked.filter((w) => w.lotId === lotId);
+          return {
+            lotId,
+            ref: lot.ref,
+            item: lot.item,
+            issuedMg: ws.filter((w) => w.direction === "issue").reduce((sum, w) => sum + w.grossMg, 0),
+            pieceMg: ws.filter((w) => w.direction === "return").reduce((sum, w) => sum + w.grossMg, 0),
+            scrapMg: ws.filter((w) => w.direction === "return").reduce((sum, w) => sum + w.scrapMg, 0),
+          };
+        }),
+        { labourPaisePerGram: p.terms.labourPaisePerGram, wastageBp: p.terms.wastageBp, wastageIsWage: false },
+      );
+      const net = money.netFor(partyId, result.labourTotal);
+      const line = (l: { id: string }) => money.moneyLineOf(money.listMoney().find((e) => e.id === l.id)!);
+      return {
+        party: { id: p.id, name: p.name },
+        lines: result.lines.map((l) => ({ ref: l.ref, item: l.item, issued: formatWeight(l.issuedMg), piece: formatWeight(l.pieceMg), scrap: formatWeight(l.scrapMg), labour: formatRupees(l.labour) })),
+        labour: formatRupees(result.labourTotal),
+        labourPaise: result.labourTotal,
+        money: { lines: net.lines.map(line), deductedPaise: net.deductedPaise, deducted: formatRupees(net.deductedPaise), waiting: net.waiting.map(line), disputed: net.disputed.map(line) },
+        netPaise: net.netPaise,
+        net: formatRupees(net.netPaise),
+        saved: formatWeight(result.savedMg),
+        over: formatWeight(result.overMg),
+        wastageIsWage: false,
+      };
+    },
+    async benchMoney(workshopId) {
+      return workshopId === FAKE_WORKSHOP_ID ? money.benchMoney(store().parties) : [];
+    },
+    async proposeNumber(partyId, whatsapp) {
+      requireOwner(token);
+      return money.proposeNumber(party(store(), partyId), whatsapp);
+    },
+    async forceNumber(partyId, reason) {
+      requireOwner(token);
+      return money.forceNumber(party(store(), partyId), reason);
+    },
+    async benchNumbers(workshopId) {
+      return workshopId === FAKE_WORKSHOP_ID ? money.benchNumbers(store().parties) : [];
     },
 
     ...createFakeTrustApi(token, trustBase()),
@@ -1099,5 +1278,66 @@ function trustBase(): TrustBase {
     weighings: () => store().weighings,
     pinOk: (_partyId, pin) => pin === SAMPLE_PIN,
     now: () => nowIso(store()),
+  };
+}
+
+// Touch, stones and silver (appended so the sample workshop shows them in fixtures mode)
+
+function lotTouchBp(lot: LotSeed): number {
+  return lot.touch ? parseTouch(lot.touch) : lot.purityPpt * 10;
+}
+
+function purityText(lot: LotSeed): string {
+  if (lot.metal === "silver") return `silver ${lot.purityPpt}`;
+  return lot.purityPpt === 750 ? "18K" : "22K";
+}
+
+/** Touch, stones, gross, net and fine for a seeded weighing, as the running API sends them. */
+function extrasFor(seedW: WeighingSeed, lot: LotSeed): Pick<Weighing, "touch" | "stones" | "gross" | "net" | "fine"> {
+  const blocked = seedW.status === "blocked";
+  const touchBp = seedW.touch ? parseTouch(seedW.touch) : lotTouchBp(lot);
+  const stoneMg = seedW.stoneCarats ? parseCarats(seedW.stoneCarats) : null;
+  const gross = blocked ? null : parseWeight(seedW.phone);
+  const net = gross == null ? null : seedW.direction === "return" && seedW.kind === "piece" ? gross - (stoneMg ?? 0) : gross;
+  return {
+    touch: { value: formatTouch(touchBp), bp: touchBp, measured: !!seedW.touch, slipUrl: seedW.touch ? `/sample-slip?touch=${encodeURIComponent(formatTouch(touchBp))}` : null },
+    stones: stoneMg == null ? null : { count: seedW.stoneCount ?? null, weight: formatWeight(stoneMg), carats: formatCarats(stoneMg) },
+    gross: gross == null ? null : formatWeight(gross),
+    net: net == null ? null : formatWeight(net),
+    fine: net == null ? null : formatWeight(fineFromTouch(net, touchBp)),
+  };
+}
+
+function hasSilver(s: Store, partyId: string): boolean {
+  return s.lots.some((l) => l.karigarId === partyId && l.metal === "silver");
+}
+
+/** The touch given out on a lot against the lowest touch tested on a returned piece. */
+function touchCheckOf(s: Store, lot: LotSeed): LotDetail["touchCheck"] {
+  const ws = s.weighings.filter((w) => w.lotId === lot.id && w.status !== "blocked" && w.weight);
+  const issued = averageTouch(ws.filter((w) => w.direction === "issue").map((w) => ({ weightMg: parseWeight(w.weight!), touchBp: w.touch?.bp ?? lotTouchBp(lot) })));
+  if (issued == null) return null;
+  const tested = ws.filter((w) => w.direction === "return" && w.kind === "piece" && w.touch?.measured).map((w) => w.touch!.bp);
+  const tolerance = 40;
+  if (!tested.length) return { issued: formatTouch(issued), returned: null, tolerance: formatTouch(tolerance), verdict: null };
+  const lowest = Math.min(...tested);
+  return { issued: formatTouch(issued), returned: formatTouch(lowest), tolerance: formatTouch(tolerance), verdict: judgeTouch(issued, lowest, tolerance) };
+}
+
+function touchAction(): AgentAction {
+  return {
+    id: "act-touch",
+    kind: "alert",
+    lotId: "lot-22",
+    partyId: "k-selvam",
+    title: "Touch short on L-0022: 91.20 back against 91.70 given",
+    body: "Selvam's return tested 91.20, below the 91.70 given out by more than the agreed 0.40. Ask for a second test, or send a sample for melt and fire assay at the centre you both named.",
+    data: { key: "touch:w-141", weighingId: "w-141", issued: "91.70", returned: "91.20", tolerance: "0.40" },
+    status: "pending",
+    model: null,
+    confidence: null,
+    source: "rule",
+    reason: "Touch 91.20 is below the 91.70 given out, by more than the agreed 0.40.",
+    createdAt: at("2026-11-30", "10:41"),
   };
 }

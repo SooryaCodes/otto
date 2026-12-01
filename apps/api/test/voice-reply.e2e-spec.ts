@@ -71,6 +71,9 @@ describe('voice replies and receipts (e2e)', () => {
     // Patching one field leaves the others alone.
     expect(patched.body.language).toBe(original.language);
     expect(patched.body.terms).toEqual(original.terms);
+    // A new number is only proposed: it waits for him to confirm from the old one.
+    expect(patched.body.whatsapp).toBe(original.whatsapp);
+    expect(patched.body.numberChange).toMatchObject({ status: 'pending', from: original.whatsapp, to: '+911000000077' });
     const afterNumber = await outs();
     expect(afterNumber.length - before).toBe(2);
     expect(afterNumber[0]!.body).toContain('****0077');

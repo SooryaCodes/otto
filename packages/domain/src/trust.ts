@@ -3,6 +3,7 @@
  * 18 is issued gold or confirms anything, the privacy notice before a first confirmation, WhatsApp
  * opt-in tied to the number it was given for, and a 90-day clock on every complaint.
  */
+import { sameNumber } from './number-change.js';
 import { NOTICE_VERSION } from './privacy.js';
 import { type IsoDate, addDays, daysBetween } from './planner.js';
 
@@ -11,11 +12,6 @@ export type GuardianStatus = 'pending' | 'confirmed' | 'refused';
 /** Only the digits of a phone number, so "+91 10000 00001" and "911000000001" compare equal. */
 export function digitsOf(phone: string | null | undefined): string {
   return (phone ?? '').replace(/[^0-9]/g, '');
-}
-
-export function sameNumber(a: string | null | undefined, b: string | null | undefined): boolean {
-  const x = digitsOf(a);
-  return x.length > 0 && x === digitsOf(b);
 }
 
 export type GuardianProblem = 'GUARDIAN_NAME_NEEDED' | 'GUARDIAN_NUMBER_NEEDED' | 'GUARDIAN_SAME_NUMBER';

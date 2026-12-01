@@ -32,6 +32,7 @@ import { PartiesModule } from './parties/parties.js';
 import { ReadersModule } from './readers/scale-reader.js';
 import { StorageModule } from './storage/storage.js';
 import { WeighingsModule } from './weighings/weighings.js';
+import { MoneyModule } from './money/money.js';
 import { TrustModule } from './trust/trust.module.js';
 
 const env = loadEnv();
@@ -80,6 +81,7 @@ const env = loadEnv();
     VoiceOrderModule,
     WorkshopModule,
     DemoModule,
+    MoneyModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ErrorFilter },
