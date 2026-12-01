@@ -11,6 +11,7 @@ import {
   hsnFor,
   metalValueAtTouchPaise,
   metalValuePaise,
+  parseRupees,
   purityMark,
   rupeesPlain,
   saleBillPlan,
@@ -232,6 +233,15 @@ describe('labels', () => {
     expect(purityMark('silver', 925)).toBe('Silver 925');
     expect(rupeesPlain(1_841_910)).toBe('18419.10');
     expect(rupeesPlain(-5)).toBe('-0.05');
+  });
+
+  it('reads a rate the owner types, in rupees', () => {
+    expect(parseRupees('11250')).toBe(1_125_000);
+    expect(parseRupees('₹11,250.5')).toBe(1_125_050);
+    expect(parseRupees('150.25')).toBe(15_025);
+    expect(() => parseRupees('11250.555')).toThrow(RangeError);
+    expect(() => parseRupees('abc')).toThrow(RangeError);
+    expect(() => parseRupees('-5')).toThrow(RangeError);
   });
 
   it('carries the BIS line for sale bills', () => {
