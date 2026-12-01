@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ApiProblem } from "@/components/otto/api-problem";
 import { Grams } from "@/components/otto/grams";
+import { MessageMeterCard, VoiceNotes } from "@/components/otto/lot-messages";
 import { Replay } from "@/components/otto/replay";
 import { ScalePhoto } from "@/components/otto/scale-photo";
 import { Simulated } from "@/components/otto/simulated";
@@ -26,6 +27,8 @@ export default async function LotPage({ params }: PageProps<"/lots/[id]">) {
     return <ApiProblem error={res.error} />;
   }
   const [lot, chain] = res.data;
+  // Messages and voice notes: their own call, so the lot still shows if it fails.
+  const messages = await load(() => api.getLotMessages(id));
   const note = [lot.ref, lot.karigar.name, `${karat(lot.purityPpt)} ${lot.metal}`, lot.dueDate ? `due ${formatDay(lot.dueDate)}` : null].filter(Boolean).join(" · ");
 
   return (
@@ -84,7 +87,11 @@ export default async function LotPage({ params }: PageProps<"/lots/[id]">) {
         ) : null}
       </div>
 
+      {messages.ok ? <VoiceNotes notes={messages.data.voiceNotes} /> : null}
+
       <Replay events={chain.events} server={chain.verify} />
+
+      {messages.ok ? <MessageMeterCard meter={messages.data.meter} /> : null}
 
       <a
         href={`/lots/${encodeURIComponent(lot.id)}/evidence`}

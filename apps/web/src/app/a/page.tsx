@@ -1,7 +1,8 @@
-import { Download, Lock } from "lucide-react";
+import { Download, Lock, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { decideSettlement, shareRecord, stopSharing } from "@/app/actions";
+import { ComplaintsPart, GuardianCard, NoticeFirst, WhatsAppPart, accountErrorText, noticeHref } from "@/components/otto/account-trust";
 import { Dual, dualInline } from "@/components/otto/dual";
 import { Grams } from "@/components/otto/grams";
 import { LangSwitcher } from "@/components/otto/lang-switcher";
@@ -10,7 +11,7 @@ import { ScalePhoto } from "@/components/otto/scale-photo";
 import { Status } from "@/components/otto/status";
 import { pickLocale, type Locale } from "@/i18n/locales";
 import { translators, type Translators } from "@/i18n/server";
-import { ApiError, getApi, type AccountEntry, type Consent, type Settlement } from "@/lib/api";
+import { ApiError, getApi, type AccountEntry, type Consent, type Settlement, type ShownText } from "@/lib/api";
 import { formatDate, formatDay, karat } from "@/lib/format";
 import { riskTone, statusTone } from "@/lib/labels";
 import { load } from "@/lib/load";
@@ -47,6 +48,13 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
   const errorCode = typeof sp.error === "string" ? sp.error : null;
   const shares = await load(() => getApi().listConsents(token));
   const origin = await siteOrigin();
+  // Trust batch: the notice, his guardian, WhatsApp opt-in and complaints. Each part hides if its call fails.
+  const [privacyRes, grievancesRes] = await Promise.all([
+    load(() => getApi().getAccountPrivacy(token, locale)),
+    load(() => getApi().listAccountGrievances(token)),
+  ]);
+  const privacy = privacyRes.ok ? privacyRes.data : null;
+  const notice = noticeHref(token, locale);
 
   return (
     <main lang={locale} className="mx-auto w-full max-w-md px-5 pb-16">
@@ -60,7 +68,13 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
       <header className="mt-4">
         <h1 className="title">{account.party.name}</h1>
         <p className="mt-1 text-ink-2">{dualInline(t("title"), gloss("title"))}</p>
+        <a href={notice} className="mt-2 inline-flex min-h-10 items-center gap-1.5 text-[15px] font-medium text-gold-deep hover:underline hover:underline-offset-4">
+          <ShieldCheck className="size-4 shrink-0" aria-hidden /> {tr.notice("link")}
+        </a>
       </header>
+
+      {privacy?.notice.needed ? <NoticeFirst href={notice} tr={tr} /> : null}
+      {privacy?.under18 && privacy.guardian ? <GuardianCard guardian={privacy.guardian} tr={tr} /> : null}
 
       <section aria-label={t("goldWithMe")} className="mt-6 rounded-[20px] bg-gold-wash p-5">
         <p className="text-ink-2">
@@ -86,7 +100,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
         </dl>
       </section>
 
-      {errorCode ? <p className="mt-4 rounded-[14px] bg-bad/10 p-4 text-bad">{c("tryAgain")}</p> : null}
+      {errorCode ? <p className="mt-4 rounded-[14px] bg-bad/10 p-4 text-bad">{accountErrorText(errorCode, tr)}</p> : null}
 
       {waiting.length > 0 ? (
         <Section id="waiting" title={t("settlementStatus.pending")}>
@@ -141,7 +155,12 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
         </Section>
       ) : null}
 
-      <MyRecord token={token} locale={locale} shares={shares.ok ? shares.data : []} origin={origin} t={t} gloss={gloss} />
+      <MyRecord token={token} locale={locale} shares={shares.ok ? shares.data : []} origin={origin} t={t} gloss={gloss} words={privacy?.share ?? null} />
+
+      {privacy ? <WhatsAppPart token={token} locale={locale} whatsapp={privacy.whatsapp} tr={tr} /> : null}
+      {grievancesRes.ok ? (
+        <ComplaintsPart token={token} locale={locale} grievances={grievancesRes.data} days={privacy?.grievanceDays ?? 90} sent={sp.sent === "complaint"} tr={tr} />
+      ) : null}
     </main>
   );
 }
@@ -165,6 +184,7 @@ function MyRecord({
   origin,
   t,
   gloss,
+  words,
 }: {
   token: string;
   locale: Locale;
@@ -172,6 +192,8 @@ function MyRecord({
   origin: string;
   t: T;
   gloss: (key: Parameters<T>[0]) => string | null;
+  /** The share words from the API, shown exactly and sent back with the grant. */
+  words: ShownText | null;
 }) {
   const active = shares.filter((s) => s.status === "active");
   const earlier = shares.filter((s) => s.status !== "active");
@@ -251,6 +273,16 @@ function MyRecord({
               ))}
             </div>
           </fieldset>
+          {words ? (
+            <>
+              <p lang={words.lang} className="rounded-[14px] bg-surface-2 p-4 text-[15px] leading-relaxed">
+                {words.text}
+              </p>
+              <input type="hidden" name="textLang" value={words.lang} />
+              <input type="hidden" name="textVersion" value={words.version} />
+              <input type="hidden" name="textSha256" value={words.sha256} />
+            </>
+          ) : null}
           <button className="min-h-14 w-full rounded-full bg-ink px-5 py-3 text-lg font-semibold text-ground active:translate-y-px">
             {t("record.send")}
           </button>
