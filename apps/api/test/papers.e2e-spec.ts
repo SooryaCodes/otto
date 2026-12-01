@@ -118,7 +118,7 @@ describe('papers: HUIDs, e-way check, evidence and CA exports (e2e)', () => {
     it('lists the sample HUIDs from the receipt on lot L3', async () => {
       const res = await http.get('/v1/lots/lot_demo_3/huids').set(auth).expect(200);
       expect(res.body.map((h: { huid: string }) => h.huid)).toEqual(['A1B2C3', 'D4E5F6', 'G7H8J9', 'K1L2M3']);
-      expect(res.body[0]).toMatchObject({ status: 'in_stock', purity: '22K 916', weight: '14.320', centre: 'Sample Hallmarking Centre', next: ['sold', 'melted'] });
+      expect(res.body[0]).toMatchObject({ status: 'in_stock', purity: '22K 916', weight: '14.320', centre: 'City Hallmarking Centre', next: ['sold', 'melted'] });
       expect(res.body[0].receiptSha256).toMatch(/^[0-9a-f]{64}$/);
     });
 
@@ -188,17 +188,47 @@ describe('papers: HUIDs, e-way check, evidence and CA exports (e2e)', () => {
     });
   });
 
-  describe('hallmarking trips', () => {
-    it('counts an open trip as entrusted for hallmarking until it is back', async () => {
-      const trip = await http.post('/v1/papers/hallmarking').set(auth).send({ lotId: 'lot_demo_1', centre: 'Sample Hallmarking Centre', pieces: 1, weight: '61.800' }).expect(201);
-      expect(trip.body).toMatchObject({ status: 'sent', sent: '61.800', eway: { level: 'below' } });
-      const out = (await http.get('/v1/papers/holdings').set(auth).expect(200)).body.lines[0];
-      expect(out.entrustedHallmarking).toBe('61.800');
-      await http.post(`/v1/papers/hallmarking/${trip.body.id}/back`).set(auth).send({ weight: '61.900' }).expect(400);
-      const back = await http.post(`/v1/papers/hallmarking/${trip.body.id}/back`).set(auth).send({ weight: '61.795' }).expect(201);
-      expect(back.body).toMatchObject({ status: 'back', kept: '0.005' });
-      await http.post(`/v1/papers/hallmarking/${trip.body.id}/back`).set(auth).send({ weight: '61.795' }).expect(400);
+  describe('one hallmarking trip: times and grams', () => {
+    const trips = '/v1/hallmarking/trips';
+
+    it('keeps the grams on the Planner trip, counted as entrusted until they are weighed back', async () => {
+      const trip = await http.post(trips).set(auth).send({ lotId: 'lot_demo_1', centre: 'Test Assay Centre', pieces: 1, weight: '61.800', challanNumber: 'SGW/HM/0002' }).expect(201);
+      expect(trip.body).toMatchObject({ status: 'sent', sent: '61.800', back: null, purity: '22K 916', receivedAt: null, challanNumber: 'SGW/HM/0002', eway: { level: 'below', warn: false } });
+      expect((await http.get('/v1/papers/holdings').set(auth).expect(200)).body.lines[0].entrustedHallmarking).toBe('61.800');
+
+      const noWeight = await http.post(`${trips}/${trip.body.id}/received`).set(auth).send({}).expect(400);
+      expect(noWeight.body.error.code).toBe('WEIGHT_BACK_NEEDED');
+      const tooMuch = await http.post(`${trips}/${trip.body.id}/received`).set(auth).send({ weight: '61.900' }).expect(400);
+      expect(tooMuch.body.error.code).toBe('BACK_EXCEEDS_SENT');
+      const back = await http.post(`${trips}/${trip.body.id}/received`).set(auth).send({ weight: '61.795' }).expect(201);
+      expect(back.body).toMatchObject({ status: 'back', sent: '61.800', back: '61.795', kept: '0.005' });
+      expect(back.body.turnaroundMinutes).toBeGreaterThanOrEqual(0);
+      expect((await http.post(`${trips}/${trip.body.id}/received`).set(auth).send({ weight: '61.795' }).expect(400)).body.error.code).toBe('ALREADY_BACK');
+      expect((await http.get('/v1/papers/holdings').set(auth).expect(200)).body.lines[0].entrustedHallmarking).toBe('0.000');
+
+      const ev = (await http.get('/v1/lots/lot_demo_1/events').set(auth).expect(200)).body.events as { type: string; payload: { data: Record<string, unknown> } }[];
+      expect(ev.find((e) => e.type === 'hallmark.sent')!.payload.data).toMatchObject({ weight: '61.800', metal: 'gold', purityPpt: 916, ewayLevel: 'below' });
+      expect(ev.find((e) => e.type === 'hallmark.received')!.payload.data).toMatchObject({ back: '61.795', kept: '0.005' });
       expect((await verify()).ok).toBe(true);
+    });
+
+    it('answers with the e-way warning for a trip at ₹10 lakh, and needs a purity for loose pieces', async () => {
+      await http.post(trips).set(auth).send({ centre: 'Test Assay Centre', pieces: 30, weight: '100.000' }).expect(400);
+      const big = await http.post(trips).set(auth).send({ centre: 'Test Assay Centre', pieces: 30, weight: '100.000', metal: 'gold', purityPpt: 916 }).expect(201);
+      expect(big.body.eway).toMatchObject({ level: 'required', warn: true });
+      expect(big.body.eway.partA.fields.find((f: { code: string }) => f.code === 'A.9').value).toBe('0 Others: hallmarking');
+      await http.post(`${trips}/${big.body.id}/received`).set(auth).send({ weight: '100.000' }).expect(201);
+      // An earlier trip entered from its receipts: both weights at once, and never more back than sent.
+      const sentAt = new Date(Date.now() - 50 * 3_600_000).toISOString();
+      const receivedAt = new Date(Date.now() - 20 * 3_600_000).toISOString();
+      await http.post(trips).set(auth).send({ centre: 'Test Assay Centre', pieces: 2, weight: '20.000', purityPpt: 916, sentAt, receivedAt }).expect(400);
+      await http.post(trips).set(auth).send({ centre: 'Test Assay Centre', pieces: 2, weight: '20.000', purityPpt: 916, sentAt, receivedAt, weightBack: '20.100' }).expect(400);
+      const old = await http.post(trips).set(auth).send({ centre: 'Test Assay Centre', pieces: 2, weight: '20.000', purityPpt: 916, sentAt, receivedAt, weightBack: '20.000' }).expect(201);
+      expect(old.body).toMatchObject({ status: 'back', kept: '0.000' });
+    });
+
+    it('has one set of routes: the old papers route is gone', async () => {
+      await http.post('/v1/papers/hallmarking').set(auth).send({ centre: 'X', pieces: 1, weight: '1.000' }).expect(404);
     });
   });
 
