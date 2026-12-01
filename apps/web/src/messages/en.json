@@ -50,6 +50,7 @@
     "returned": "Returned by me (pure)",
     "openLots": "Open lots",
     "noOpenLots": "No open lots.",
+    "nothingWaiting": "Nothing needs your OK right now.",
     "settlements": "Settlements",
     "settlementCheck": "Check it, then say OK.",
     "youReceive": "You receive",
@@ -152,5 +153,25 @@
       "kundan": "Kundan",
       "enamel": "Enamel"
     }
+  },
+  "art": {
+    "heroScale": "Hands laying a gold chain on a scale while a phone photographs it",
+    "bench": "A goldsmith's bench with a blowpipe, gold wire and a touchstone",
+    "scaleRest": "A balance scale at rest with an empty pan",
+    "pouches": "Small cloth pouches of gold, tied with thread",
+    "handover": "One hand passing a packet of gold to another",
+    "slips": "Blank slips under a brass weight, with a gold seal",
+    "stools": "Two empty stools at a goldsmith's bench",
+    "chai": "A glass of chai on the bench, the tools laid down",
+    "bead": "A single gold bead on its own",
+    "touchstone": "A touchstone with gold streaks beside a ring"
+  },
+  "oops": {
+    "notFoundTitle": "This page is not here",
+    "notFoundBody": "The link may be old or not complete.",
+    "errorTitle": "Something went wrong",
+    "errorBody": "This page did not load. Try again in a moment.",
+    "retry": "Try again",
+    "home": "Back to Otto"
   }
 }
