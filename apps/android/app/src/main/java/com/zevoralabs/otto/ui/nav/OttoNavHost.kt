@@ -39,6 +39,7 @@ import com.zevoralabs.otto.ui.lots.LotDetailScreen
 import com.zevoralabs.otto.ui.lots.LotsScreen
 import com.zevoralabs.otto.ui.lots.NewLotScreen
 import com.zevoralabs.otto.ui.needsyou.NeedsYouScreen
+import com.zevoralabs.otto.ui.papers.HuidEntryScreen
 import com.zevoralabs.otto.ui.parties.AddPartyScreen
 import com.zevoralabs.otto.ui.parties.PartiesScreen
 import com.zevoralabs.otto.ui.settings.SettingsScreen
@@ -116,7 +117,11 @@ fun OttoNavHost(container: AppContainer) {
                         lotId = route.id,
                         onBack = { nav.popBackStack() },
                         onWeigh = { nav.navigate(WeighRoute(route.id)) },
+                        onAddHuid = { nav.navigate(HuidEntryRoute(route.id)) },
                     )
+                }
+                composable<HuidEntryRoute> { entry ->
+                    HuidEntryScreen(lotId = entry.toRoute<HuidEntryRoute>().lotId, onDone = { nav.popBackStack() })
                 }
                 composable<WeighRoute> { entry ->
                     val route = entry.toRoute<WeighRoute>()
