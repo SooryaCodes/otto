@@ -54,6 +54,8 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
   const openLots = account.lots.filter((l) => l.status === "open");
   const waiting = account.settlements.filter((s) => s.status === "pending");
   const settled = account.settlements.filter((s) => s.status !== "pending");
+  // Nothing waits for his OK: no settlement, no weighing and no money.
+  const allClear = waiting.length === 0 && !account.entries.some((e) => e.status === "pending") && !account.money?.some((e) => e.status === "pending");
   const errorCode = typeof sp.error === "string" ? sp.error : null;
   const shares = await load(() => getApi().listConsents(token));
   const origin = await siteOrigin();
@@ -130,11 +132,11 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
             ))}
           </ul>
         </Section>
-      ) : (
+      ) : allClear ? (
         <EmptyState art="chai" compact className="mt-8">
           {t("nothingWaiting")}
         </EmptyState>
-      )}
+      ) : null}
 
       <Section id="lots" title={t("openLots")}>
         {openLots.length === 0 ? (
