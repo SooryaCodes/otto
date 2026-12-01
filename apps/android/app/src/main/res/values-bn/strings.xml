@@ -251,4 +251,49 @@
     <string name="weigh_sending">দুটি রিডিং যাচাই হচ্ছে…</string>
     <string name="weigh_title">ওজন করুন</string>
     <string name="why">কেন?</string>
+    <!-- Trust: draft, needs native-speaker review -->
+    <string name="party_under18">18 বছরের কম</string>
+    <string name="party_under18_note">আগে অভিভাবকের সম্মতি লাগবে।</string>
+    <string name="party_under18_lang">18 বছরের কম · %1$s</string>
+    <string name="guardian_title">অভিভাবক</string>
+    <string name="guardian_name">অভিভাবকের নাম</string>
+    <string name="guardian_whatsapp">অভিভাবকের WhatsApp নম্বর</string>
+    <string name="guardian_number_needed">অভিভাবকের নম্বর দিন, যেমন %1$s</string>
+    <string name="guardian_same_number">এই মানুষের নয়, অভিভাবকের নিজের নম্বর দিন।</string>
+    <string name="guardian_status_pending">অভিভাবকের অপেক্ষা</string>
+    <string name="guardian_status_confirmed">অভিভাবক রাজি</string>
+    <string name="guardian_status_refused">অভিভাবক রাজি নন</string>
+    <string name="guardian_asked_title">অভিভাবককে জিজ্ঞেস করা হয়েছে</string>
+    <string name="guardian_asked_body">অভিভাবক %1$s-কে জিজ্ঞেস করা হয়েছে। %1$s রাজি না হওয়া পর্যন্ত %2$s-কে কিছু দেওয়া যাবে না।</string>
+    <string name="optin_title">WhatsApp মেসেজ</string>
+    <string name="optin_person">WhatsApp মেসেজে রাজি</string>
+    <string name="optin_guardian">অভিভাবক WhatsApp মেসেজে রাজি</string>
+    <string name="optin_words_label">আগে এই কথাগুলো তাঁকে পড়ে শোনান</string>
+    <string name="optin_words_loading">কথাগুলো আনা হচ্ছে…</string>
+    <string name="optin_words_failed">কথাগুলো পাওয়া যায়নি। সেভ করার আগে আবার চেষ্টা করুন।</string>
+    <string name="optin_how">তিনি কীভাবে রাজি হলেন?</string>
+    <string name="optin_how_guardian">অভিভাবক কীভাবে রাজি হলেন?</string>
+    <string name="optin_in_person">সামনাসামনি</string>
+    <string name="optin_paper">সই করা কাগজে</string>
+    <string name="complaints_title">অভিযোগ</string>
+    <string name="complaints_empty">কোনো খোলা অভিযোগ নেই।</string>
+    <string name="complaint_via_link">লিঙ্কে</string>
+    <string name="complaint_via_whatsapp">WhatsApp-এ</string>
+    <string name="complaint_via_voice">ভয়েস নোটে</string>
+    <string name="complaint_via_in_person">সামনাসামনি</string>
+    <string name="complaint_answer_by">%1$s-এর মধ্যে উত্তর দিন</string>
+    <plurals name="complaint_days_left">
+        <item quantity="one">%1$s দিন বাকি</item>
+        <item quantity="other">%1$s দিন বাকি</item>
+    </plurals>
+    <plurals name="complaint_days_late">
+        <item quantity="one">%1$s দিন দেরি</item>
+        <item quantity="other">%1$s দিন দেরি</item>
+    </plurals>
+    <string name="complaint_answer">উত্তর দিন</string>
+    <string name="complaint_answer_title">%1$s-কে উত্তর</string>
+    <string name="complaint_answer_label">আপনার উত্তর</string>
+    <string name="complaint_answer_send">উত্তর পাঠান</string>
+    <string name="complaint_answer_short">2 থেকে 1000 অক্ষর লিখুন।</string>
+    <string name="complaint_answered">%1$s-কে উত্তর দেওয়া হয়েছে।</string>
 </resources>

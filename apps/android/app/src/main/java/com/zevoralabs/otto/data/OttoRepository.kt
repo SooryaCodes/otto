@@ -10,6 +10,10 @@ import com.zevoralabs.otto.data.local.QueueState
 import com.zevoralabs.otto.data.local.QueuedWeighing
 import com.zevoralabs.otto.data.model.AgentAction
 import com.zevoralabs.otto.data.model.Board
+import com.zevoralabs.otto.data.model.Grievance
+import com.zevoralabs.otto.data.model.GrievanceState
+import com.zevoralabs.otto.data.model.OwnerGrievance
+import com.zevoralabs.otto.data.model.ShownText
 import com.zevoralabs.otto.data.model.Lot
 import com.zevoralabs.otto.data.model.LotEvents
 import com.zevoralabs.otto.data.model.NewLot
@@ -258,6 +262,18 @@ class OttoRepository(
         )
         SendOutcome.Sent(api().postWeighing(data, photo.readBytes()))
     }
+
+    // Trust: opt-in words and complaints
+
+    /** The exact WhatsApp opt-in words in [lang], as the API would record them. Online only. */
+    suspend fun optInWords(lang: String): ShownText = withContext(Dispatchers.IO) { api().optInWords(lang) }
+
+    /** Open complaints, newest first (cached, so they still show offline). */
+    suspend fun openGrievances(): Loaded<List<OwnerGrievance>> =
+        cached("grievances:open", ListSerializer(Grievance.serializer())) { api().grievances(GrievanceState.OPEN) }
+
+    suspend fun answerGrievance(id: String, answer: String): OwnerGrievance =
+        withContext(Dispatchers.IO) { api().answerGrievance(id, answer.trim()) }
 
     private fun decodeWeighing(text: String): Weighing = json.decodeFromString(Weighing.serializer(), text)
 

@@ -257,4 +257,49 @@
     <string name="weigh_sending">Checking the two readings…</string>
     <string name="weigh_title">Weigh</string>
     <string name="why">Why?</string>
+    <!-- Trust: under 18 and guardian, WhatsApp opt-in, complaints -->
+    <string name="party_under18">Under 18</string>
+    <string name="party_under18_note">Their guardian must say OK first.</string>
+    <string name="party_under18_lang">Under 18 · %1$s</string>
+    <string name="guardian_title">Guardian</string>
+    <string name="guardian_name">Guardian\'s name</string>
+    <string name="guardian_whatsapp">Guardian\'s WhatsApp number</string>
+    <string name="guardian_number_needed">Enter the guardian\'s number, like %1$s</string>
+    <string name="guardian_same_number">Use the guardian\'s own number, not this person\'s.</string>
+    <string name="guardian_status_pending">Waiting for guardian</string>
+    <string name="guardian_status_confirmed">Guardian OK</string>
+    <string name="guardian_status_refused">Guardian said no</string>
+    <string name="guardian_asked_title">Guardian asked</string>
+    <string name="guardian_asked_body">%1$s, the guardian, has been asked. Nothing can be given to %2$s until %1$s says OK.</string>
+    <string name="optin_title">WhatsApp messages</string>
+    <string name="optin_person">Agreed to WhatsApp messages</string>
+    <string name="optin_guardian">Guardian agreed to WhatsApp messages</string>
+    <string name="optin_words_label">Read these words to them first</string>
+    <string name="optin_words_loading">Getting the words…</string>
+    <string name="optin_words_failed">Could not get the words. Try again before you save.</string>
+    <string name="optin_how">How did they agree?</string>
+    <string name="optin_how_guardian">How did the guardian agree?</string>
+    <string name="optin_in_person">In person</string>
+    <string name="optin_paper">On a signed paper</string>
+    <string name="complaints_title">Complaints</string>
+    <string name="complaints_empty">No open complaints.</string>
+    <string name="complaint_via_link">By link</string>
+    <string name="complaint_via_whatsapp">On WhatsApp</string>
+    <string name="complaint_via_voice">By voice note</string>
+    <string name="complaint_via_in_person">In person</string>
+    <string name="complaint_answer_by">Answer by %1$s</string>
+    <plurals name="complaint_days_left">
+        <item quantity="one">%1$s day left</item>
+        <item quantity="other">%1$s days left</item>
+    </plurals>
+    <plurals name="complaint_days_late">
+        <item quantity="one">%1$s day late</item>
+        <item quantity="other">%1$s days late</item>
+    </plurals>
+    <string name="complaint_answer">Answer</string>
+    <string name="complaint_answer_title">Answer %1$s</string>
+    <string name="complaint_answer_label">Your answer</string>
+    <string name="complaint_answer_send">Send answer</string>
+    <string name="complaint_answer_short">Write 2 to 1000 characters.</string>
+    <string name="complaint_answered">Answered %1$s.</string>
 </resources>

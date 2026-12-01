@@ -1,6 +1,9 @@
 package com.zevoralabs.otto.data.api
 
 import com.zevoralabs.otto.data.model.AgentAction
+import com.zevoralabs.otto.data.model.AnswerRequest
+import com.zevoralabs.otto.data.model.OwnerGrievance
+import com.zevoralabs.otto.data.model.ShownText
 import com.zevoralabs.otto.data.model.ApproveRequest
 import com.zevoralabs.otto.data.model.Board
 import com.zevoralabs.otto.data.model.LoginRequest
@@ -92,4 +95,15 @@ interface OttoService {
 
     @POST("agent/actions/{id}/reject")
     suspend fun rejectAction(@Path("id") id: String, @Body body: RejectRequest): AgentAction
+
+    // Trust
+
+    @GET("whatsapp/opt-in-words")
+    suspend fun optInWords(@Query("lang") lang: String): ShownText
+
+    @GET("grievances")
+    suspend fun grievances(@Query("status") status: String?): List<OwnerGrievance>
+
+    @POST("grievances/{id}/answer")
+    suspend fun answerGrievance(@Path("id") id: String, @Body body: AnswerRequest): OwnerGrievance
 }

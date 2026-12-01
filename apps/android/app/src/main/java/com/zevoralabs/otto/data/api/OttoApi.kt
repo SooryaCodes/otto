@@ -2,6 +2,9 @@ package com.zevoralabs.otto.data.api
 
 import com.zevoralabs.otto.data.model.AgentAction
 import com.zevoralabs.otto.data.model.Board
+import com.zevoralabs.otto.data.model.GrievanceState
+import com.zevoralabs.otto.data.model.OwnerGrievance
+import com.zevoralabs.otto.data.model.ShownText
 import com.zevoralabs.otto.data.model.LoginResponse
 import com.zevoralabs.otto.data.model.Lot
 import com.zevoralabs.otto.data.model.LotEvents
@@ -61,6 +64,17 @@ interface OttoApi {
     suspend fun agentActions(status: String? = "pending"): List<AgentAction>
     suspend fun approveAction(id: String, editedText: String? = null): AgentAction
     suspend fun rejectAction(id: String, reason: String? = null): AgentAction
+
+    // Trust
+
+    /** GET /whatsapp/opt-in-words?lang=: the words to show before recording an opt-in in person. */
+    suspend fun optInWords(lang: String): ShownText
+
+    /** GET /grievances?status=open|answered: complaints, newest first, with who raised them. */
+    suspend fun grievances(status: String? = GrievanceState.OPEN): List<OwnerGrievance>
+
+    /** POST /grievances/:id/answer with 2 to 1000 characters. Stops the clock. */
+    suspend fun answerGrievance(id: String, answer: String): OwnerGrievance
 }
 
 /** The server answered with an error body `{ error: { code, message } }` or an unusable response. */

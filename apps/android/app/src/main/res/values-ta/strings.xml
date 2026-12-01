@@ -251,4 +251,49 @@
     <string name="weigh_sending">இரண்டு அளவீடுகளும் சரிபார்க்கப்படுகின்றன…</string>
     <string name="weigh_title">எடை போடு</string>
     <string name="why">ஏன்?</string>
+    <!-- Trust: draft, needs native-speaker review -->
+    <string name="party_under18">18 வயதுக்குக் கீழ்</string>
+    <string name="party_under18_note">முதலில் பாதுகாவலர் சம்மதிக்க வேண்டும்.</string>
+    <string name="party_under18_lang">18 வயதுக்குக் கீழ் · %1$s</string>
+    <string name="guardian_title">பாதுகாவலர்</string>
+    <string name="guardian_name">பாதுகாவலர் பெயர்</string>
+    <string name="guardian_whatsapp">பாதுகாவலரின் WhatsApp எண்</string>
+    <string name="guardian_number_needed">பாதுகாவலரின் எண்ணை உள்ளிடவும், எ.கா. %1$s</string>
+    <string name="guardian_same_number">இவரின் எண் அல்ல, பாதுகாவலரின் சொந்த எண்ணை உள்ளிடவும்.</string>
+    <string name="guardian_status_pending">பாதுகாவலருக்காக காத்திருக்கிறது</string>
+    <string name="guardian_status_confirmed">பாதுகாவலர் சம்மதித்தார்</string>
+    <string name="guardian_status_refused">பாதுகாவலர் மறுத்தார்</string>
+    <string name="guardian_asked_title">பாதுகாவலரிடம் கேட்கப்பட்டது</string>
+    <string name="guardian_asked_body">பாதுகாவலர் %1$s-இடம் கேட்கப்பட்டுள்ளது. %1$s சம்மதிக்கும் வரை %2$s-க்கு எதுவும் கொடுக்க முடியாது.</string>
+    <string name="optin_title">WhatsApp செய்திகள்</string>
+    <string name="optin_person">WhatsApp செய்திகளுக்கு சம்மதித்தார்</string>
+    <string name="optin_guardian">பாதுகாவலர் WhatsApp செய்திகளுக்கு சம்மதித்தார்</string>
+    <string name="optin_words_label">முதலில் இந்த வார்த்தைகளை அவருக்குப் படித்துக் காட்டவும்</string>
+    <string name="optin_words_loading">வார்த்தைகள் வருகின்றன…</string>
+    <string name="optin_words_failed">வார்த்தைகள் கிடைக்கவில்லை. சேமிக்கும் முன் மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="optin_how">அவர் எப்படி சம்மதித்தார்?</string>
+    <string name="optin_how_guardian">பாதுகாவலர் எப்படி சம்மதித்தார்?</string>
+    <string name="optin_in_person">நேரில்</string>
+    <string name="optin_paper">கையெழுத்திட்ட காகிதத்தில்</string>
+    <string name="complaints_title">புகார்கள்</string>
+    <string name="complaints_empty">திறந்த புகார்கள் இல்லை.</string>
+    <string name="complaint_via_link">இணைப்பு மூலம்</string>
+    <string name="complaint_via_whatsapp">WhatsApp-இல்</string>
+    <string name="complaint_via_voice">குரல் செய்தி மூலம்</string>
+    <string name="complaint_via_in_person">நேரில்</string>
+    <string name="complaint_answer_by">%1$s-க்குள் பதில் சொல்லவும்</string>
+    <plurals name="complaint_days_left">
+        <item quantity="one">%1$s நாள் உள்ளது</item>
+        <item quantity="other">%1$s நாட்கள் உள்ளன</item>
+    </plurals>
+    <plurals name="complaint_days_late">
+        <item quantity="one">%1$s நாள் தாமதம்</item>
+        <item quantity="other">%1$s நாட்கள் தாமதம்</item>
+    </plurals>
+    <string name="complaint_answer">பதில்</string>
+    <string name="complaint_answer_title">%1$s-க்கு பதில்</string>
+    <string name="complaint_answer_label">உங்கள் பதில்</string>
+    <string name="complaint_answer_send">பதில் அனுப்பு</string>
+    <string name="complaint_answer_short">2 முதல் 1000 எழுத்துகள் எழுதவும்.</string>
+    <string name="complaint_answered">%1$s-க்கு பதில் அளிக்கப்பட்டது.</string>
 </resources>

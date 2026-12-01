@@ -251,4 +251,49 @@
     <string name="weigh_sending">രണ്ട് വായനകളും പരിശോധിക്കുന്നു…</string>
     <string name="weigh_title">തൂക്കുക</string>
     <string name="why">എന്തുകൊണ്ട്?</string>
+    <!-- Trust: draft, needs native-speaker review -->
+    <string name="party_under18">18 വയസ്സിൽ താഴെ</string>
+    <string name="party_under18_note">ആദ്യം രക്ഷിതാവ് സമ്മതിക്കണം.</string>
+    <string name="party_under18_lang">18 വയസ്സിൽ താഴെ · %1$s</string>
+    <string name="guardian_title">രക്ഷിതാവ്</string>
+    <string name="guardian_name">രക്ഷിതാവിന്റെ പേര്</string>
+    <string name="guardian_whatsapp">രക്ഷിതാവിന്റെ WhatsApp നമ്പർ</string>
+    <string name="guardian_number_needed">രക്ഷിതാവിന്റെ നമ്പർ നൽകുക, ഉദാ: %1$s</string>
+    <string name="guardian_same_number">ഈ ആളുടെ നമ്പറല്ല, രക്ഷിതാവിന്റെ സ്വന്തം നമ്പർ നൽകുക.</string>
+    <string name="guardian_status_pending">രക്ഷിതാവിനെ കാത്തിരിക്കുന്നു</string>
+    <string name="guardian_status_confirmed">രക്ഷിതാവ് സമ്മതിച്ചു</string>
+    <string name="guardian_status_refused">രക്ഷിതാവ് സമ്മതിച്ചില്ല</string>
+    <string name="guardian_asked_title">രക്ഷിതാവിനോട് ചോദിച്ചു</string>
+    <string name="guardian_asked_body">രക്ഷിതാവായ %1$s-നോട് ചോദിച്ചിട്ടുണ്ട്. %1$s സമ്മതിക്കുന്നത് വരെ %2$s-ന് ഒന്നും കൊടുക്കാൻ കഴിയില്ല.</string>
+    <string name="optin_title">WhatsApp മെസേജുകൾ</string>
+    <string name="optin_person">WhatsApp മെസേജുകൾക്ക് സമ്മതിച്ചു</string>
+    <string name="optin_guardian">രക്ഷിതാവ് WhatsApp മെസേജുകൾക്ക് സമ്മതിച്ചു</string>
+    <string name="optin_words_label">ആദ്യം ഈ വാക്കുകൾ അവരെ വായിച്ചു കേൾപ്പിക്കുക</string>
+    <string name="optin_words_loading">വാക്കുകൾ എടുക്കുന്നു…</string>
+    <string name="optin_words_failed">വാക്കുകൾ കിട്ടിയില്ല. സേവ് ചെയ്യുന്നതിന് മുമ്പ് വീണ്ടും ശ്രമിക്കുക.</string>
+    <string name="optin_how">അവർ എങ്ങനെ സമ്മതിച്ചു?</string>
+    <string name="optin_how_guardian">രക്ഷിതാവ് എങ്ങനെ സമ്മതിച്ചു?</string>
+    <string name="optin_in_person">നേരിട്ട്</string>
+    <string name="optin_paper">ഒപ്പിട്ട കടലാസിൽ</string>
+    <string name="complaints_title">പരാതികൾ</string>
+    <string name="complaints_empty">തുറന്ന പരാതികളൊന്നുമില്ല.</string>
+    <string name="complaint_via_link">ലിങ്ക് വഴി</string>
+    <string name="complaint_via_whatsapp">WhatsApp-ൽ</string>
+    <string name="complaint_via_voice">വോയ്സ് നോട്ട് വഴി</string>
+    <string name="complaint_via_in_person">നേരിട്ട്</string>
+    <string name="complaint_answer_by">%1$s-നകം മറുപടി നൽകണം</string>
+    <plurals name="complaint_days_left">
+        <item quantity="one">%1$s ദിവസം ബാക്കി</item>
+        <item quantity="other">%1$s ദിവസം ബാക്കി</item>
+    </plurals>
+    <plurals name="complaint_days_late">
+        <item quantity="one">%1$s ദിവസം വൈകി</item>
+        <item quantity="other">%1$s ദിവസം വൈകി</item>
+    </plurals>
+    <string name="complaint_answer">മറുപടി</string>
+    <string name="complaint_answer_title">%1$s-ന് മറുപടി</string>
+    <string name="complaint_answer_label">നിങ്ങളുടെ മറുപടി</string>
+    <string name="complaint_answer_send">മറുപടി അയക്കുക</string>
+    <string name="complaint_answer_short">2 മുതൽ 1000 വരെ അക്ഷരങ്ങൾ എഴുതുക.</string>
+    <string name="complaint_answered">%1$s-ന് മറുപടി നൽകി.</string>
 </resources>
