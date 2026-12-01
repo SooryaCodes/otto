@@ -40,6 +40,8 @@ const createSchema = z.object({
   whatsapp: z.string().regex(/^\+?[0-9 ]{8,16}$/).nullable().default(null),
   benchPin: z.string().regex(/^[0-9]{4}$/).optional(),
   terms: termsSchema.default(termsSchema.parse({})),
+  /** Receipts after a lock also as a voice note in his language. */
+  voiceReceipts: z.boolean().default(false),
 });
 // Not createSchema.partial(): Zod 4 still applies defaults inside partial(), which would reset a
 // person's language, number and terms whenever one field is patched.
@@ -64,6 +66,7 @@ const patchSchema = z.object({
     })
     .partial()
     .optional(),
+  voiceReceipts: z.boolean().optional(),
 });
 const listQuery = z.object({ type: z.enum(['karigar', 'shop', 'specialist']).optional() });
 const numberSchema = z.object({ whatsapp: z.string().regex(/^\+?[0-9 ]{8,16}$/).nullable() });
@@ -83,6 +86,7 @@ export function partyView(p: PartyRow, balance?: BalanceMg, silver?: BalanceMg) 
     language: p.language,
     whatsapp: p.whatsapp,
     hasBenchPin: p.benchPinHash != null,
+    voiceReceipts: p.voiceReceipts,
     terms: {
       wastageBp: p.wastageBp,
       labourPaisePerGram: p.labourPaisePerGram,
@@ -148,6 +152,7 @@ export class PartiesService {
           language: input.language,
           whatsapp: input.whatsapp,
           benchPinHash: input.benchPin ? await argon2.hash(input.benchPin) : null,
+          voiceReceipts: input.voiceReceipts,
           ...input.terms,
         })
         .returning();
@@ -172,6 +177,7 @@ export class PartiesService {
     if (input.language) values.language = input.language;
     if (input.benchPin) values.benchPinHash = await argon2.hash(input.benchPin);
     if (input.terms) Object.assign(values, input.terms);
+    if (input.voiceReceipts !== undefined) values.voiceReceipts = input.voiceReceipts;
 
     const changes: Record<string, { from: unknown; to: unknown }> = {};
     for (const [key, to] of Object.entries(values)) {

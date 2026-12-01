@@ -17,5 +17,6 @@ describe('loadEnv', () => {
   it('requires the keys of every real driver it switches on', () => {
     expect(() => loadEnv({ ...base, VISION_DRIVER: 'openai' })).toThrow(/OPENAI_API_KEY is required/);
     expect(() => loadEnv({ ...base, MESSAGING_DRIVER: 'whatsapp' })).toThrow(/WHATSAPP_TOKEN is required/);
+    expect(() => loadEnv({ ...base, TTS_DRIVER: 'sarvam' })).toThrow(/SARVAM_API_KEY is required when TTS_DRIVER=sarvam/);
   });
 });

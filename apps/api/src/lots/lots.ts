@@ -1,6 +1,5 @@
-import { createHash } from 'node:crypto';
 import { Body, Controller, Get, Inject, Injectable, Module, Param, Post, Query, Res } from '@nestjs/common';
-import { type IsoDate, type RiskLevel, canonicalJson, formatTouch, formatWeight, judgeLoss, parseTouch, planBack, riskFor, wastageFor } from '@otto/domain';
+import { type AwayPeriod, type IsoDate, type RiskLevel, daysBetween, formatTouch, formatWeight, judgeLoss, parseTouch, planBack, riskFor, wastageFor } from '@otto/domain';
 import type { Response } from 'express';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
@@ -10,7 +9,9 @@ import { newId } from '../common/ids.js';
 import { DB, type Db } from '../db/db.module.js';
 import { confirmations, lots, orderLines, orders, parties, weighings } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
+import { PlannerModule, PlannerService } from '../planner/planner.service.js';
 import { FILE_STORE, type FileStore } from '../storage/storage.js';
+import { lotEvidenceFile } from './evidence-record.js';
 import { lockedWeighings, lossView, lotLoss, lotTouchBp } from './ledger-read.js';
 import { touchCheck, weighingExtras } from '../touch/touch-views.js';
 
@@ -53,6 +54,7 @@ export class LotsService {
     @Inject(DB) private readonly db: Db,
     private readonly events: EventsService,
     @Inject(FILE_STORE) private readonly files: FileStore,
+    private readonly planner: PlannerService,
   ) {}
 
   async createOrder(user: AuthUser, input: z.infer<typeof createOrderSchema>) {
@@ -72,6 +74,8 @@ export class LotsService {
   }
 
   async create(user: AuthUser, input: z.infer<typeof createLotSchema>) {
+    // Hallmarking days come from the usual centre's measured turnaround once it has three trips.
+    const { settings, hallmark } = await this.planner.settingsFor(user.workshopId);
     return this.db.transaction(async (tx) => {
       const [karigar] = await tx.select().from(parties).where(and(eq(parties.id, input.karigarId), eq(parties.workshopId, user.workshopId)));
       if (!karigar || karigar.type === 'shop') throw new AppError('BAD_KARIGAR', 'Choose a karigar or specialist for the lot');
@@ -81,7 +85,8 @@ export class LotsService {
         if (!order) throw notFound('Order');
         occasion = order.occasionDate;
       }
-      const due = input.dueDate ?? (occasion ? planBack(occasion).dueFromKarigar : null);
+      const due = input.dueDate ?? (occasion ? planBack(occasion, settings).dueFromKarigar : null);
+      const workDays = due ? Math.max(0, daysBetween(todayIst(), due)) : null;
       const count = await tx.$count(lots, eq(lots.workshopId, user.workshopId));
       const id = newId('lot');
       const ref = `L${count + 1}`;
@@ -98,12 +103,12 @@ export class LotsService {
       const terms = { wastageBp: wastageFor(karigar, input.itemType), labourPaisePerGram: karigar.labourPaisePerGram, creditTouchBp: karigar.creditTouchBp };
       const [row] = await tx
         .insert(lots)
-        .values({ id, workshopId: user.workshopId, orderId: input.orderId ?? null, karigarId: input.karigarId, ref, item: input.item, metal: input.metal, purityPpt: input.purityPpt, occasionDate: occasion, dueDate: due, ...terms, itemType: input.itemType, touchBp })
+        .values({ id, workshopId: user.workshopId, orderId: input.orderId ?? null, karigarId: input.karigarId, ref, item: input.item, metal: input.metal, purityPpt: input.purityPpt, occasionDate: occasion, dueDate: due, workDays, ...terms, itemType: input.itemType, touchBp })
         .returning();
       await this.events.append(tx, user.workshopId, {
         type: 'lot.opened',
         lotId: id,
-        data: { ref, karigarId: input.karigarId, item: input.item, metal: input.metal, purityPpt: input.purityPpt, itemType: input.itemType, touch: formatTouch(touchBp), occasionDate: occasion, dueDate: due, terms, by: user.id },
+        data: { ref, karigarId: input.karigarId, item: input.item, metal: input.metal, purityPpt: input.purityPpt, itemType: input.itemType, touch: formatTouch(touchBp), occasionDate: occasion, dueDate: due, workDays, hallmark: input.dueDate || !occasion ? null : { days: hallmark.days, source: hallmark.source, centre: hallmark.centre }, terms, by: user.id },
       });
       return this.view(row!, karigar.name, [], terms.wastageBp);
     });
@@ -121,7 +126,8 @@ export class LotsService {
       .where(and(...conds))
       .orderBy(asc(lots.dueDate), desc(lots.createdAt));
     const locked = await lockedWeighings(this.db, workshopId, { lotIds: rows.map((r) => r.lot.id) });
-    const views = rows.map((r) => this.view(r.lot, r.karigarName, locked.filter((w) => w.lotId === r.lot.id), r.lot.wastageBp ?? allowed.get(r.lot.karigarId)));
+    const away = await this.planner.confirmedAway(workshopId, [...new Set(rows.filter((r) => r.lot.status === 'open').map((r) => r.lot.karigarId))]);
+    const views = rows.map((r) => this.view(r.lot, r.karigarName, locked.filter((w) => w.lotId === r.lot.id), r.lot.wastageBp ?? allowed.get(r.lot.karigarId), away.get(r.lot.karigarId)));
     const order: Record<RiskLevel, number> = { late: 0, watch: 1, on_track: 2 };
     return views.sort((a, b) => order[a.risk] - order[b.risk]);
   }
@@ -152,17 +158,22 @@ export class LotsService {
         ...weighingExtras(w, lotTouch, w.slipKey ? await this.files.url(w.slipKey) : null),
       })),
     );
+    const { settings, hallmark } = await this.planner.settingsFor(workshopId, id);
+    const away = await this.planner.confirmedAway(workshopId, [r.lot.karigarId]);
     return {
-      ...this.view(r.lot, r.karigar.name, locked, r.lot.wastageBp ?? r.karigar.wastageBp),
-      plan: r.lot.occasionDate ? planBack(r.lot.occasionDate) : null,
+      ...this.view(r.lot, r.karigar.name, locked, r.lot.wastageBp ?? r.karigar.wastageBp, away.get(r.lot.karigarId)),
+      // Hallmarking days are the centre's measured turnaround once it has three trips, else the fixed allowance.
+      plan: r.lot.occasionDate ? { ...planBack(r.lot.occasionDate, settings), hallmark } : null,
       weighings: ws,
       /** The touch given out against the lowest touch tested on a returned piece, with the agreed tolerance. */
       touchCheck: touchCheck(rows, lotTouch, r.karigar.touchToleranceBp),
     };
   }
 
-  view(lot: LotRow, karigarName: string, locked: Awaited<ReturnType<typeof lockedWeighings>>, allowedBp?: number) {
+  view(lot: LotRow, karigarName: string, locked: Awaited<ReturnType<typeof lockedWeighings>>, allowedBp?: number, away?: AwayPeriod[]) {
     const loss = lotLoss(locked);
+    // Confirmed away days that push the work past its due date make the lot late before the date comes.
+    const impact = this.planner.impact(lot, away, lot.reportedDone || loss.pieceMg > 0);
     return {
       id: lot.id,
       ref: lot.ref,
@@ -189,7 +200,9 @@ export class LotsService {
       stones: loss.stoneMg === 0 && lot.itemType === 'plain' ? null : { gross: formatWeight(loss.grossMg), stones: formatWeight(loss.stoneMg), net: formatWeight(loss.pieceMg) },
       /** Fine metal, each weighing at its own touch. */
       fine: { issued: formatWeight(loss.issuedFineMg), returned: formatWeight(loss.returnedFineMg), out: formatWeight(loss.lossFineMg) },
-      risk: lot.status === 'closed' || !lot.dueDate ? ('on_track' as RiskLevel) : riskFor(lot.dueDate, todayIst(), lot.reportedDone || loss.pieceMg > 0),
+      risk: lot.status === 'closed' || !lot.dueDate ? ('on_track' as RiskLevel) : impact ? ('late' as RiskLevel) : riskFor(lot.dueDate, todayIst(), lot.reportedDone || loss.pieceMg > 0),
+      /** Set when the karigar's away days push this lot past its due date: only the dates, never why. */
+      away: impact ? { from: impact.away.from, to: impact.away.to, projected: impact.projected, lateByDays: impact.lateByDays } : null,
     };
   }
 
@@ -281,37 +294,9 @@ export class LotsController {
    */
   @Get('lots/:id/evidence')
   async evidence(@CurrentUser() user: AuthUser, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
-    const lot = await this.lotsService.get(user.workshopId, id);
-    const rows = await this.lotsService.weighingFacts(id);
-    const { events, verify } = await this.events.forLot(user.workshopId, id);
-    const chain = await this.events.chain(user.workshopId);
-    const head = chain.at(-1);
-    // Round-trip through JSON so the hashed record is exactly what the file contains.
-    const record = JSON.parse(
-      JSON.stringify({
-        lot: { id: lot.id, ref: lot.ref, item: lot.item, karigar: lot.karigar, purityPpt: lot.purityPpt, status: lot.status, issued: lot.issued, returned: lot.returned, loss: lot.loss, metal: lot.metal, itemType: lot.itemType, touch: lot.touch, stones: lot.stones, fine: lot.fine },
-        weighings: rows,
-        events: events.map((e) => ({ seq: e.seq, prevHash: e.prevHash, hash: e.hash, payload: e.payload })),
-      }),
-    ) as Record<string, unknown>;
-    const recordSha256 = createHash('sha256').update(canonicalJson(record)).digest('hex');
-    res.setHeader('Content-Disposition', `attachment; filename="otto-evidence-${lot.ref}.json"`);
-    return {
-      format: 'otto-evidence/1',
-      generatedAt: new Date().toISOString(),
-      record,
-      integrity: {
-        algorithm: 'SHA-256',
-        recordSha256,
-        howToCheck: 'SHA-256 of the "record" field written as RFC 8785 canonical JSON (sorted keys, no spaces) must equal recordSha256.',
-        eventHashes: 'Each event hash is SHA-256 of canonical JSON {prevHash, seq, payload}; each event carries the hash of the event before it.',
-        photos: 'Each weighing carries the SHA-256 of its scale photo as taken (photoSha256).',
-        workshopChain: { length: chain.length, headSeq: head?.seq ?? 0, headHash: head?.hash ?? null, verify },
-      },
-      producedFrom: 'Otto: entries made in the Otto app or on WhatsApp, stored in a PostgreSQL database on the Otto server, exported by the server.',
-      certificate:
-        'Bharatiya Sakshya Adhiniyam 2023, section 63(4): a certificate for electronic evidence must state the hash value and the algorithm. This file gives both. The certificate itself is signed by the person in charge of the system and an expert; a lawyer should prepare it.',
-    };
+    const file = await lotEvidenceFile(this.lotsService, this.events, user.workshopId, id);
+    res.setHeader('Content-Disposition', `attachment; filename="otto-evidence-${file.record.lot ? (file.record.lot as { ref: string }).ref : id}.json"`);
+    return file;
   }
 
   @Post('lots/:id/close')
@@ -327,5 +312,5 @@ export class LotsController {
   }
 }
 
-@Module({ controllers: [LotsController], providers: [LotsService], exports: [LotsService] })
+@Module({ imports: [PlannerModule], controllers: [LotsController], providers: [LotsService], exports: [LotsService] })
 export class LotsModule {}

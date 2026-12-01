@@ -42,6 +42,7 @@ import com.zevoralabs.otto.data.model.Weighing
 import com.zevoralabs.otto.data.model.WeighingStatus
 import com.zevoralabs.otto.ui.components.Art
 import com.zevoralabs.otto.ui.components.ArtPiece
+import com.zevoralabs.otto.ui.help.HelpButton
 import com.zevoralabs.otto.ui.components.Avatar
 import com.zevoralabs.otto.ui.components.CardHeading
 import com.zevoralabs.otto.ui.components.Chips
@@ -63,6 +64,7 @@ import com.zevoralabs.otto.ui.components.WeighingStatus
 import com.zevoralabs.otto.ui.components.WeighingThumb
 import com.zevoralabs.otto.ui.components.lotTitle
 import com.zevoralabs.otto.ui.nav.LocalContainer
+import com.zevoralabs.otto.ui.papers.EwayWarningStage
 import com.zevoralabs.otto.ui.theme.OttoColors
 import com.zevoralabs.otto.ui.theme.OttoShapes
 import com.zevoralabs.otto.ui.theme.OttoType
@@ -87,6 +89,10 @@ fun WeighScreen(initialLotId: String?, onClose: () -> Unit) {
             CameraStage(vm.reader, stringResource(R.string.touch_slip_title), vm::backToChoose, vm::onSlipCaptured)
         }
         WeighStage.Sending -> SendingStage()
+        is WeighStage.EwayWarning -> {
+            BackHandler(onBack = vm::cancelAfterWarning)
+            EwayWarningStage(stage.result, onSaveAnyway = vm::saveAnyway, onCancel = vm::cancelAfterWarning)
+        }
         is WeighStage.Result -> {
             BackHandler(onBack = onClose)
             ResultStage(vm, stage, onClose)
@@ -98,7 +104,7 @@ fun WeighScreen(initialLotId: String?, onClose: () -> Unit) {
 private fun ChooseStage(vm: WeighViewModel, onClose: () -> Unit) {
     Column(Modifier.fillMaxSize().background(OttoColors.Ground)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            ScreenTitle(stringResource(R.string.weigh_title), onBack = onClose)
+            ScreenTitle(stringResource(R.string.weigh_title), onBack = onClose, action = { HelpButton(R.string.help_weigh) })
             Column(Modifier.padding(horizontal = ScreenPadding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 OttoCard {
                     CardHeading(stringResource(R.string.weigh_choose_step))

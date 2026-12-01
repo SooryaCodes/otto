@@ -31,6 +31,7 @@ import {
   type LockedWeighing,
 } from "@otto/domain";
 import { ApiError, type OttoApi } from "./client";
+import { createPlannerFake, fakeLotAway, fakePlan, fakeVoiceReceipts, resetPlannerFixtures } from "./fixtures-planner";
 import * as money from "./fixtures-money";
 import type {
   Account,
@@ -553,6 +554,19 @@ function seedActions(): AgentAction[] {
       createdAt: at("2026-11-30", "09:45"),
       confidence: 79,
     },
+    {
+      ...base,
+      id: "act-6",
+      kind: "replan",
+      lotId: "lot-22",
+      partyId: "k-selvam",
+      title: "Re-plan L-0022 22K temple chain: Selvam by 27 Dec",
+      body: "நீங்கள் 2026-12-08 முதல் 2026-12-14 வரை வெளியே இருக்கிறீர்கள். 22K temple chain புதிய திட்டம்: 2026-12-27 க்குள் முடிக்கவும். முடியாவிட்டால் பதில் அனுப்பவும்.\n\nYou are away from 8 Dec to 14 Dec. New plan for the temple chain: please finish by 27 Dec.",
+      reason: "Selvam is away 2026-12-08 to 2026-12-14, so the work now finishes about 2026-12-27, 7 days after 2026-12-20.",
+      data: { oldDueDate: "2026-12-20", newDueDate: "2026-12-27", away: { from: "2026-12-08", to: "2026-12-14" }, projected: "2026-12-27", shortByDays: 0, language: "ta", note: "Tamil text is a draft for native-speaker review." },
+      createdAt: at("2026-11-30", "09:50"),
+      confidence: null,
+    },
   ];
 }
 
@@ -642,6 +656,7 @@ function store(): Store {
 
 function reset(): void {
   globalStore.__ottoFakeStore = seed();
+  resetPlannerFixtures();
 }
 
 // Derived views (the fake API's own sums, using @otto/domain)
@@ -686,6 +701,7 @@ function balanceOf(s: Store, partyId: string, metal: "gold" | "silver" = "gold")
 
 function toLot(s: Store, seedLot: LotSeed): Lot {
   const p = party(s, seedLot.karigarId);
+  const away = fakeLotAway({ status: seedLot.status, dueDate: seedLot.dueDate, karigar: { id: p.id, name: p.name } });
   const loss = lotLoss(lockedFor(s).filter((w) => w.lotId === seedLot.id));
   return {
     id: seedLot.id,
@@ -716,7 +732,9 @@ function toLot(s: Store, seedLot: LotSeed): Lot {
             lossBp: loss.lossBp,
             verdict: seedLot.status === "closed" ? judgeLoss(loss, p.terms.wastageBp) : null,
           },
-    risk: seedLot.risk,
+    // Away days that push the work past its due date make it late before the date comes.
+    risk: away ? "late" : seedLot.risk,
+    away,
   };
 }
 
@@ -724,7 +742,7 @@ function toLotDetail(s: Store, seedLot: LotSeed): LotDetail {
   return {
     ...toLot(s, seedLot),
     weighings: s.weighings.filter((w) => w.lotId === seedLot.id),
-    plan: seedLot.plan,
+    plan: fakePlan(seedLot.id, seedLot.plan),
     touchCheck: touchCheckOf(s, seedLot),
   };
 }
@@ -840,8 +858,18 @@ function requireOwner(token: string | null | undefined): void {
 
 export function createFakeApi(options: { token?: string | null } = {}): OttoApi {
   const token = options.token ?? null;
+  const planner = createPlannerFake({
+    token,
+    accountParty: (t) => store().accountTokens[t] ?? null,
+    openLots: (partyId) => store().lots.filter((l) => l.karigarId === partyId && l.status === "open").map((l) => ({ id: l.id, ref: l.ref, item: l.item, dueDate: l.dueDate })),
+    lot: (id) => {
+      const l = store().lots.find((x) => x.id === id);
+      return l ? { id: l.id, ref: l.ref, item: l.item } : null;
+    },
+  });
 
   return {
+    ...planner,
     async login(phone, password) {
       if (!phone.trim() || !password.trim()) throw new ApiError(400, "BAD_REQUEST", "Phone and password are needed");
       return { accessToken: FAKE_OWNER_TOKEN, user: OWNER };
@@ -854,13 +882,14 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
     async listParties(type) {
       return store()
         .parties.filter((p) => !type || p.type === type)
-        .map((p) => ({ ...p, balance: balanceOf(store(), p.id) }));
+        .map((p) => ({ ...p, balance: balanceOf(store(), p.id), voiceReceipts: fakeVoiceReceipts(p.id) }));
     },
     async getParty(id) {
       const s = store();
       const p = party(s, id);
       return {
         ...p,
+        voiceReceipts: fakeVoiceReceipts(id),
         balance: balanceOf(s, id),
         openLots: s.lots.filter((l) => l.karigarId === id && l.status === "open").map((l) => toLot(s, l)),
         recent: s.weighings.filter((w) => s.lots.find((l) => l.id === w.lotId)?.karigarId === id),
@@ -1000,7 +1029,7 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
       const balance = balanceOf(s, partyId);
       const silver = hasSilver(s, partyId) ? balanceOf(s, partyId, "silver") : null;
       const account: Account = {
-        party: { ...p, balance, silver },
+        party: { ...p, balance, silver, voiceReceipts: fakeVoiceReceipts(partyId) },
         balance,
         silver,
         lots: s.lots.filter((l) => l.karigarId === partyId).map((l) => toLot(s, l)),
@@ -1271,5 +1300,19 @@ function touchAction(): AgentAction {
     source: "rule",
     reason: "Touch 91.20 is below the 91.70 given out, by more than the agreed 0.40.",
     createdAt: at("2026-11-30", "10:41"),
+  };
+}
+
+// Papers (appended): a read-only view of the sample workshop for fixtures-papers.ts.
+
+/** Lots, people, weighings and the locked ledger of the sample store, for the fake papers API. */
+export function papersFixtureView() {
+  const s = store();
+  return {
+    workshopName: WORKSHOP.name,
+    parties: s.parties,
+    lots: s.lots.map((l) => ({ id: l.id, ref: l.ref, item: l.item, karigarId: l.karigarId, metal: l.metal ?? ("gold" as const), purityPpt: l.purityPpt, status: l.status, touchBp: lotTouchBp(l) })),
+    weighings: s.weighings,
+    locked: lockedFor(s),
   };
 }

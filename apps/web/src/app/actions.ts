@@ -203,6 +203,115 @@ export async function stopSharing(t: string, consentId: string, form: FormData):
   redirect(`${withLang(`/a?t=${encodeURIComponent(t)}${failed ? `&error=${failed}` : ""}`, lang)}#record`);
 }
 
+// Karigar: days away and voice receipts, from his own page
+
+function accountBack(t: string, lang: string, extra = ""): string {
+  return `${withLang(`/a?t=${encodeURIComponent(t)}${extra}`, lang)}#away`;
+}
+
+export async function addAwayDays(t: string, form: FormData): Promise<void> {
+  const from = text(form, "from");
+  const to = text(form, "to");
+  const lang = text(form, "lang");
+  let extra = "";
+  try {
+    const res = await getApi().setAway(t, { from, to });
+    if (res.affected.length) extra = `&moved=${res.affected.length}`;
+  } catch (error) {
+    extra = `&awayError=${errorCode(error)}`;
+  }
+  revalidatePath("/a");
+  redirect(accountBack(t, lang, extra));
+}
+
+export async function confirmAwayDays(t: string, id: string, form: FormData): Promise<void> {
+  const lang = text(form, "lang");
+  let extra = "";
+  try {
+    const res = await getApi().confirmAway(t, id);
+    if (res.affected.length) extra = `&moved=${res.affected.length}`;
+  } catch (error) {
+    extra = `&awayError=${errorCode(error)}`;
+  }
+  revalidatePath("/a");
+  redirect(accountBack(t, lang, extra));
+}
+
+export async function takeOffAwayDays(t: string, id: string, form: FormData): Promise<void> {
+  const lang = text(form, "lang");
+  let extra = "";
+  try {
+    await getApi().cancelAway(t, id);
+  } catch (error) {
+    extra = `&awayError=${errorCode(error)}`;
+  }
+  revalidatePath("/a");
+  redirect(accountBack(t, lang, extra));
+}
+
+export async function setVoiceReceipts(t: string, form: FormData): Promise<void> {
+  const lang = text(form, "lang");
+  let extra = "";
+  try {
+    await getApi().updateAccountSettings(t, { voiceReceipts: text(form, "voiceReceipts") === "on" });
+  } catch (error) {
+    extra = `&error=${errorCode(error)}`;
+  }
+  revalidatePath("/a");
+  redirect(`${withLang(`/a?t=${encodeURIComponent(t)}${extra}`, lang)}#voice`);
+}
+
+// Owner: hallmarking trips
+
+/** The time an owner typed in a datetime-local field, read as India time. */
+function istTime(value: string): string | undefined {
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) ? `${value}:00+05:30` : undefined;
+}
+
+function receiptPhoto(form: FormData): File | null {
+  const photo = form.get("photo");
+  return photo instanceof File && photo.size > 0 ? photo : null;
+}
+
+export async function recordHallmarkTrip(form: FormData): Promise<void> {
+  const back = text(form, "back") || "/hallmarking";
+  const pieces = Number(text(form, "pieces"));
+  const data = {
+    centre: text(form, "centre"),
+    lotId: text(form, "lotId") || undefined,
+    pieces: Number.isInteger(pieces) && pieces > 0 ? pieces : undefined,
+    sentAt: istTime(text(form, "sentAt")),
+  };
+  const body = new FormData();
+  body.set("data", JSON.stringify(data));
+  const photo = receiptPhoto(form);
+  if (photo) body.set("photo", photo, photo.name || "receipt.jpg");
+  let failed: string | null = null;
+  try {
+    await getApi(await getSessionToken()).sendHallmarkTrip(body);
+  } catch (error) {
+    failed = errorCode(error);
+  }
+  revalidatePath("/hallmarking");
+  redirect(failed ? `${back}${back.includes("?") ? "&" : "?"}error=${failed}` : back);
+}
+
+export async function markHallmarkBack(id: string, form: FormData): Promise<void> {
+  const back = text(form, "back") || "/hallmarking";
+  const body = new FormData();
+  body.set("data", JSON.stringify({ receivedAt: istTime(text(form, "receivedAt")) }));
+  const photo = receiptPhoto(form);
+  if (photo) body.set("photo", photo, photo.name || "receipt.jpg");
+  let failed: string | null = null;
+  try {
+    await getApi(await getSessionToken()).receiveHallmarkTrip(id, body);
+  } catch (error) {
+    failed = errorCode(error);
+  }
+  revalidatePath("/hallmarking");
+  redirect(failed ? `${back}${back.includes("?") ? "&" : "?"}error=${failed}` : back);
+}
+
 // Owner: money given to a karigar, and his WhatsApp number
 
 function personPath(partyId: string, query: string, hash: string): string {

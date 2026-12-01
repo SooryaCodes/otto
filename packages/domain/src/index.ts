@@ -10,3 +10,8 @@ export * from './money.js';
 export * from './number-change.js';
 export * from './touch.js';
 export * from './stones.js';
+export * from './away.js';
+export * from './turnaround.js';
+export * from './huid.js';
+export * from './trade-rules.js';
+export * from './exports.js';

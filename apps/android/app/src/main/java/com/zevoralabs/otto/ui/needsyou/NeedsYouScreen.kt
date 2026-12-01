@@ -40,6 +40,7 @@ import com.zevoralabs.otto.R
 import com.zevoralabs.otto.data.OttoRepository
 import com.zevoralabs.otto.data.model.ActionSource
 import com.zevoralabs.otto.data.model.AgentAction
+import com.zevoralabs.otto.ui.help.HelpButton
 import com.zevoralabs.otto.data.model.MoneyEntry
 import com.zevoralabs.otto.ui.parties.MoneyStatusDot
 import com.zevoralabs.otto.ui.parties.moneyKindLabel
@@ -157,6 +158,7 @@ fun NeedsYouScreen(onPerson: (String) -> Unit = {}) {
                     ScreenTitle(
                         stringResource(R.string.otto_title),
                         note = count?.let { stringResource(R.string.otto_subtitle, it.toString()) },
+                        action = { HelpButton(R.string.help_needs_you) },
                     )
                 }
                 when (val s = vm.state) {
