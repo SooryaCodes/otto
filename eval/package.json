@@ -2,6 +2,12 @@
   "name": "@otto/eval",
   "private": true,
   "type": "module",
-  "scripts": { "run": "node run.mjs" },
-  "dependencies": { "@otto/domain": "workspace:*" }
+  "scripts": {
+    "run": "node run.mjs",
+    "replies": "node replies/run.mjs",
+    "replies:holdout": "node replies/run.mjs holdout"
+  },
+  "dependencies": {
+    "@otto/domain": "workspace:*"
+  }
 }
