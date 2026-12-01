@@ -76,10 +76,11 @@ class RetrofitOttoApi(
 
     override suspend fun closeLot(id: String): Lot = call { service.closeLot(id) }
 
-    override suspend fun postWeighing(data: WeighingData, photoJpeg: ByteArray): Weighing = call {
+    override suspend fun postWeighing(data: WeighingData, photoJpeg: ByteArray, slipJpeg: ByteArray?): Weighing = call {
         service.postWeighing(
             WeighingMultipart.dataPart(data, json),
             WeighingMultipart.photoPart(data.clientId, photoJpeg),
+            WeighingMultipart.slipPart(data.clientId, slipJpeg),
         )
     }
 

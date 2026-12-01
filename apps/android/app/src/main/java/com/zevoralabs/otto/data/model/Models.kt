@@ -88,6 +88,8 @@ data class Party(
     val whatsapp: String = "",
     val terms: Terms? = null,
     val balance: Balance? = null,
+    /** Silver account, kept apart from gold. Null when the person has no silver lots. */
+    val silver: Balance? = null,
     /** He asked for receipts as a voice note in his language too. Older servers leave it out. */
     val voiceReceipts: Boolean = false,
 )
@@ -137,6 +139,10 @@ data class NewLot(
     val metal: String,
     val purityPpt: Int,
     val dueDate: String? = null,
+    /** plain, stone_set, kundan or enamel. */
+    val itemType: String = ItemType.PLAIN,
+    /** The touch the metal is given out at, "91.70". Absent: the purity. */
+    val touch: String? = null,
 )
 
 /** Set only once the lot is closed: issued = piece + scrap + loss, worked out by the API. */
@@ -187,6 +193,17 @@ data class Lot(
     val weighings: List<Weighing> = emptyList(),
     /** Present on GET /lots/:id when the lot belongs to an order with an occasion date. */
     val plan: Plan? = null,
+    val itemType: String = ItemType.PLAIN,
+    /** The touch the metal was given out at, "91.70". */
+    val touch: String? = null,
+    /** Touch-based settlement: returned pieces credited at this touch. */
+    val creditTouch: String? = null,
+    /** Returned pieces with stones: gross, stones and net gold, worked out by the API. */
+    val stones: LotStones? = null,
+    /** Fine metal given, back and still out, each weighing at its own touch. */
+    val fine: LotFine? = null,
+    /** GET /lots/:id: touch given out against the lowest touch tested on a returned piece. */
+    val touchCheck: TouchCheck? = null,
     /** Set when the karigar's away days push this lot past its due date. Only dates, never why. */
     val away: LotAway? = null,
 )
@@ -254,6 +271,11 @@ data class WeighingData(
     val photoHash: String,
     val capturedAt: String,
     val clientId: String,
+    /** Touch from the testing slip, "91.70". Omitted when not tested (the lot's touch counts). */
+    val touch: String? = null,
+    /** Stones handed over with the gold, or set in a returned piece. */
+    val stoneCount: Int? = null,
+    val stoneCarats: String? = null,
 )
 
 @Serializable
@@ -303,6 +325,12 @@ data class Weighing(
     val lot: LotRef? = null,
     /** GET /weighings (recent) only: the lot's karigar. */
     val karigar: PartyRef? = null,
+    val touch: TouchInfo? = null,
+    val stones: Stones? = null,
+    /** Gross on the scale; net is the gold in it (a returned piece without its stones); fine at its touch. */
+    val gross: String? = null,
+    val net: String? = null,
+    val fine: String? = null,
 ) {
     val allFindings: List<Finding> get() = check?.findings ?: findings
 
@@ -320,6 +348,8 @@ data class BoardTotals(
     val owedPaise: Long = 0,
     /** Pending Otto AI drafts. */
     val needsYou: Int? = null,
+    /** Fine silver out, never added into [heldFine]. Null when there are no silver lots. */
+    val heldFineSilver: String? = null,
 )
 
 @Serializable
@@ -334,6 +364,7 @@ data class BoardKarigar(
     val risk: String = Risk.ON_TRACK,
     val owedPaise: Long = 0,
     val lossVerdict: String? = null,
+    val heldFineSilver: String? = null,
 )
 
 @Serializable
@@ -387,6 +418,36 @@ data class ApiErrorBody(val error: ApiErrorDetail)
 
 @Serializable
 data class ApiErrorDetail(val code: String, val message: String = "", val details: JsonElement? = null)
+
+// Touch, stones and metals
+
+object ItemType {
+    const val PLAIN = "plain"
+    const val STONE_SET = "stone_set"
+    const val KUNDAN = "kundan"
+    const val ENAMEL = "enamel"
+    val all = listOf(PLAIN, STONE_SET, KUNDAN, ENAMEL)
+
+    /** Work whose returned pieces carry stones, kundan or enamel that are not gold. */
+    fun hasStones(type: String?): Boolean = type != null && type != PLAIN
+}
+
+/** A weighing's touch: "91.70", whether it was tested on this weighing, and the slip photo. */
+@Serializable
+data class TouchInfo(val value: String, val bp: Int = 0, val measured: Boolean = false, val slipUrl: String? = null)
+
+/** Stones on a weighing: count, weight in grams ("1.500") and carats ("7.50"). */
+@Serializable
+data class Stones(val count: Int? = null, val weight: String = "0.000", val carats: String = "0.00")
+
+@Serializable
+data class LotStones(val gross: String, val stones: String, val net: String)
+
+@Serializable
+data class LotFine(val issued: String, val returned: String, val out: String)
+
+@Serializable
+data class TouchCheck(val issued: String, val returned: String? = null, val tolerance: String = "", val verdict: String? = null)
 
 // Planner: away days and hallmarking (API 0008_planner_trips)
 

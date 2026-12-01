@@ -129,7 +129,13 @@ fun LotDetailScreen(lotId: String, onBack: () -> Unit, onWeigh: () -> Unit) {
                     item {
                         ScreenTitle(
                             lotName(lot.ref),
-                            note = listOf(lot.item, lot.karigar.name, metalLabel(lot.metal) + " " + purityLabel(lot.purityPpt)).joinToString(" · "),
+                            note = listOfNotNull(
+                                lot.item,
+                                lot.karigar.name,
+                                metalLabel(lot.metal) + " " + purityLabel(lot.purityPpt),
+                                lot.touch?.let { stringResource(R.string.touch_value, it) },
+                                itemTypeLabel(lot.itemType),
+                            ).joinToString(" · "),
                             onBack = onBack,
                         )
                     }
@@ -219,6 +225,7 @@ private fun WeightsCard(lot: Lot, modifier: Modifier) {
             Spacer(Modifier.height(12.dp))
             Text(stringResource(R.string.lot_so_far, WeightText.format(soFar.piece, ""), WeightText.format(soFar.scrap, "")), style = OttoType.Note)
         }
+        LotTouchAndStones(lot)
     }
 }
 
@@ -230,9 +237,13 @@ private fun StepsCard(lot: Lot, modifier: Modifier) {
         if (lot.weighings.isEmpty()) EmptyState(stringResource(R.string.lot_no_weighings))
         // A simple sequence, oldest first.
         lot.weighings.sortedBy { it.createdAt ?: "" }.forEach { w ->
+            val extra = listOfNotNull(
+                w.touch?.takeIf { it.measured }?.let { stringResource(R.string.touch_value, it.value) },
+                w.net?.takeIf { w.stones != null && w.direction == "return" }?.let { stringResource(R.string.net_value, WeightText.format(it, "")) },
+            )
             WeighingRow(
                 weight = w.weight,
-                note = weighingTitle(w.direction, w.kind, lot.karigar.name) + " · " + Dates.dayTime(w.createdAt),
+                note = (listOf(weighingTitle(w.direction, w.kind, lot.karigar.name)) + extra + Dates.dayTime(w.createdAt)).joinToString(" · "),
                 photoUrl = w.photoUrl,
             ) { WeighingStatus(w.status) }
         }

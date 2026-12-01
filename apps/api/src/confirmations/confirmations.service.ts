@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { balancesByParty, formatWeight } from '@otto/domain';
+import { balancesByParty, formatCarats, formatTouch, formatWeight } from '@otto/domain';
 import { eq } from 'drizzle-orm';
 import { AppError, notFound } from '../common/errors.js';
 import { newId } from '../common/ids.js';
@@ -69,6 +69,10 @@ export class ConfirmationsService {
         purity: purityLabel(lot.purityPpt),
         due: lot.dueDate,
         link: this.links.confirmUrl(token),
+        metal: lot.metal,
+        touch: weighing.touchBp == null ? null : formatTouch(weighing.touchBp),
+        stones: weighing.stoneMg == null && weighing.stoneCount == null ? null : { count: weighing.stoneCount, carats: formatCarats(weighing.stoneMg ?? 0) },
+        net: weighing.direction === 'return' && weighing.kind === 'piece' && (weighing.stoneMg ?? 0) > 0 ? formatWeight(weighing.weightMg - weighing.stoneMg!) : null,
       });
     } catch (error) {
       // The weighing stays pending; the reminder ladder and the link still work.
@@ -99,14 +103,15 @@ export class ConfirmationsService {
     const { weighing, lot, party } = await this.counterparty(weighingId);
     if (party.type !== 'karigar' || weighing.weightMg == null || (weighing.direction !== 'issue' && weighing.direction !== 'return')) return;
     const [ws] = await this.db.select({ name: workshops.name }).from(workshops).where(eq(workshops.id, weighing.workshopId));
-    const held = balancesByParty(await lockedWeighings(this.db, weighing.workshopId, { partyId: party.id })).get(party.id)?.heldFineMg ?? 0;
+    // What he holds in this lot's metal: silver never adds into gold.
+    const held = balancesByParty(await lockedWeighings(this.db, weighing.workshopId, { partyId: party.id }), lot.metal).get(party.id)?.heldFineMg ?? 0;
     const item = weighing.kind === 'scrap' ? `${lot.item} (scrap)` : lot.item;
     const to = { id: party.id, name: party.name, language: party.language, whatsapp: party.whatsapp };
-    const body = receiptText(party.language, formatWeight(weighing.weightMg), item, formatWeight(Math.max(0, held)), ws?.name ?? 'the workshop');
+    const body = receiptText(party.language, formatWeight(weighing.weightMg), item, formatWeight(Math.max(0, held)), ws?.name ?? 'the workshop', lot.metal);
     await this.messenger.sendText(weighing.workshopId, to, body);
     // Only for someone who asked for it: the same receipt read aloud in his language.
     if (party.voiceReceipts && this.messenger.sendVoice) {
-      const spoken = spokenReceiptText(party.language, formatWeight(weighing.weightMg), item, formatWeight(Math.max(0, held)), ws?.name ?? 'the workshop');
+      const spoken = spokenReceiptText(party.language, formatWeight(weighing.weightMg), item, formatWeight(Math.max(0, held)), ws?.name ?? 'the workshop', lot.metal);
       const audio = await this.tts.speak(spoken, party.language, weighing.workshopId);
       if (!audio.body) {
         this.log.warn(`voice receipt for ${weighingId} not made (${audio.provider}); the text receipt went`);
@@ -150,11 +155,13 @@ export class ConfirmationsService {
 
       const [disputed] = await tx.update(weighings).set({ status: 'disputed' }).where(eq(weighings.id, weighingId)).returning();
       const disputeId = newId('dsp');
-      await tx.insert(disputes).values({ id: disputeId, workshopId: w.workshopId, weighingId, openedBy: d.partyId ?? d.userId ?? 'unknown', reason: d.note ?? 'Marked as a problem' });
+      // A problem on a return flagged for touch is a touch dispute: it can go to melt and fire assay.
+      const kind = (w.findings as { code: string }[]).some((f) => f.code === 'TOUCH_BELOW_ISSUE') ? 'touch' : 'weight';
+      await tx.insert(disputes).values({ id: disputeId, workshopId: w.workshopId, weighingId, kind, openedBy: d.partyId ?? d.userId ?? 'unknown', reason: d.note ?? 'Marked as a problem' });
       await this.events.append(tx, w.workshopId, {
         type: 'weighing.disputed',
         lotId: w.lotId,
-        data: { weighingId, disputeId, via: d.via, partyId: d.partyId ?? null, note: d.note ?? null },
+        data: { weighingId, disputeId, kind, via: d.via, partyId: d.partyId ?? null, note: d.note ?? null },
       });
       return disputed!;
     });

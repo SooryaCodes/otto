@@ -12,8 +12,11 @@ import com.zevoralabs.otto.camera.ScaleTextReader
 import com.zevoralabs.otto.data.SubmitResult
 import com.zevoralabs.otto.data.local.QueuedWeighing
 import com.zevoralabs.otto.data.model.Direction
+import com.zevoralabs.otto.data.model.ItemType
 import com.zevoralabs.otto.data.model.Kind
 import com.zevoralabs.otto.data.model.Lot
+import com.zevoralabs.otto.ui.format.Carats
+import com.zevoralabs.otto.ui.format.TouchText
 import com.zevoralabs.otto.ui.components.LoadState
 import com.zevoralabs.otto.ui.components.lotLabelPlain
 import com.zevoralabs.otto.ui.components.load
@@ -48,6 +51,8 @@ class Captured(
 sealed interface WeighStage {
     data object Choose : WeighStage
     data object Camera : WeighStage
+    /** Photographing the touch testing slip. */
+    data object SlipCamera : WeighStage
     data object Sending : WeighStage
     /** Showing the result of the weighing saved under [clientId]. */
     data class Result(val clientId: String, val usedDemoReading: Boolean, val refusedReason: String?) : WeighStage
@@ -66,12 +71,54 @@ class WeighViewModel(private val container: AppContainer, initialLotId: String?)
 
     val selectedLot: Lot? get() = (lots as? LoadState.Ready)?.value?.firstOrNull { it.id == lotId }
 
+    /** Touch typed from the testing slip ("91.70"). Optional: without it the lot's touch counts. */
+    var touchText by mutableStateOf("")
+    /** The slip photo saved on the phone, sent with the weighing. */
+    var slipPath by mutableStateOf<String?>(null)
+        private set
+    var stoneCountText by mutableStateOf("")
+    var stoneCaratsText by mutableStateOf("")
+
+    /** Stones go with gold given out on stone-set work, or with a returned piece. Not with scrap. */
+    val asksStones: Boolean
+        get() = ItemType.hasStones(selectedLot?.itemType) && (step == WeighStep.GIVE || step == WeighStep.TAKE_BACK_PIECE)
+
+    val touchInvalid: Boolean get() = !TouchText.isBlankOrValid(touchText)
+    val caratsInvalid: Boolean get() = asksStones && !Carats.isBlankOrValid(stoneCaratsText)
+    val countInvalid: Boolean get() = asksStones && stoneCountText.isNotBlank() && stoneCountText.trim().toIntOrNull()?.takeIf { it >= 0 } == null
+    /** A slip needs the touch printed on it. */
+    val slipWithoutTouch: Boolean get() = slipPath != null && touchText.isBlank()
+    val canWeigh: Boolean get() = selectedLot != null && !touchInvalid && !caratsInvalid && !countInvalid && !slipWithoutTouch
+
     init {
         viewModelScope.launch { lots = load { repo.lots("open") } }
     }
 
     fun openCamera() {
-        if (lotId != null) stage = WeighStage.Camera
+        if (canWeigh) stage = WeighStage.Camera
+    }
+
+    fun openSlipCamera() {
+        stage = WeighStage.SlipCamera
+    }
+
+    /** Keeps the slip photo as taken; it is hashed by the API when the weighing is sent. */
+    fun onSlipCaptured(frame: Captured) {
+        viewModelScope.launch {
+            val file = File(container.photosDir, "slip-${UUID.randomUUID()}.jpg")
+            withContext(Dispatchers.IO) { file.writeBytes(frame.jpeg) }
+            slipPath = file.absolutePath
+            Log.i(TAG, "Slip photo ${frame.jpeg.size} bytes")
+            stage = WeighStage.Choose
+        }
+    }
+
+    /** Touch, slip and stones belong to one weighing; the next step starts clean. */
+    private fun clearExtras() {
+        touchText = ""
+        slipPath = null
+        stoneCountText = ""
+        stoneCaratsText = ""
     }
 
     fun backToChoose() {
@@ -85,6 +132,7 @@ class WeighViewModel(private val container: AppContainer, initialLotId: String?)
     /** After a piece comes back, the scrap is weighed next (spec: return piece, then scrap). */
     fun weighScrapNext() {
         step = WeighStep.TAKE_BACK_SCRAP
+        clearExtras()
         stage = WeighStage.Camera
     }
 
@@ -119,6 +167,10 @@ class WeighViewModel(private val container: AppContainer, initialLotId: String?)
                 capturedAt = capturedAt,
                 photoPath = photo.absolutePath,
                 createdAtMillis = System.currentTimeMillis(),
+                touch = TouchText.normalize(touchText),
+                slipPath = slipPath,
+                stoneCount = if (asksStones) stoneCountText.trim().toIntOrNull() else null,
+                stoneCarats = if (asksStones) Carats.normalize(stoneCaratsText) else null,
             )
             val result = withContext(Dispatchers.IO) { repo.submitWeighing(item) }
             Log.i(TAG, "Submit result: ${result.javaClass.simpleName}")

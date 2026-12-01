@@ -23,7 +23,9 @@ export class BoardService {
       .where(and(eq(parties.workshopId, workshopId), inArray(parties.type, ['karigar', 'specialist'])))
       .orderBy(parties.name);
     const locked = await lockedWeighings(this.db, workshopId);
+    // Gold and silver are separate accounts: the board's gold figure never includes silver.
     const balances = balancesByParty(locked);
+    const silver = balancesByParty(locked, 'silver');
     const openLots = await this.lotsService.list(workshopId, { status: 'open' });
     const closedViews = await this.lotsService.list(workshopId, { status: 'closed' });
     const closedLots = new Set(closedViews.map((l) => l.id));
@@ -32,23 +34,28 @@ export class BoardService {
     const rows = karigars.map((k) => {
       const mine = openLots.filter((l) => l.karigar.id === k.id);
       // Judge wastage only on closed lots, where the loss is final.
-      const lossAll = lotLoss(locked.filter((w) => w.partyId === k.id && closedLots.has(w.lotId)));
+      const lossAll = lotLoss(locked.filter((w) => w.partyId === k.id && closedLots.has(w.lotId) && (w.metal ?? 'gold') === 'gold'));
       const nextDue = mine.map((l) => l.dueDate).filter((d): d is string => !!d).sort()[0] ?? null;
       const risk = mine.some((l) => l.risk === 'late') ? 'late' : mine.some((l) => l.risk === 'watch') ? 'watch' : 'on_track';
       return {
-        party: partyView(k, balances.get(k.id)),
+        party: partyView(k, balances.get(k.id), silver.get(k.id)),
         heldFine: formatWeight(balances.get(k.id)?.heldFineMg ?? 0),
+        /** Fine silver held, or null when this person has no silver lots. */
+        heldFineSilver: silver.has(k.id) ? formatWeight(silver.get(k.id)!.heldFineMg) : null,
         openLots: mine.length,
         nextDue,
         risk,
-        lossVerdict: lossAll.pieceMg === 0 ? null : judgeLoss(lossAll, agreedBp(closedViews.filter((l) => l.karigar.id === k.id), k.wastageBp)),
+        lossVerdict: lossAll.pieceMg === 0 ? null : judgeLoss(lossAll, agreedBp(closedViews.filter((l) => l.karigar.id === k.id && l.metal === 'gold'), k.wastageBp)),
         owedPaise: 0,
       };
     });
     const heldMg = [...balances.values()].reduce((sum, b) => sum + b.heldFineMg, 0);
+    const silverMg = [...silver.values()].reduce((sum, b) => sum + b.heldFineMg, 0);
     return {
       totals: {
         heldFine: formatWeight(heldMg),
+        /** Fine silver out, kept apart from gold. Null when the workshop has no silver lots. */
+        heldFineSilver: silver.size ? formatWeight(silverMg) : null,
         openLots: openLots.length,
         atRisk: openLots.filter((l) => l.risk !== 'on_track').length,
         owedPaise: 0,

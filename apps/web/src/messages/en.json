@@ -155,6 +155,30 @@
     "samplePin": "Sample PIN for every worker: {pin}",
     "done": "Done"
   },
+  "touch": {
+    "touch": "Touch",
+    "touchValue": "Touch {value}",
+    "fromLot": "touch of the lot",
+    "slip": "Testing slip",
+    "seeSlip": "See testing slip",
+    "gross": "Gross",
+    "stones": "Stones",
+    "stonesCount": "{count} stones",
+    "net": "Net gold",
+    "carats": "{value} ct",
+    "pure": "Pure",
+    "pureSilver": "pure silver",
+    "silver": "Silver",
+    "silverWithMe": "Pure silver with me",
+    "silverGiven": "Given to me (pure silver)",
+    "silverReturned": "Returned by me (pure silver)",
+    "itemType": {
+      "plain": "Plain",
+      "stone_set": "Stone-set",
+      "kundan": "Kundan",
+      "enamel": "Enamel"
+    }
+  },
   "help": {
     "label": "What is this screen?",
     "noVoice": "This device has no voice for this language, so here it is in words.",

@@ -13,6 +13,8 @@ import { MESSENGER, type Messenger } from '../messaging/messenger.js';
 import { numberChangedText, termsChangedText } from '../messaging/texts.js';
 import { lockedWeighings } from '../lots/ledger-read.js';
 
+const wastageByType = z.object({ plain: z.int().min(0).max(5000), stone_set: z.int().min(0).max(5000), kundan: z.int().min(0).max(5000), enamel: z.int().min(0).max(5000) }).partial();
+
 const termsSchema = z.object({
   wastageBp: z.int().min(0).max(2000).default(50),
   labourPaisePerGram: z.int().min(0).default(0),
@@ -22,6 +24,12 @@ const termsSchema = z.object({
   purityPpt: z.int().min(1).max(1000).default(916),
   /** In much of the trade the wastage a karigar saves is his pay. */
   wastageIsWage: z.boolean().default(false),
+  /** How far apart two touch tests may be before a return is flagged, in basis points (40 = 0.40 touch). */
+  touchToleranceBp: z.int().min(0).max(500).default(40),
+  /** Touch-based settlement: credit returned pieces at this touch (9200 = 92.00). Null: at the tested touch. */
+  creditTouchBp: z.int().min(1).max(10_000).nullable().default(null),
+  /** Wastage per item type when it differs from the usual one. */
+  wastageByTypeBp: wastageByType.nullable().default(null),
 });
 
 const createSchema = z.object({
@@ -51,6 +59,9 @@ const patchSchema = z.object({
       scaleGapMg: z.int().min(0).max(5000),
       purityPpt: z.int().min(1).max(1000),
       wastageIsWage: z.boolean(),
+      touchToleranceBp: z.int().min(0).max(500),
+      creditTouchBp: z.int().min(1).max(10_000).nullable(),
+      wastageByTypeBp: wastageByType.nullable(),
     })
     .partial()
     .optional(),
@@ -60,7 +71,11 @@ const listQuery = z.object({ type: z.enum(['karigar', 'shop', 'specialist']).opt
 
 type PartyRow = typeof parties.$inferSelect;
 
-export function partyView(p: PartyRow, balance?: { heldFineMg: number; issuedFineMg: number; returnedFineMg: number }) {
+type BalanceMg = { heldFineMg: number; issuedFineMg: number; returnedFineMg: number };
+const balanceText = (b?: BalanceMg) => ({ heldFine: formatWeight(b?.heldFineMg ?? 0), issuedFine: formatWeight(b?.issuedFineMg ?? 0), returnedFine: formatWeight(b?.returnedFineMg ?? 0) });
+
+/** `balance` is gold only. Silver, where the person has any, is its own account in `silver`. */
+export function partyView(p: PartyRow, balance?: BalanceMg, silver?: BalanceMg) {
   return {
     id: p.id,
     name: p.name,
@@ -77,12 +92,12 @@ export function partyView(p: PartyRow, balance?: { heldFineMg: number; issuedFin
       scaleGapMg: p.scaleGapMg,
       purityPpt: p.purityPpt,
       wastageIsWage: p.wastageIsWage,
+      touchToleranceBp: p.touchToleranceBp,
+      creditTouchBp: p.creditTouchBp,
+      wastageByTypeBp: p.wastageByTypeBp ?? null,
     },
-    balance: {
-      heldFine: formatWeight(balance?.heldFineMg ?? 0),
-      issuedFine: formatWeight(balance?.issuedFineMg ?? 0),
-      returnedFine: formatWeight(balance?.returnedFineMg ?? 0),
-    },
+    balance: balanceText(balance),
+    silver: silver ? balanceText(silver) : null,
   };
 }
 
@@ -99,20 +114,24 @@ export class PartiesService {
   async list(workshopId: string, type?: PartyRow['type']) {
     const where = type ? and(eq(parties.workshopId, workshopId), eq(parties.type, type)) : eq(parties.workshopId, workshopId);
     const rows = await this.db.select().from(parties).where(where).orderBy(parties.name);
-    const balances = balancesByParty(await lockedWeighings(this.db, workshopId));
-    return rows.map((p) => partyView(p, balances.get(p.id)));
+    const locked = await lockedWeighings(this.db, workshopId);
+    const balances = balancesByParty(locked);
+    const silver = balancesByParty(locked, 'silver');
+    return rows.map((p) => partyView(p, balances.get(p.id), silver.get(p.id)));
   }
 
   async get(workshopId: string, id: string) {
     const [p] = await this.db.select().from(parties).where(and(eq(parties.workshopId, workshopId), eq(parties.id, id))).limit(1);
     if (!p) throw notFound('Party');
-    const balances = balancesByParty(await lockedWeighings(this.db, workshopId, { partyId: id }));
+    const locked = await lockedWeighings(this.db, workshopId, { partyId: id });
+    const balances = balancesByParty(locked);
+    const silver = balancesByParty(locked, 'silver');
     const openLots = await this.db
       .select({ id: lots.id, ref: lots.ref, item: lots.item, dueDate: lots.dueDate })
       .from(lots)
       .where(and(eq(lots.karigarId, id), eq(lots.status, 'open')))
       .orderBy(desc(lots.createdAt));
-    return { ...partyView(p, balances.get(id)), openLots };
+    return { ...partyView(p, balances.get(id), silver.get(id)), openLots };
   }
 
   async create(workshopId: string, input: z.infer<typeof createSchema>, by?: string) {
@@ -159,7 +178,7 @@ export class PartiesService {
     for (const [key, to] of Object.entries(values)) {
       if (key === 'benchPinHash') continue;
       const from = before[key as keyof PartyRow];
-      if (from !== to) changes[key] = { from, to };
+      if (JSON.stringify(from ?? null) !== JSON.stringify(to ?? null)) changes[key] = { from, to };
     }
     const pinChanged = values.benchPinHash !== undefined;
 
@@ -191,6 +210,10 @@ export class PartiesService {
     if (changes.paymentDays) lines.push(`payment ${String(changes.paymentDays.from)} → ${String(changes.paymentDays.to)} days`);
     if (changes.scaleGapMg) lines.push(`scale gap ${Number(changes.scaleGapMg.from) / 1000} → ${Number(changes.scaleGapMg.to) / 1000} g`);
     if (changes.purityPpt) lines.push(`purity ${String(changes.purityPpt.from)} → ${String(changes.purityPpt.to)}`);
+    const touch = (bp: unknown) => (bp == null ? 'tested touch' : `${(Number(bp) / 100).toFixed(2)}`);
+    if (changes.touchToleranceBp) lines.push(`touch tolerance ${touch(changes.touchToleranceBp.from)} → ${touch(changes.touchToleranceBp.to)}`);
+    if (changes.creditTouchBp) lines.push(`credited at ${touch(changes.creditTouchBp.from)} → ${touch(changes.creditTouchBp.to)}`);
+    if (changes.wastageByTypeBp) lines.push(`wastage by item type ${JSON.stringify(changes.wastageByTypeBp.from ?? {})} → ${JSON.stringify(changes.wastageByTypeBp.to ?? {})}`);
     if (changes.wastageIsWage) lines.push(`wastage as wage ${changes.wastageIsWage.from ? 'yes' : 'no'} → ${changes.wastageIsWage.to ? 'yes' : 'no'}`);
     if (lines.length && after.whatsapp) await this.messenger.sendText(workshopId, who(after.whatsapp), termsChangedText(after.language, name, lines));
   }

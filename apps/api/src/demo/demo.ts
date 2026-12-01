@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Body, Controller, Get, HttpStatus, Inject, Injectable, Logger, Module, Post } from '@nestjs/common';
-import { addDays, daysBetween, formatWeight, planBack, tripMinutes } from '@otto/domain';
+import { type CheckFinding, addDays, checkWeighing, daysBetween, formatCarats, formatTouch, formatWeight, planBack, tripMinutes } from '@otto/domain';
 import argon2 from 'argon2';
 import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
@@ -16,6 +16,7 @@ import { todayIst } from '../lots/lots.js';
 import { FILE_STORE, type FileStore } from '../storage/storage.js';
 import { LinksService } from '../links/links.js';
 import { WeighingsModule } from '../weighings/weighings.js';
+import { draftTouchAlert } from '../touch/touch-views.js';
 
 export const DEMO_WORKSHOP_ID = 'ws_demo';
 
@@ -48,6 +49,18 @@ function sampleReceipt(centre: string, pieces: number, sentAt: Date): Buffer {
   <rect x="50" y="196" width="160" height="8" rx="4" fill="#E6DFD3"/>
   <rect x="50" y="216" width="180" height="8" rx="4" fill="#E6DFD3"/>
   <text x="50" y="356" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#7A5A16">Sample receipt</text>
+</svg>`);
+}
+
+/** A drawn testing slip, labelled as a sample. */
+function sampleSlip(touch: string): Buffer {
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400" width="300" height="400">
+  <rect width="300" height="400" fill="#FFFFFF"/>
+  <text x="150" y="60" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="18" font-weight="700" fill="#1C140B">Testing slip</text>
+  <text x="30" y="130" font-family="ui-sans-serif, system-ui, sans-serif" font-size="16" fill="#5F574D">Gold (Au)</text>
+  <text x="270" y="130" text-anchor="end" font-family="ui-sans-serif, system-ui, sans-serif" font-size="26" font-weight="700" fill="#1C140B">${touch}</text>
+  <text x="30" y="180" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" fill="#5F574D">Method: XRF, surface</text>
+  <text x="16" y="386" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#7A5A16">Sample slip</text>
 </svg>`);
 }
 
@@ -111,10 +124,11 @@ export class DemoService {
 
     const pin = await argon2.hash('1234');
     const people = [
-      { id: 'pty_demo_ravi', name: 'Ravi', type: 'karigar' as const, language: 'ml' as const, whatsapp: '+911000000001', wastageBp: 50, labourPaisePerGram: 35_000 },
+      { id: 'pty_demo_ravi', name: 'Ravi', type: 'karigar' as const, language: 'ml' as const, whatsapp: '+911000000001', wastageBp: 50, labourPaisePerGram: 35_000, wastageByTypeBp: { stone_set: 150 } },
       { id: 'pty_demo_biswajit', name: 'Biswajit', type: 'karigar' as const, language: 'bn' as const, whatsapp: '+911000000002', wastageBp: 450, labourPaisePerGram: 25_000, wastageIsWage: true },
       { id: 'pty_demo_manoj', name: 'Manoj', type: 'karigar' as const, language: 'ml' as const, whatsapp: '+911000000003', wastageBp: 250, labourPaisePerGram: 20_000 },
       { id: 'pty_demo_shafeeq', name: 'Shafeeq', type: 'specialist' as const, language: 'ml' as const, whatsapp: '+911000000004', wastageBp: 100, labourPaisePerGram: 45_000 },
+      { id: 'pty_demo_selvam', name: 'Selvam', type: 'karigar' as const, language: 'ta' as const, whatsapp: '+911000000006', wastageBp: 200, labourPaisePerGram: 30_000, wastageByTypeBp: { kundan: 300 } },
       { id: 'pty_demo_ruby', name: 'Ruby Jewellers', type: 'shop' as const, language: 'en' as const, whatsapp: '+911000000005', wastageBp: 0, labourPaisePerGram: 35_000 },
     ];
     await tx.insert(s.parties).values(people.map((p) => ({ ...p, workshopId: w, benchPinHash: p.type === 'shop' ? null : pin })));
@@ -125,39 +139,119 @@ export class DemoService {
     await tx.insert(s.orderLines).values({ id: 'oln_demo_1', orderId, item: 'Bridal necklace', qty: 1, unit: 'piece' });
     await this.events.append(tx, w, { type: 'order.created', data: { orderId, shopId: 'pty_demo_ruby', ref: 'RJ-2291', occasionDate: occasion, by: ownerId } });
 
-    const lotsToMake = [
+    interface DemoLot {
+      id: string;
+      ref: string;
+      karigarId: string;
+      item: string;
+      orderId: string | null;
+      occasionDate: string | null;
+      dueDate: string;
+      itemType?: 'plain' | 'stone_set' | 'kundan' | 'enamel';
+      metal?: 'gold' | 'silver';
+      purityPpt?: number;
+      touchBp?: number;
+    }
+    const lotsToMake: DemoLot[] = [
       { id: 'lot_demo_1', ref: 'L1', karigarId: 'pty_demo_biswajit', item: 'Bridal necklace', orderId, occasionDate: occasion, dueDate: planBack(occasion).dueFromKarigar },
-      { id: 'lot_demo_2', ref: 'L2', karigarId: 'pty_demo_ravi', item: 'Stone-set bangles', orderId: null, occasionDate: null, dueDate: addDays(today, 2) },
+      { id: 'lot_demo_2', ref: 'L2', karigarId: 'pty_demo_ravi', item: 'Stone-set bangles', orderId: null, occasionDate: null, dueDate: addDays(today, 2), itemType: 'stone_set' as const },
       { id: 'lot_demo_3', ref: 'L3', karigarId: 'pty_demo_manoj', item: 'Plain bangles', orderId: null, occasionDate: null, dueDate: addDays(today, -1) },
       { id: 'lot_demo_4', ref: 'L4', karigarId: 'pty_demo_shafeeq', item: 'Pendant stone setting', orderId, occasionDate: occasion, dueDate: addDays(today, 9) },
+      // Touch on every weighing, stones, and a silver lot kept apart from gold.
+      { id: 'lot_demo_5', ref: 'L5', karigarId: 'pty_demo_selvam', item: 'Kundan necklace', orderId: null, occasionDate: null, dueDate: addDays(today, 6), itemType: 'kundan' as const },
+      { id: 'lot_demo_6', ref: 'L6', karigarId: 'pty_demo_selvam', item: 'Plain chain', orderId: null, occasionDate: null, dueDate: addDays(today, 4), touchBp: 9170 },
+      { id: 'lot_demo_7', ref: 'L7', karigarId: 'pty_demo_selvam', item: 'Silver anklets', orderId: null, occasionDate: null, dueDate: addDays(today, 12), metal: 'silver' as const, purityPpt: 925 },
     ];
     for (const l of lotsToMake) {
       const k = people.find((p) => p.id === l.karigarId)!;
-      const terms = { wastageBp: k.wastageBp, labourPaisePerGram: k.labourPaisePerGram };
-      await tx.insert(s.lots).values({ ...l, ...terms, workDays: Math.max(0, daysBetween(today, l.dueDate)), workshopId: w, metal: 'gold', purityPpt: 916 });
-      await this.events.append(tx, w, { type: 'lot.opened', lotId: l.id, data: { ref: l.ref, karigarId: l.karigarId, item: l.item, purityPpt: 916, dueDate: l.dueDate, terms, by: ownerId } });
+      const { itemType = 'plain', metal = 'gold', purityPpt = 916, touchBp = purityPpt * 10, ...row } = l;
+      const byType: Partial<Record<string, number>> = ('wastageByTypeBp' in k ? k.wastageByTypeBp : undefined) ?? {};
+      const terms = { wastageBp: byType[itemType] ?? k.wastageBp, labourPaisePerGram: k.labourPaisePerGram, creditTouchBp: null };
+      await tx.insert(s.lots).values({ ...row, ...terms, workDays: Math.max(0, daysBetween(today, l.dueDate)), workshopId: w, metal, purityPpt, itemType, touchBp });
+      await this.events.append(tx, w, { type: 'lot.opened', lotId: l.id, data: { ref: l.ref, karigarId: l.karigarId, item: l.item, metal, purityPpt, itemType, touch: formatTouch(touchBp), dueDate: l.dueDate, terms, by: ownerId } });
     }
 
-    const weigh = async (lotId: string, partyId: string, direction: 'issue' | 'return', kind: 'piece' | 'scrap', mg: number, status: 'locked' | 'pending', n: number) => {
+    type More = { touchBp?: number; stoneCount?: number; stoneMg?: number; slip?: boolean; findings?: CheckFinding[] };
+    const weigh = async (lotId: string, partyId: string, direction: 'issue' | 'return', kind: 'piece' | 'scrap' | 'metal', mg: number, status: 'locked' | 'pending', n: number, more: More = {}) => {
       const id = `wgh_demo_${n}`;
       const text = formatWeight(mg);
       const photoKey = `${w}/photos/${id}.svg`;
       await this.files.put(photoKey, samplePhoto(text), 'image/svg+xml');
       const photoHash = createHash('sha256').update(`${id}`).digest('hex');
-      await tx.insert(s.weighings).values({ id, workshopId: w, lotId, clientId: `demo-${n}`, direction, kind, weightMg: mg, phoneReading: text, cloudReading: text, photoKey, photoHash, capturedAt: new Date(), status, findings: [], createdBy: ownerId, lockedAt: status === 'locked' ? new Date() : null });
+      let slipKey: string | null = null;
+      let slipHash: string | null = null;
+      if (more.slip && more.touchBp != null) {
+        slipKey = `${w}/slips/${id}.svg`;
+        const slip = sampleSlip(formatTouch(more.touchBp));
+        slipHash = createHash('sha256').update(slip).digest('hex');
+        await this.files.put(slipKey, slip, 'image/svg+xml');
+      }
+      const findings = more.findings ?? [];
+      await tx.insert(s.weighings).values({
+        id,
+        workshopId: w,
+        lotId,
+        clientId: `demo-${n}`,
+        direction,
+        kind,
+        weightMg: mg,
+        phoneReading: text,
+        cloudReading: text,
+        photoKey,
+        photoHash,
+        capturedAt: new Date(),
+        status,
+        findings,
+        createdBy: ownerId,
+        lockedAt: status === 'locked' ? new Date() : null,
+        touchBp: more.touchBp ?? null,
+        slipKey,
+        slipHash,
+        stoneCount: more.stoneCount ?? null,
+        stoneMg: more.stoneMg ?? null,
+      });
       await tx.insert(s.confirmations).values({ id: newId('cnf'), weighingId: id, userId: ownerId, side: 'giver', via: 'app', decision: 'ok' });
-      await this.events.append(tx, w, { type: 'weighing.captured', lotId, data: { weighingId: id, direction, kind, weight: text, phoneReading: text, cloudReading: text, cloudModel: 'simulated', cloudSimulated: true, photoHash, findings: [], by: ownerId } });
+      const stones = more.stoneMg == null ? null : { count: more.stoneCount ?? null, weight: formatWeight(more.stoneMg), carats: formatCarats(more.stoneMg) };
+      await this.events.append(tx, w, {
+        type: 'weighing.captured',
+        lotId,
+        data: { weighingId: id, direction, kind, weight: text, phoneReading: text, cloudReading: text, cloudModel: 'simulated', cloudSimulated: true, photoHash, findings: findings.map((f) => f.code), touch: more.touchBp == null ? null : formatTouch(more.touchBp), slipHash, stones, by: ownerId },
+      });
       if (status === 'locked') {
         await tx.insert(s.confirmations).values({ id: newId('cnf'), weighingId: id, partyId, side: 'receiver', via: 'demo', decision: 'ok' });
         await this.events.append(tx, w, { type: 'weighing.locked', lotId, data: { weighingId: id, weight: text, via: 'demo', partyId } });
       }
     };
     await weigh('lot_demo_1', 'pty_demo_biswajit', 'issue', 'piece', 62_000, 'locked', 1);
-    await weigh('lot_demo_2', 'pty_demo_ravi', 'issue', 'piece', 50_120, 'locked', 2);
+    // Stone-set bangles: 24 stones, 7.50 ct, handed over with the gold.
+    await weigh('lot_demo_2', 'pty_demo_ravi', 'issue', 'piece', 50_120, 'locked', 2, { stoneCount: 24, stoneMg: 1_500 });
     await weigh('lot_demo_3', 'pty_demo_manoj', 'issue', 'piece', 59_082, 'locked', 3);
     await weigh('lot_demo_3', 'pty_demo_manoj', 'return', 'piece', 57_300, 'locked', 4);
     await weigh('lot_demo_3', 'pty_demo_manoj', 'return', 'scrap', 1_420, 'locked', 5);
     await weigh('lot_demo_4', 'pty_demo_shafeeq', 'issue', 'piece', 4_000, 'pending', 6);
+    // Kundan necklace: 36 stones, 30.00 ct, given with 40 g of gold; back at 45.400 g gross, 39.400 g net.
+    await weigh('lot_demo_5', 'pty_demo_selvam', 'issue', 'metal', 40_000, 'locked', 7, { touchBp: 9160, stoneCount: 36, stoneMg: 6_000, slip: true });
+    await weigh('lot_demo_5', 'pty_demo_selvam', 'return', 'piece', 45_400, 'locked', 8, { touchBp: 9160, stoneCount: 36, stoneMg: 6_000, slip: true });
+    // Plain chain given at 91.70, back tested at 91.20: below the 0.40 tolerance, so flagged.
+    await weigh('lot_demo_6', 'pty_demo_selvam', 'issue', 'metal', 30_000, 'locked', 9, { touchBp: 9170, slip: true });
+    const flagged = checkWeighing(
+      { direction: 'return', phoneReading: '29.700', cloudReading: '29.700', photoHash: 'demo', capturedAt: new Date() },
+      { now: new Date(), isPhotoSeen: () => false, touch: { issueBp: 9170, returnBp: 9120, toleranceBp: 40 } },
+    ).findings;
+    await weigh('lot_demo_6', 'pty_demo_selvam', 'return', 'piece', 29_700, 'pending', 10, { touchBp: 9120, slip: true, findings: flagged });
+    await draftTouchAlert(tx, this.events, w, {
+      weighingId: 'wgh_demo_10',
+      lotId: 'lot_demo_6',
+      lotRef: 'L6',
+      partyId: 'pty_demo_selvam',
+      partyName: 'Selvam',
+      finding: flagged[0]!,
+      issued: '91.70',
+      returned: '91.20',
+      tolerance: '0.40',
+    });
+    // Silver is its own account: 250 g of 92.50 silver never adds into gold.
+    await weigh('lot_demo_7', 'pty_demo_selvam', 'issue', 'metal', 250_000, 'locked', 11, { touchBp: 9250 });
     await tx.update(s.lots).set({ status: 'closed', closedAt: new Date() }).where(eq(s.lots.id, 'lot_demo_3'));
     await this.events.append(tx, w, { type: 'lot.closed', lotId: 'lot_demo_3', data: { issued: '59.082', piece: '57.300', scrap: '1.420', loss: '0.362', lossBp: 61, by: 'otto' } });
     await this.seedPlanner(tx, today, ownerId);

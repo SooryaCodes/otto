@@ -82,7 +82,7 @@ interface OttoService {
     /** multipart: `data` (JSON) first so the server has it before the file, then `photo` (JPEG). */
     @Multipart
     @POST("weighings")
-    suspend fun postWeighing(@Part data: MultipartBody.Part, @Part photo: MultipartBody.Part): Weighing
+    suspend fun postWeighing(@Part data: MultipartBody.Part, @Part photo: MultipartBody.Part, @Part slip: MultipartBody.Part? = null): Weighing
 
     @GET("weighings/{id}")
     suspend fun weighing(@Path("id") id: String): Weighing

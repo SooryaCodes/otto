@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Body, Controller, Get, Inject, Injectable, Module, Param, Post, Query, Res } from '@nestjs/common';
-import { type AwayPeriod, type IsoDate, type RiskLevel, canonicalJson, daysBetween, formatWeight, judgeLoss, planBack, riskFor } from '@otto/domain';
+import { type AwayPeriod, type IsoDate, type RiskLevel, canonicalJson, daysBetween, formatTouch, formatWeight, judgeLoss, parseTouch, planBack, riskFor, wastageFor } from '@otto/domain';
 import type { Response } from 'express';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
@@ -12,7 +12,8 @@ import { confirmations, lots, orderLines, orders, parties, weighings } from '../
 import { EventsService } from '../events/events.service.js';
 import { PlannerModule, PlannerService } from '../planner/planner.service.js';
 import { FILE_STORE, type FileStore } from '../storage/storage.js';
-import { lockedWeighings, lossView, lotLoss } from './ledger-read.js';
+import { lockedWeighings, lossView, lotLoss, lotTouchBp } from './ledger-read.js';
+import { touchCheck, weighingExtras } from '../touch/touch-views.js';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -33,6 +34,10 @@ const createLotSchema = z.object({
   purityPpt: z.int().min(1).max(1000).default(916),
   occasionDate: isoDate.optional(),
   dueDate: isoDate.optional(),
+  /** Plain work, or work whose pieces come back with stones, kundan or enamel in them. */
+  itemType: z.enum(['plain', 'stone_set', 'kundan', 'enamel']).default('plain'),
+  /** The touch the metal is given out at, as the trade writes it: "91.70". Absent: the purity. */
+  touch: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/).optional(),
 });
 
 const listSchema = z.object({ status: z.enum(['open', 'closed']).optional(), karigarId: z.string().optional() });
@@ -85,14 +90,27 @@ export class LotsService {
       const count = await tx.$count(lots, eq(lots.workshopId, user.workshopId));
       const id = newId('lot');
       const ref = `L${count + 1}`;
+      let touchBp = input.purityPpt * 10;
+      if (input.touch) {
+        try {
+          touchBp = parseTouch(input.touch);
+        } catch {
+          throw new AppError('BAD_TOUCH', 'Touch must be above 0 and at most 100, like 91.70');
+        }
+      }
+      // The terms agreed today travel with the lot, so a later change to the person's terms does not reach back.
+      // Wastage can differ by item type; the one that applied is the one the lot keeps.
+      const terms = { wastageBp: wastageFor(karigar, input.itemType), labourPaisePerGram: karigar.labourPaisePerGram, creditTouchBp: karigar.creditTouchBp };
       const [row] = await tx
         .insert(lots)
-        .values({ id, workshopId: user.workshopId, orderId: input.orderId ?? null, karigarId: input.karigarId, ref, item: input.item, metal: input.metal, purityPpt: input.purityPpt, occasionDate: occasion, dueDate: due, workDays, wastageBp: karigar.wastageBp, labourPaisePerGram: karigar.labourPaisePerGram })
+        .values({ id, workshopId: user.workshopId, orderId: input.orderId ?? null, karigarId: input.karigarId, ref, item: input.item, metal: input.metal, purityPpt: input.purityPpt, occasionDate: occasion, dueDate: due, workDays, ...terms, itemType: input.itemType, touchBp })
         .returning();
-      // The terms agreed today travel with the lot, so a later change to the person's terms does not reach back.
-      const terms = { wastageBp: karigar.wastageBp, labourPaisePerGram: karigar.labourPaisePerGram };
-      await this.events.append(tx, user.workshopId, { type: 'lot.opened', lotId: id, data: { ref, karigarId: input.karigarId, item: input.item, metal: input.metal, purityPpt: input.purityPpt, occasionDate: occasion, dueDate: due, workDays, hallmark: input.dueDate || !occasion ? null : { days: hallmark.days, source: hallmark.source, centre: hallmark.centre }, terms, by: user.id } });
-      return this.view(row!, karigar.name, [], karigar.wastageBp);
+      await this.events.append(tx, user.workshopId, {
+        type: 'lot.opened',
+        lotId: id,
+        data: { ref, karigarId: input.karigarId, item: input.item, metal: input.metal, purityPpt: input.purityPpt, itemType: input.itemType, touch: formatTouch(touchBp), occasionDate: occasion, dueDate: due, workDays, hallmark: input.dueDate || !occasion ? null : { days: hallmark.days, source: hallmark.source, centre: hallmark.centre }, terms, by: user.id },
+      });
+      return this.view(row!, karigar.name, [], terms.wastageBp);
     });
   }
 
@@ -123,6 +141,7 @@ export class LotsService {
     if (!r) throw notFound('Lot');
     const locked = await lockedWeighings(this.db, workshopId, { lotIds: [id] });
     const rows = await this.db.select().from(weighings).where(eq(weighings.lotId, id)).orderBy(asc(weighings.createdAt));
+    const lotTouch = lotTouchBp(r.lot);
     const ws = await Promise.all(
       rows.map(async (w) => ({
         id: w.id,
@@ -136,6 +155,7 @@ export class LotsService {
         photoUrl: await this.files.url(w.photoKey),
         createdAt: w.createdAt,
         lockedAt: w.lockedAt,
+        ...weighingExtras(w, lotTouch, w.slipKey ? await this.files.url(w.slipKey) : null),
       })),
     );
     const { settings, hallmark } = await this.planner.settingsFor(workshopId, id);
@@ -145,6 +165,8 @@ export class LotsService {
       // Hallmarking days are the centre's measured turnaround once it has three trips, else the fixed allowance.
       plan: r.lot.occasionDate ? { ...planBack(r.lot.occasionDate, settings), hallmark } : null,
       weighings: ws,
+      /** The touch given out against the lowest touch tested on a returned piece, with the agreed tolerance. */
+      touchCheck: touchCheck(rows, lotTouch, r.karigar.touchToleranceBp),
     };
   }
 
@@ -159,6 +181,11 @@ export class LotsService {
       item: lot.item,
       metal: lot.metal,
       purityPpt: lot.purityPpt,
+      itemType: lot.itemType,
+      /** The touch the metal was given out at ("91.70"). */
+      touch: formatTouch(lotTouchBp(lot)),
+      /** Touch-based settlement: returned pieces are credited at this touch. Null: at their tested touch. */
+      creditTouch: lot.creditTouchBp == null ? null : formatTouch(lot.creditTouchBp),
       occasionDate: lot.occasionDate,
       dueDate: lot.dueDate,
       status: lot.status,
@@ -169,6 +196,10 @@ export class LotsService {
       // Loss is final, and judged, only once the lot is closed (piece and scrap both back).
       loss: lot.status !== 'closed' || loss.pieceMg === 0 ? null : { ...lossView(loss), verdict: allowedBp == null ? null : judgeLoss(loss, allowedBp) },
       returnedSoFar: lot.status === 'closed' ? null : { piece: formatWeight(loss.pieceMg), scrap: formatWeight(loss.scrapMg) },
+      /** Returned pieces with stones: gross on the scale, stones, and the net gold that counts. Null for plain work with no stones back. */
+      stones: loss.stoneMg === 0 && lot.itemType === 'plain' ? null : { gross: formatWeight(loss.grossMg), stones: formatWeight(loss.stoneMg), net: formatWeight(loss.pieceMg) },
+      /** Fine metal, each weighing at its own touch. */
+      fine: { issued: formatWeight(loss.issuedFineMg), returned: formatWeight(loss.returnedFineMg), out: formatWeight(loss.lossFineMg) },
       risk: lot.status === 'closed' || !lot.dueDate ? ('on_track' as RiskLevel) : impact ? ('late' as RiskLevel) : riskFor(lot.dueDate, todayIst(), lot.reportedDone || loss.pieceMg > 0),
       /** Set when the karigar's away days push this lot past its due date: only the dates, never why. */
       away: impact ? { from: impact.away.from, to: impact.away.to, projected: impact.projected, lateByDays: impact.lateByDays } : null,
@@ -199,6 +230,9 @@ export class LotsService {
       weight: w.weightMg == null ? null : formatWeight(w.weightMg),
       status: w.status,
       photoSha256: w.photoHash,
+      touch: w.touchBp == null ? null : formatTouch(w.touchBp),
+      slipSha256: w.slipHash,
+      stones: w.stoneMg == null && w.stoneCount == null ? null : { count: w.stoneCount, weight: formatWeight(w.stoneMg ?? 0) },
       capturedAt: w.capturedAt,
       lockedAt: w.lockedAt,
       confirmations: conf.filter((c) => c.weighingId === w.id).map((c) => ({ side: c.side, via: c.via, decision: c.decision, partyId: c.partyId, userId: c.userId, at: c.createdAt })),
@@ -268,7 +302,7 @@ export class LotsController {
     // Round-trip through JSON so the hashed record is exactly what the file contains.
     const record = JSON.parse(
       JSON.stringify({
-        lot: { id: lot.id, ref: lot.ref, item: lot.item, karigar: lot.karigar, purityPpt: lot.purityPpt, status: lot.status, issued: lot.issued, returned: lot.returned, loss: lot.loss },
+        lot: { id: lot.id, ref: lot.ref, item: lot.item, karigar: lot.karigar, purityPpt: lot.purityPpt, status: lot.status, issued: lot.issued, returned: lot.returned, loss: lot.loss, metal: lot.metal, itemType: lot.itemType, touch: lot.touch, stones: lot.stones, fine: lot.fine },
         weighings: rows,
         events: events.map((e) => ({ seq: e.seq, prevHash: e.prevHash, hash: e.hash, payload: e.payload })),
       }),

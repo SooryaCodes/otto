@@ -6,5 +6,7 @@ export * from './papers.js';
 export * from './planner.js';
 export * from './settlement.js';
 export * from './reply.js';
+export * from './touch.js';
+export * from './stones.js';
 export * from './away.js';
 export * from './turnaround.js';

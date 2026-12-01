@@ -81,6 +81,10 @@ fun WeighScreen(initialLotId: String?, onClose: () -> Unit) {
             BackHandler(onBack = vm::backToChoose)
             CameraStage(vm.reader, stringResource(R.string.weigh_title), vm::backToChoose, vm::onCaptured)
         }
+        WeighStage.SlipCamera -> {
+            BackHandler(onBack = vm::backToChoose)
+            CameraStage(vm.reader, stringResource(R.string.touch_slip_title), vm::backToChoose, vm::onSlipCaptured)
+        }
         WeighStage.Sending -> SendingStage()
         is WeighStage.Result -> {
             BackHandler(onBack = onClose)
@@ -110,6 +114,7 @@ private fun ChooseStage(vm: WeighViewModel, onClose: () -> Unit) {
                         onSelect = { vm.step = it },
                     )
                 }
+                if (vm.selectedLot != null) TouchCard(vm)
                 OttoCard {
                     CardHeading(stringResource(R.string.weigh_choose_lot))
                     Spacer(Modifier.height(4.dp))
@@ -130,7 +135,7 @@ private fun ChooseStage(vm: WeighViewModel, onClose: () -> Unit) {
                 stringResource(R.string.weigh_open_camera),
                 onClick = vm::openCamera,
                 icon = R.drawable.ic_camera,
-                enabled = vm.selectedLot != null,
+                enabled = vm.canWeigh,
             )
         }
     }
@@ -258,6 +263,7 @@ private fun PassedBody(w: Weighing, lot: Lot?) {
         }
     }
     if (warnings.isNotEmpty()) FindingCard(warnings, OttoColors.Watch)
+    TouchAndStones(w)
     Readings(w)
 }
 
@@ -308,6 +314,9 @@ fun findingText(f: Finding): String = when (f.code) {
     "WRONG_STEP" -> stringResource(R.string.finding_wrong_step)
     "RETURN_EXCEEDS_ISSUED" -> stringResource(R.string.finding_return_exceeds)
     "OUTSIDE_SCALE_GAP" -> stringResource(R.string.finding_outside_gap)
+    "TOUCH_BELOW_ISSUE" -> stringResource(R.string.finding_touch_below)
+    "STONES_EXCEED_GROSS" -> stringResource(R.string.finding_stones_exceed_gross)
+    "STONES_EXCEED_ISSUED" -> stringResource(R.string.finding_stones_exceed_issued)
     else -> f.message.ifBlank { f.code }
 }
 
