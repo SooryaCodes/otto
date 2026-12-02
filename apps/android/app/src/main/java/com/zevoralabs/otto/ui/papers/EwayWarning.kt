@@ -26,7 +26,6 @@ import com.zevoralabs.otto.ui.components.ScreenPadding
 import com.zevoralabs.otto.ui.components.SimulatedTag
 import com.zevoralabs.otto.ui.components.StatusDot
 import com.zevoralabs.otto.ui.components.TextAction
-import com.zevoralabs.otto.ui.theme.InstrumentSerif
 import com.zevoralabs.otto.ui.theme.OttoColors
 import com.zevoralabs.otto.ui.theme.OttoType
 
@@ -43,7 +42,7 @@ fun EwayWarningStage(result: EwayResult, onSaveAnyway: () -> Unit, onCancel: () 
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             StatusDot(OttoColors.Bad, stringResource(R.string.eway_needed))
-            Text(result.totalText, style = OttoType.Figure.copy(fontFamily = InstrumentSerif))
+            Text(result.totalText, style = OttoType.Figure)
             Text(stringResource(R.string.eway_total, result.weight), style = OttoType.Body)
             if (result.simulated) SimulatedTag()
             OttoCard {

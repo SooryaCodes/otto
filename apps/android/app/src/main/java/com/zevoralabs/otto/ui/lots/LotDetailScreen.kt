@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -60,7 +61,6 @@ import com.zevoralabs.otto.ui.format.Dates
 import com.zevoralabs.otto.ui.format.WeightText
 import com.zevoralabs.otto.ui.nav.LocalContainer
 import com.zevoralabs.otto.ui.papers.LotHuidsCard
-import com.zevoralabs.otto.ui.theme.InstrumentSerif
 import com.zevoralabs.otto.ui.theme.OttoColors
 import com.zevoralabs.otto.ui.theme.OttoType
 import kotlinx.coroutines.launch
@@ -177,7 +177,7 @@ fun LotDetailScreen(lotId: String, onBack: () -> Unit, onWeigh: () -> Unit, onAd
 /** The lot's question: where is the gold and is it on time? Given and back, then the status. */
 @Composable
 private fun WeightsCard(lot: Lot, modifier: Modifier) {
-    val big = OttoType.Figure.copy(fontFamily = InstrumentSerif, fontSize = OttoType.Figure.fontSize * 0.75f)
+    val big = OttoType.Figure.copy(fontSize = 36.sp, lineHeight = 44.sp)
     OttoCard(modifier) {
         Row(Modifier.fillMaxWidth()) {
             Column(Modifier.weight(1f)) {
