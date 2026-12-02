@@ -78,7 +78,7 @@ val SectionGap = 32.dp
 /** Round icon buttons (back, settings, "?"): 48 dp, the smallest comfortable tap on a cheap phone. */
 val RoundButtonSize = 48.dp
 
-/** Screen title on the ground: optional round back button, a serif title, at most one short note. */
+/** Screen title on the ground: optional round back button, an Anek title, at most one short note. */
 @Composable
 fun ScreenTitle(
     title: String,
