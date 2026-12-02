@@ -437,4 +437,9 @@
     <string name="huid_status_sold">বিক্রি হয়েছে</string>
     <string name="huid_status_melted">গলানো হয়েছে</string>
     <string name="huid_status_returned">ফেরত এসেছে</string>
+    <!-- Hallmarking trips carry grams: sent, back and what the centre kept (draft). -->
+    <string name="hallmark_weight">পাঠানো ওজন (g)</string>
+    <string name="hallmark_weight_back">ফেরত আসা ওজন (g)</string>
+    <string name="hallmark_grams_sent">%1$s g পাঠানো</string>
+    <string name="hallmark_grams_back">%1$s g ফেরত, সেন্টার %2$s g রেখেছে</string>
 </resources>

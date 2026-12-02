@@ -43,8 +43,7 @@ Pages: landing, sign-in, Today, Lots, a lot (lot-22, lot-26, lot-27), People and
 | Today | On phones the four totals sat in two rows whose columns did not line up | A two-column grid on phones |
 | Today | "7 drafts waiting" link was 20 px tall | 44 px |
 | Lots | Each lot's line (ref, karigar, karat, due) was cut on phones | Wraps on phones, one line on wide screens |
-| A lot | "Hallmarking: Not sent for hallmarking yet" sat right above "Weight at hallmarking: Sent 45.400 g, at the centre" (lot-26): two sections, one contradicting the other | The timing section is "Time at hallmarking" and says "No trip timed for this lot yet" |
-| A lot | Two sections shared the id `hallmarking` | The timing section's heading is `hallmark-trips` |
+| A lot | "Hallmarking: Not sent for hallmarking yet" sat right above "Weight at hallmarking: Sent 45.400 g, at the centre" (lot-26): two sections, one contradicting the other, and both used the id `hallmarking` | Fixed on prototype at the same time by one hallmarking card for times and grams (feat/papers), merged here; its disclosures and file fields take this audit's styling |
 | A lot | The facts under Given and Back (scrap, not back yet, gross, stones, net, pure given, back, still out) wrapped into a jumble of label and value pairs | Aligned rows, label over value: what is out; the stones; the pure weights |
 | A lot | Weighing notes cut on phones ("Given · Metal · touch 91.60 · ...") | They wrap |
 | A lot | Opened weighing details indented 88 px on phones | Indented only on wide screens |

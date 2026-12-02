@@ -629,6 +629,12 @@ data class HallmarkTrip(
     val turnaroundMinutes: Long? = null,
     val receiptPhotoUrl: String? = null,
     val receiptPhotoSha256: String? = null,
+    /** Grams on the same trip ("57.300"): sent, back and what the centre kept. Null when it went without a weight. */
+    val sent: String? = null,
+    val back: String? = null,
+    val kept: String? = null,
+    val purity: String? = null,
+    val challanNumber: String? = null,
 )
 
 /** The `data` part of POST /hallmarking/trips. */
@@ -638,11 +644,13 @@ data class NewHallmarkTrip(
     val lotId: String? = null,
     val pieces: Int? = null,
     val sentAt: String? = null,
+    /** Grams sent, "57.300": the trip then counts as gold at the centre until it is weighed back. */
+    val weight: String? = null,
 )
 
 /** The `data` part of POST /hallmarking/trips/:id/received. */
 @Serializable
-data class HallmarkReceived(val receivedAt: String? = null)
+data class HallmarkReceived(val receivedAt: String? = null, val weight: String? = null)
 
 /** Turnaround at one centre: the median of its last trips, with the count. */
 @Serializable

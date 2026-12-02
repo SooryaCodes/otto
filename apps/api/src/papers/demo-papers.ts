@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Tx } from '../db/db.module.js';
-import { hallmarkWeights, huids, workshopPaperSettings } from '../db/schema.js';
+import { hallmarkTrips, huids, workshopPaperSettings } from '../db/schema.js';
 import type { EventsService } from '../events/events.service.js';
 import type { FileStore } from '../storage/storage.js';
 
@@ -9,7 +9,7 @@ function sampleReceipt(rows: { huid: string; weight: string }[]): Buffer {
   const lines = rows.map((r, i) => `<text x="32" y="${132 + i * 30}" font-size="18">${i + 1}. Bangle   ${r.weight} g   HUID ${r.huid}</text>`).join('');
   return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" width="480" height="320" font-family="ui-sans-serif, system-ui, sans-serif" fill="#1C140B">
   <rect width="480" height="320" fill="#FBF8F2"/>
-  <text x="32" y="48" font-size="22" font-weight="700">Sample Hallmarking Centre</text>
+  <text x="32" y="48" font-size="22" font-weight="700">City Hallmarking Centre</text>
   <text x="32" y="80" font-size="15">Receipt for hallmarked articles, 22K916</text>
   ${lines}
   <text x="32" y="300" font-size="12" fill="#7A5A16">Sample receipt. Not a real document.</text>
@@ -24,7 +24,7 @@ export const DEMO_HUIDS = [
 ];
 
 /**
- * Papers for the sample workshop: the owner's sample rate, lot L3's trip to a hallmarking centre
+ * Papers for the sample workshop: the owner's sample rate, lot L3's trip to a hallmarking centre (times and grams)
  * and the four HUIDs from its receipt. Written through the same event chain as real data.
  */
 export async function seedPaperSamples(tx: Tx, events: EventsService, files: FileStore, workshopId: string, ownerId: string, today: string) {
@@ -34,17 +34,21 @@ export async function seedPaperSamples(tx: Tx, events: EventsService, files: Fil
     data: { before: null, after: { pinCode: '680001', gold: 1_125_000, goldPurityPpt: 916, silver: 15_000, silverPurityPpt: 999, date: today }, by: ownerId, sample: true },
   });
 
+  // L3's pieces went to a centre of their own, so the Planner's sample turnaround (four trips at the
+  // Sample Hallmarking Centre) stays as it is. One trip record carries the times and the grams.
   const lotId = 'lot_demo_3';
-  const tripId = 'hmw_demo_1';
-  const centre = 'Sample Hallmarking Centre';
-  await tx.insert(hallmarkWeights).values({ id: tripId, workshopId, lotId, centre, metal: 'gold', purityPpt: 916, pieces: 4, sentMg: 57_300, sentOn: today, backMg: 57_290, backOn: today, challanNumber: 'SGW/DC/HM/0001', status: 'back', createdBy: ownerId });
-  await events.append(tx, workshopId, { type: 'hallmark.weighed_out', lotId, data: { tripId, centre, metal: 'gold', purityPpt: 916, pieces: 4, weight: '57.300', sentOn: today, challanNumber: 'SGW/DC/HM/0001', ewayLevel: 'below', by: ownerId } });
-  await events.append(tx, workshopId, { type: 'hallmark.weighed_back', lotId, data: { tripId, centre, sent: '57.300', back: '57.290', kept: '0.010', backOn: today, by: ownerId } });
-
+  const tripId = 'hmt_demo_papers';
+  const centre = 'City Hallmarking Centre';
   const receipt = sampleReceipt(DEMO_HUIDS);
   const receiptKey = `${workshopId}/huid-receipts/hui_demo_receipt.svg`;
   await files.put(receiptKey, receipt, 'image/svg+xml');
   const sha256 = createHash('sha256').update(receipt).digest('hex');
+  const sentAt = new Date(Date.now() - 3 * 3_600_000);
+  const receivedAt = new Date(Date.now() - 3_600_000);
+  await tx.insert(hallmarkTrips).values({ id: tripId, workshopId, lotId, centre, pieces: 4, sentAt, receivedAt, receiptPhotoKey: receiptKey, receiptPhotoHash: sha256, createdBy: ownerId, metal: 'gold', purityPpt: 916, sentMg: 57_300, backMg: 57_290, challanNumber: 'SGW/DC/HM/0001' });
+  await events.append(tx, workshopId, { type: 'hallmark.sent', lotId, data: { tripId, centre, pieces: 4, sentAt: sentAt.toISOString(), receiptPhotoSha256: null, weight: '57.300', metal: 'gold', purityPpt: 916, challanNumber: 'SGW/DC/HM/0001', ewayLevel: 'below', by: ownerId } });
+  await events.append(tx, workshopId, { type: 'hallmark.received', lotId, data: { tripId, centre, receivedAt: receivedAt.toISOString(), turnaroundMinutes: 120, receiptPhotoSha256: sha256, back: '57.290', kept: '0.010', by: ownerId } });
+
   const rows = DEMO_HUIDS.map((h, i) => ({
     id: `hui_demo_${i + 1}`,
     workshopId,

@@ -12,8 +12,11 @@ import {
   centreKey,
   centreName,
   daysBetween,
+  formatWeight,
   hallmarkAllowance,
+  parseWeight,
   planBack,
+  purityMark,
   tripMinutes,
   turnaround,
   type AwayPeriod as DomainAway,
@@ -39,6 +42,11 @@ interface TripRecord {
   sentAt: string;
   receivedAt: string | null;
   receipt: boolean;
+  /** Grams sent and back, with the purity (one trip record carries times and grams). */
+  metal?: "gold" | "silver";
+  purityPpt?: number | null;
+  sentMg?: number | null;
+  backMg?: number | null;
 }
 
 interface PlannerStore {
@@ -72,7 +80,7 @@ function seedPlanner(): PlannerStore {
     trips: [
       trip("hmt-1", "Sample Hallmarking Centre", "2026-10-27", 26, 12),
       trip("hmt-2", "Sample Hallmarking Centre", "2026-11-03", 30, 8),
-      trip("hmt-3", "Sample Hallmarking Centre", "2026-11-10", 22, 4, "lot-12"),
+      { ...trip("hmt-3", "Sample Hallmarking Centre", "2026-11-19", 22, 4, "lot-12"), metal: "gold", purityPpt: 916, sentMg: 61_470, backMg: 61_470 },
       trip("hmt-4", "Sample Hallmarking Centre", "2026-11-17", 28, 10),
       trip("hmt-5", "Town Assay Centre", "2026-10-31", 99, 20),
       trip("hmt-6", "Town Assay Centre", "2026-11-14", 120, 18),
@@ -213,6 +221,12 @@ export function createPlannerFake(deps: PlannerDeps): PlannerApi {
     turnaroundMinutes: t.receivedAt ? tripMinutes(t.sentAt, t.receivedAt) : null,
     receiptPhotoUrl: t.receipt ? "/sample-receipt" : null,
     receiptPhotoSha256: t.receipt ? "0".repeat(64) : null,
+    status: t.receivedAt ? "back" : "sent",
+    metal: t.metal ?? "gold",
+    purity: t.purityPpt ? purityMark(t.metal ?? "gold", t.purityPpt) : null,
+    sent: t.sentMg == null ? null : formatWeight(t.sentMg),
+    back: t.backMg == null ? null : formatWeight(t.backMg),
+    kept: t.sentMg == null || t.backMg == null ? null : formatWeight(t.sentMg - t.backMg),
   });
 
   return {
@@ -278,7 +292,11 @@ export function createPlannerFake(deps: PlannerDeps): PlannerApi {
       const s = ps();
       s.n += 1;
       const photo = form.get("photo");
-      const t: TripRecord = { id: `hmt-new-${s.n}`, centre, lotId, pieces, sentAt: typeof d.sentAt === "string" ? d.sentAt : new Date().toISOString(), receivedAt: null, receipt: photo instanceof Blob && photo.size > 0 };
+      const sentMg = typeof d.weight === "string" && /^\d{1,5}\.\d{3}$/.test(d.weight) ? parseWeight(d.weight) : null;
+      const purityPpt = lotId ? 916 : typeof d.purityPpt === "number" ? d.purityPpt : null;
+      if (sentMg != null && purityPpt == null) throw new ApiError(400, "BAD_DATA", "Give the purity of pieces sent without a lot");
+      const metal = d.metal === "silver" ? "silver" : "gold";
+      const t: TripRecord = { id: `hmt-new-${s.n}`, centre, lotId, pieces, sentAt: typeof d.sentAt === "string" ? d.sentAt : new Date().toISOString(), receivedAt: null, receipt: photo instanceof Blob && photo.size > 0, metal, purityPpt, sentMg, backMg: null };
       s.trips.push(t);
       return view(t);
     },
@@ -288,6 +306,12 @@ export function createPlannerFake(deps: PlannerDeps): PlannerApi {
       if (!t) throw new ApiError(404, "NOT_FOUND", "Hallmarking trip not found");
       if (t.receivedAt) throw new ApiError(400, "ALREADY_BACK", "This trip is already marked as back");
       const d = formData(form);
+      if (t.sentMg != null) {
+        if (typeof d.weight !== "string" || !/^\d{1,5}\.\d{3}$/.test(d.weight)) throw new ApiError(400, "WEIGHT_BACK_NEEDED", "Weigh what came back from the centre");
+        const backMg = parseWeight(d.weight);
+        if (backMg > t.sentMg) throw new ApiError(400, "BACK_EXCEEDS_SENT", "More came back than was sent. Weigh again.");
+        t.backMg = backMg;
+      }
       t.receivedAt = typeof d.receivedAt === "string" ? d.receivedAt : new Date().toISOString();
       const photo = form.get("photo");
       if (photo instanceof Blob && photo.size > 0) t.receipt = true;
@@ -305,4 +329,11 @@ export function createPlannerFake(deps: PlannerDeps): PlannerApi {
       };
     },
   };
+}
+
+/** The sample trips with grams, for the fake papers API (the Trade Circular record). */
+export function plannerTripsWithGrams(): { centre: string; metal: "gold" | "silver"; purityPpt: number; sentMg: number; backMg: number | null; sentAt: string; receivedAt: string | null }[] {
+  return ps()
+    .trips.filter((t) => t.sentMg != null && t.purityPpt != null)
+    .map((t) => ({ centre: t.centre, metal: t.metal ?? "gold", purityPpt: t.purityPpt!, sentMg: t.sentMg!, backMg: t.backMg ?? null, sentAt: t.sentAt, receivedAt: t.receivedAt }));
 }

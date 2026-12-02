@@ -69,7 +69,7 @@ class SettingsStore(context: Context, scope: CoroutineScope) : SourceSettings {
         userRole = this[Keys.userRole] ?: "",
         workshopName = this[Keys.workshopName] ?: "",
         baseUrl = this[Keys.baseUrl] ?: BuildConfig.DEFAULT_BASE_URL,
-        useFake = if (BuildConfig.DEBUG) this[Keys.useFake] ?: BuildConfig.DEFAULT_USE_FAKE else false,
+        useFake = if (BuildConfig.ALLOW_SAMPLE) this[Keys.useFake] ?: BuildConfig.DEFAULT_USE_FAKE else false,
         scale = ScaleProfile(
             decimals = this[Keys.scaleDecimals] ?: 3,
             capacityMg = this[Keys.scaleCapacityMg] ?: this[Keys.scaleCapacityG]?.let { it * 1000L } ?: 6_000_000,

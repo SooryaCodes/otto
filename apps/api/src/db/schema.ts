@@ -443,11 +443,18 @@ export const hallmarkTrips = pgTable(
     receiptPhotoHash: text('receipt_photo_hash'),
     createdBy: text('created_by'),
     createdAt: created(),
+    // Grams (migration 0009_hallmark_unify): while a trip is out its weight counts as gold entrusted for
+    // hallmarking in the Trade Circular 1/2025 record. Null on trips entered without a weight.
+    metal: text('metal', { enum: ['gold', 'silver'] }).notNull().default('gold'),
+    purityPpt: integer('purity_ppt'),
+    sentMg: integer('sent_mg'),
+    backMg: integer('back_mg'),
+    challanNumber: text('challan_number'),
   },
   (t) => [index('hallmark_trips_workshop').on(t.workshopId, t.sentAt), index('hallmark_trips_lot').on(t.lotId)],
 );
 
-// Papers: rates, hallmarking weights and HUIDs (migration 0006_papers_huid).
+// Papers: rates and HUIDs (migration 0006_papers_huid; trips are hallmark_trips since 0009).
 
 /** The owner's own rate for the day (no outside price feed) and the workshop's PIN code, for the e-way check and bills. */
 export const workshopPaperSettings = pgTable('workshop_paper_settings', {
@@ -461,32 +468,6 @@ export const workshopPaperSettings = pgTable('workshop_paper_settings', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-/**
- * Weight sent to a hallmarking centre and weighed back, for the Trade Circular 1/2025 record: while
- * it is out, it counts as gold entrusted for hallmarking. The Planner's hallmark_trips keeps the times.
- */
-export const hallmarkWeights = pgTable(
-  'hallmark_weights',
-  {
-    id: text('id').primaryKey(),
-    workshopId: text('workshop_id').notNull().references(() => workshops.id, { onDelete: 'cascade' }),
-    lotId: text('lot_id').references(() => lots.id, { onDelete: 'cascade' }),
-    centre: text('centre').notNull(),
-    metal: text('metal', { enum: ['gold', 'silver'] }).notNull().default('gold'),
-    purityPpt: integer('purity_ppt').notNull(),
-    pieces: integer('pieces').notNull(),
-    sentMg: integer('sent_mg').notNull(),
-    sentOn: text('sent_on').notNull(),
-    backMg: integer('back_mg'),
-    backOn: text('back_on'),
-    challanNumber: text('challan_number'),
-    status: text('status', { enum: ['sent', 'back'] }).notNull().default('sent'),
-    createdBy: text('created_by'),
-    createdAt: created(),
-  },
-  (t) => [index('hallmark_weights_workshop').on(t.workshopId, t.status)],
-);
-
 /** One hallmarked article: its HUID from the centre's receipt (with the receipt photo), its lot and its status. */
 export const huids = pgTable(
   'huids',
@@ -494,7 +475,7 @@ export const huids = pgTable(
     id: text('id').primaryKey(),
     workshopId: text('workshop_id').notNull().references(() => workshops.id, { onDelete: 'cascade' }),
     lotId: text('lot_id').notNull().references(() => lots.id, { onDelete: 'cascade' }),
-    tripId: text('trip_id').references(() => hallmarkWeights.id, { onDelete: 'set null' }),
+    tripId: text('trip_id').references(() => hallmarkTrips.id, { onDelete: 'set null' }),
     huid: text('huid').notNull(),
     metal: text('metal', { enum: ['gold', 'silver'] }).notNull().default('gold'),
     purityPpt: integer('purity_ppt').notNull(),

@@ -437,4 +437,9 @@
     <string name="huid_status_sold">വിറ്റു</string>
     <string name="huid_status_melted">ഉരുക്കി</string>
     <string name="huid_status_returned">തിരിച്ചുവന്നു</string>
+    <!-- Hallmarking trips carry grams: sent, back and what the centre kept (draft). -->
+    <string name="hallmark_weight">അയച്ച തൂക്കം (g)</string>
+    <string name="hallmark_weight_back">തിരിച്ചുവന്ന തൂക്കം (g)</string>
+    <string name="hallmark_grams_sent">%1$s g അയച്ചു</string>
+    <string name="hallmark_grams_back">%1$s g തിരിച്ചുവന്നു, സെന്റർ %2$s g എടുത്തു</string>
 </resources>
