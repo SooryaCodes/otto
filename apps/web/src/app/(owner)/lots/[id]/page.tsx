@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ApiProblem } from "@/components/otto/api-problem";
+import { Art } from "@/components/otto/art";
 import { EvidencePdfLink, LotPapers } from "@/components/otto/lot-papers";
 import { Grams } from "@/components/otto/grams";
 import { MessageMeterCard, VoiceNotes } from "@/components/otto/lot-messages";
@@ -129,11 +130,12 @@ export default async function LotPage({ params, searchParams }: PageProps<"/lots
         download
         className="flex items-center gap-4 rounded-[20px] bg-surface p-5 hover:bg-surface-2 sm:p-6"
       >
-        <FileDown className="size-5 shrink-0 text-gold-deep" aria-hidden />
+        <Art name="touchstone" size="spot" className="-my-2 hidden shrink-0 sm:block" />
         <span className="min-w-0">
           <span className="block font-semibold">Download evidence file</span>
           <span className="block text-sm text-ink-2">The lot, its photo hashes and its chain, with a SHA-256 anyone can check.</span>
         </span>
+        <FileDown className="ml-auto size-5 shrink-0 text-gold-deep" aria-hidden />
       </a>
 
       <EvidencePdfLink lotId={lot.id} />

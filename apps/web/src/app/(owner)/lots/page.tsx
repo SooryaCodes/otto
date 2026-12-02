@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ApiProblem } from "@/components/otto/api-problem";
+import { EmptyState } from "@/components/otto/empty-state";
 import { Grams } from "@/components/otto/grams";
 import { Status } from "@/components/otto/status";
 import type { Lot } from "@/lib/api";
@@ -45,7 +46,7 @@ export default async function LotsPage({ searchParams }: PageProps<"/lots">) {
       {!res.ok ? (
         <ApiProblem error={res.error} title="The lots could not load" />
       ) : res.data.length === 0 ? (
-        <p className="rounded-[20px] bg-surface p-6 text-ink-2">{status === "open" ? "No open lots. A lot opens when gold is given to a karigar." : "No closed lots yet."}</p>
+        <EmptyState art="pouches">{status === "open" ? "No open lots. A lot opens when gold is given to a karigar." : "No closed lots yet."}</EmptyState>
       ) : (
         <div className="rounded-[20px] bg-surface p-2 sm:p-3">
           <div className={cn("hidden px-3 pt-2 pb-1 text-sm text-ink-2", COLS)}>

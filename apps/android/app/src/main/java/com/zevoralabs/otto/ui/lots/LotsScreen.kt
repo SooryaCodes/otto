@@ -26,6 +26,7 @@ import com.zevoralabs.otto.R
 import com.zevoralabs.otto.data.OttoRepository
 import com.zevoralabs.otto.data.model.Lot
 import com.zevoralabs.otto.data.model.Risk
+import com.zevoralabs.otto.ui.components.ArtPiece
 import com.zevoralabs.otto.ui.help.HelpButton
 import com.zevoralabs.otto.ui.components.Avatar
 import com.zevoralabs.otto.ui.components.Chips
@@ -121,7 +122,7 @@ fun LotsScreen(onLot: (String) -> Unit, onNewLot: () -> Unit) {
                         is LoadState.Ready -> {
                             OttoCard(padding = false, modifier = Modifier) {
                                 Column(Modifier.padding(8.dp)) {
-                                    if (s.value.isEmpty()) EmptyState(stringResource(R.string.lots_empty), actionLabel = stringResource(R.string.lot_new), onAction = onNewLot)
+                                    if (s.value.isEmpty()) EmptyState(stringResource(R.string.lots_empty), actionLabel = stringResource(R.string.lot_new), onAction = onNewLot, art = ArtPiece.Pouches)
                                     s.value.forEach { lot -> LotRow(lot) { onLot(lot.id) } }
                                 }
                             }

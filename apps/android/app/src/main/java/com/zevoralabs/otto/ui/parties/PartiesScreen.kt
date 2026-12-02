@@ -26,6 +26,7 @@ import com.zevoralabs.otto.R
 import com.zevoralabs.otto.data.OttoRepository
 import com.zevoralabs.otto.data.model.Party
 import com.zevoralabs.otto.data.model.PartyType
+import com.zevoralabs.otto.ui.components.ArtPiece
 import com.zevoralabs.otto.ui.components.Avatar
 import com.zevoralabs.otto.ui.components.Chips
 import com.zevoralabs.otto.ui.components.EmptyState
@@ -106,7 +107,7 @@ fun PartiesScreen(onAdd: () -> Unit, onPerson: (String) -> Unit = {}) {
                             val shown = s.value.filter { it.type == type }
                             OttoCard(padding = false) {
                                 Column(Modifier.padding(8.dp)) {
-                                    if (shown.isEmpty()) EmptyState(stringResource(R.string.parties_empty), actionLabel = stringResource(R.string.party_add), onAction = onAdd)
+                                    if (shown.isEmpty()) EmptyState(stringResource(R.string.parties_empty), actionLabel = stringResource(R.string.party_add), onAction = onAdd, art = ArtPiece.Stools)
                                     shown.forEach { party ->
                                         val language = languageLabel(party.language)
                                         ListRow(

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ApiProblem } from "@/components/otto/api-problem";
 import { BenchPin } from "@/components/otto/bench-pin";
 import { Dual } from "@/components/otto/dual";
+import { EmptyState } from "@/components/otto/empty-state";
 import { LangSwitcher } from "@/components/otto/lang-switcher";
 import { HelpButton } from "@/components/otto/help-button";
 import { helpCopy } from "@/i18n/help";
@@ -158,7 +159,9 @@ export default async function BenchPage({ searchParams }: PageProps<"/bench">) {
             }}
           />
         ) : people.size === 0 ? (
-          <p className="mx-auto max-w-md rounded-[20px] bg-surface p-6 text-center text-ink-2">{t("nothingWaiting")}</p>
+          <EmptyState art="chai" className="mx-auto max-w-md">
+            {t("nothingWaiting")}
+          </EmptyState>
         ) : (
           <ul className="mx-auto flex max-w-2xl flex-wrap justify-center gap-4">
             {[...people.values()].map((person) => (

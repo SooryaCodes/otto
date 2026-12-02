@@ -73,7 +73,7 @@ describe('privacy texts', () => {
   it('writes no em dash and no double hyphen anywhere', () => {
     for (const lang of TEXT_LANGS) {
       for (const t of [privacyNotice(lang).text, noticeWhatsApp(lang, 'u').text, optInWords(lang, 'W').text, guardianWords(lang, 'M', 'W').text, shareWords(lang).text]) {
-        expect(t).not.toMatch(/—|--/);
+        expect(t).not.toMatch(/\u2014|-{2}/);
       }
     }
   });
