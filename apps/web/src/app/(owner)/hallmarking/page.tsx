@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import type { Metadata } from "next";
 import { ApiProblem } from "@/components/otto/api-problem";
 import { HallmarkBackForm, HallmarkTripForm, Receipt, tripGrams } from "@/components/otto/hallmark-trip";
@@ -144,7 +145,7 @@ async function TripRow({ t }: { t: HallmarkTrip }) {
       <Receipt t={t} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{t.centre}</p>
-        <p className="truncate text-sm text-ink-2">
+        <p className="text-sm text-ink-2">
           {await what(t)} · sent {formatDateTime(t.sentAt)}
         </p>
       </div>
@@ -175,8 +176,15 @@ async function OutTrip({ t }: { t: HallmarkTrip }) {
 function RecordTrip({ centres, lots, lotId, sp }: { centres: CentreTurnaround[]; lots: Lot[]; lotId: string; sp: Record<string, string | string[] | undefined> }) {
   return (
     <details id="record" open={!!lotId || !!sp.ewayCheck} className="group rounded-[20px] bg-surface">
-      <summary className="flex min-h-14 cursor-pointer items-center rounded-[20px] px-5 text-lg font-semibold text-gold-deep hover:bg-surface-2">Record a trip</summary>
-      <div className="px-5 pb-5">
+      <summary className="flex min-h-16 cursor-pointer items-center justify-between gap-3 rounded-[20px] px-5 hover:bg-surface-2 sm:px-6">
+        <span className="text-lg font-semibold">Record a trip</span>
+        <span className="inline-flex items-center gap-1.5 text-sm font-medium text-gold-deep">
+          <span className="group-open:hidden">Open</span>
+          <span className="hidden group-open:inline">Close</span>
+          <ChevronDown aria-hidden className="size-4 transition-transform group-open:rotate-180" />
+        </span>
+      </summary>
+      <div className="px-5 pb-6 sm:px-6">
         <HallmarkTripForm lots={lots} lotId={lotId} centres={centres} back="/hallmarking" sp={sp} />
       </div>
     </details>

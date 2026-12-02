@@ -1,16 +1,14 @@
-import { ArrowRight, CircleCheck } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { ApprovalCard } from "@/components/landing/approval";
-import { Checker } from "@/components/landing/checker";
-import { credits, pictures, repoUrl, team, type Picture } from "@/components/landing/data";
-import { BenchFragment, BoardFragment, KarigarFragment } from "@/components/landing/fragments";
-import { HeroConfirm } from "@/components/landing/hero-confirm";
-import styles from "@/components/landing/styles";
+import { startDemo } from "@/app/actions";
+import { ChapterBar } from "@/components/landing/chapter-bar";
+import { ConfirmCard, type ConfirmWords } from "@/components/landing/confirm-card";
 import { Languages, type LanguageSheet } from "@/components/landing/languages";
 import { Reveal } from "@/components/landing/reveal";
+import { Stages } from "@/components/landing/stages";
+import "@/components/landing/landing.css";
 import { Art } from "@/components/otto/art";
 import { getSampleLinks } from "@/lib/demo";
 import { siteDescription, siteName, siteTitle } from "@/lib/site";
@@ -19,6 +17,7 @@ import en from "@/messages/en.json";
 import hi from "@/messages/hi.json";
 import ml from "@/messages/ml.json";
 import ta from "@/messages/ta.json";
+import heldOut from "@/data/replies-holdout.json";
 
 export const metadata: Metadata = {
   title: { absolute: siteTitle },
@@ -30,119 +29,136 @@ export const metadata: Metadata = {
 
 type Messages = typeof en;
 
-function languageSheet(code: string, name: string, english: string, m: Messages): LanguageSheet {
+/** The sample's one weighing, used the whole way down: Manoj's 22K bangles, lot L-0024, in the fixtures. */
+const WEIGHT = "124.300";
+const LOT = "L-0024 · 22K bangles, set of 2";
+
+/** Colour chapters: each section's ground and ink, from the one gold ramp. The bar takes them as it passes. */
+const CHAPTER = {
+  hero: { ground: "#F6F3EE", ink: "#1C140B" },
+  proof: { ground: "#1C140B", ink: "#F6F3EE" },
+  how: { ground: "#F3EAD6", ink: "#1C140B" },
+  languages: { ground: "#FFFFFF", ink: "#1C140B" },
+  sides: { ground: "#EFEAE2", ink: "#1C140B" },
+  limits: { ground: "#F6F3EE", ink: "#1C140B" },
+  start: { ground: "#A8812A", ink: "#1C140B" },
+  footer: { ground: "#1C140B", ink: "#F6F3EE" },
+} as const;
+
+function chapter(name: keyof typeof CHAPTER) {
+  return { "data-ground": CHAPTER[name].ground, "data-ink": CHAPTER[name].ink };
+}
+
+function confirmWords(m: Messages, lang: string): ConfirmWords {
+  return {
+    lang,
+    secureLink: m.common.secureLink,
+    title: m.confirm.title,
+    subtitle: m.confirm.subtitle,
+    given: m.common.direction.issue,
+    lot: `${m.common.lot.replace("{ref}", LOT.split(" · ")[0]!)} · ${LOT.split(" · ")[1]}`,
+    ok: m.confirm.okButton,
+    problem: m.confirm.problemButton,
+    problemTitle: m.confirm.problemTitle,
+    notePlaceholder: m.confirm.notePlaceholder,
+    sendProblem: m.confirm.sendProblem,
+    doneLocked: m.confirm.doneLocked,
+    doneProblem: m.confirm.doneProblem,
+    photoAlt: m.confirm.photoAlt,
+    en: { title: en.confirm.title, ok: en.common.ok, problem: en.common.problem },
+  };
+}
+
+function sheet(code: string, name: string, english: string, m: Messages): LanguageSheet {
   return {
     code,
     name,
     english,
-    rows: [
-      { figure: "62.000", unit: "g", title: m.confirm.title, note: `${m.common.direction.issue} · ${m.common.kind.piece}`, status: m.common.status.pending, tone: "watch" },
-      { figure: "35.000", unit: "g", title: m.common.direction.return, note: m.common.kind.piece, status: m.common.status.locked, tone: "good" },
-      { figure: "3.240", unit: "g", title: m.common.kind.scrap, note: m.common.direction.return, status: m.common.status.locked, tone: "good" },
-      { figure: "113.859", unit: "g", title: m.account.goldWithMe, note: `${m.account.openLots}: 2`, status: m.common.risk.on_track, tone: "good" },
-      { figure: "₹21,700", title: m.account.youReceive, note: m.account.settlements, status: m.account.settlementStatus.pending, tone: "watch" },
-    ],
+    title: m.confirm.title,
+    given: m.common.direction.issue,
+    ok: m.confirm.okButton,
+    problem: m.confirm.problemButton,
+    locked: m.common.status.locked,
+    goldWithMe: m.account.goldWithMe,
   };
 }
 
-const languageSheets: LanguageSheet[] = [
-  languageSheet("ml", "മലയാളം", "Malayalam", ml as Messages),
-  languageSheet("bn", "বাংলা", "Bengali", bn as Messages),
-  languageSheet("hi", "हिन्दी", "Hindi", hi as Messages),
-  languageSheet("ta", "தமிழ்", "Tamil", ta as Messages),
-  languageSheet("en", "English", "English", en),
+const sheets: LanguageSheet[] = [
+  sheet("ml", "മലയാളം", "Malayalam", ml as Messages),
+  sheet("bn", "বাংলা", "Bengali", bn as Messages),
+  sheet("hi", "हिन्दी", "Hindi", hi as Messages),
+  sheet("ta", "தமிழ்", "Tamil", ta as Messages),
+  sheet("en", "English", "English", en),
 ];
 
-const steps = [
-  { word: "Seconds", name: "Photograph", clause: "First, the giver photographs the scale. The phone and a cloud model each read it.", grow: 3, tone: "wash" },
-  { word: "Instant", name: "Check", clause: "Then plain code accepts the weight only if both readings agree.", grow: 1.4, tone: "stone" },
-  { word: "One tap", name: "Confirm", clause: "Then the other side says OK or Problem on WhatsApp, in his language.", grow: 4, tone: "gold" },
-  { word: "For good", name: "Locked", clause: "Last, the entry joins a chain nobody can edit alone.", grow: 5.5, tone: "ink" },
+/** The held-out reply test (eval/results/replies-holdout.json): replies the word lists were never tuned on. */
+const TEST_LANGS = [
+  { code: "ml", name: "മലയാളം", english: "Malayalam" },
+  { code: "bn", name: "বাংলা", english: "Bengali" },
+  { code: "hi", name: "हिन्दी", english: "Hindi" },
+  { code: "ta", name: "தமிழ்", english: "Tamil" },
+  { code: "en", name: "English", english: "English" },
 ] as const;
+type TestRow = { replies: number; accuracyPercent: number; falseOk: number };
+const testRows = TEST_LANGS.map((l) => {
+  const r = (heldOut.report as Record<string, TestRow>)[l.code]!;
+  return { ...l, replies: r.replies, right: Math.round((r.replies * r.accuracyPercent) / 100), falseOk: r.falseOk };
+});
+const testTotal = testRows.reduce((t, r) => ({ replies: t.replies + r.replies, right: t.right + r.right, falseOk: t.falseOk + r.falseOk }), {
+  replies: 0,
+  right: 0,
+  falseOk: 0,
+});
+const testDate = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }).format(
+  new Date(heldOut.generatedAt),
+);
 
-const faqs = [
+const workshopGets = [
+  "Every karigar on one board: gold out in pure weight, dates at risk, money owed.",
+  "Weigh out and back by photo, at the scale or on the bench tablet.",
+  "Otto AI drafts reminders, new plans, bills and settlements, and asks you before anything goes out.",
+  "Papers ready: the e-way check, HUIDs and files for your CA.",
+];
+
+const karigarGets = [
+  "His own account, in his language, from a WhatsApp link. No app, no password.",
+  "OK or Problem on every weight: typed, tapped or spoken.",
+  "What he holds and what he is owed, any time. He approves or questions each settlement.",
+  "His record is his. He shares it with a bank until a date he sets.",
+];
+
+const limits = [
   {
-    q: "Who can see a karigar's record?",
-    a: "Each side sees the entries it signed. The karigar's full record is his. He shares it with a lender himself, and every share ends on a date he sets. Otto never asks for Aadhaar.",
+    q: "What is real today, and what is a sample?",
+    a: "Weighing, the check of both readings, OK and Problem, the locked chain, settlements and the bill arithmetic all run in the sample workshop, on made-up names and numbers. In the sample you answer for the karigar yourself. Banks, and the GST and e-way portals, are not connected yet.",
   },
   {
-    q: "What if the network drops?",
-    a: "The scale photo waits on the phone and goes when the network returns. Every WhatsApp message also carries a signed link, so a weight can be confirmed in any browser.",
+    q: "How sure is the reading of the scale?",
+    a: "A weight is accepted only when the phone and a cloud model read the same digits. If they differ, nothing is saved and the giver weighs again. We have not yet published accuracy on real workshop photos; that comes next.",
+  },
+  {
+    q: "What if a reply is unclear?",
+    a: `Otto asks again. In the test above, ${testTotal.replies - testTotal.right} of ${testTotal.replies} replies were marked unclear and asked again, and none was taken as an OK.`,
   },
   {
     q: "What if a karigar has no smartphone?",
-    a: "At the workshop he confirms on the bench tablet with his own PIN, so he needs no phone at all.",
+    a: "He confirms on the workshop's bench tablet with his own PIN, so he needs no phone at all.",
   },
   {
-    q: "What if two scales disagree?",
-    a: "First the usual gap between the two scales is checked. Beyond it, both weigh again on a third scale they named at set-up. Every weighing is kept.",
+    q: "Who can see a karigar's record?",
+    a: "He can, always. Each side sees the entries it signed. He shares his record with a bank himself, and every share ends on a date he sets. Otto never asks for Aadhaar.",
   },
   {
-    q: "What is simulated today?",
-    a: "Weighing, the Checker, confirming, the locked chain and the bill arithmetic work in the sample workshop, on sample data. Karigar replies, the bank feed, the GST and e-way portals and the lender connection are simulated and labelled. Translations are drafts until a native speaker from the trade checks them.",
+    q: "Are the translations checked?",
+    a: "Not yet. Malayalam, Bengali, Hindi and Tamil are drafts until a native speaker from the trade checks them. The numbers never change with the language.",
   },
 ];
 
-interface Plan {
-  name: string;
-  price: string;
-  period: string;
-  rows: string[];
-  action: { label: string; href: string };
-  chosen?: boolean;
-}
-
-const planRows = ["Who it is for", "How weights are signed", "His own account, in his language", "Papers for every delivery", "Settlements", "Otto AI"];
-
-function plans(accountHref: string): Plan[] {
-  return [
-    {
-      name: "Karigar",
-      price: "Free",
-      period: "always",
-      rows: ["Goldsmiths who take gold", "WhatsApp, a link or a PIN", "Always", "Not needed", "He approves each line", "Reminders in his language"],
-      action: { label: "See his account", href: accountHref },
-    },
-    {
-      name: "Workshop",
-      price: "₹999",
-      period: "a month",
-      rows: ["Units with workers at the bench", "Owner app and bench tablet", "For every worker", "Challan, labour bill, sale bill", "Drafted for both sides", "Drafts, asks you first"],
-      action: { label: "Try the sample workshop", href: "/demo" },
-      chosen: true,
-    },
-    {
-      name: "Jeweller",
-      price: "₹2,999",
-      period: "a month",
-      rows: ["Shops that give gold out", "Owner app at the counter", "For every karigar", "Challan and sale bill", "Drafted for both sides", "Drafts, customer updates too"],
-      action: { label: "Open the sample board", href: "/demo" },
-    },
-  ];
-}
-
-function Photo({ picture, className, sizes, preload = false, eager = false }: { picture: Picture; className?: string; sizes: string; preload?: boolean; eager?: boolean }) {
-  return (
-    <Image
-      src={picture.src}
-      width={picture.width}
-      height={picture.height}
-      alt={picture.alt}
-      sizes={sizes}
-      preload={preload}
-      loading={preload ? undefined : eager ? "eager" : "lazy"}
-      className={className}
-    />
-  );
-}
-
-export default async function Home({ searchParams }: PageProps<"/">) {
+export default async function Home() {
   const sampleLinks = await getSampleLinks();
   const art = await getTranslations({ locale: "en", namespace: "art" });
-  const params = await searchParams;
-  const initialPhone = typeof params.phone === "string" ? params.phone.slice(0, 12) : "62.000";
-  const initialCloud = typeof params.cloud === "string" ? params.cloud.slice(0, 12) : "62.000";
-  const planList = plans(sampleLinks.account);
+  const card = confirmWords(ml as Messages, "ml");
+  const mlm = ml as Messages;
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -152,357 +168,332 @@ export default async function Home({ searchParams }: PageProps<"/">) {
     operatingSystem: "Android, Web",
     description: siteDescription,
     creator: { "@type": "Organization", name: "Zevora Labs" },
-    offers: [
-      { "@type": "Offer", name: "Karigar", price: "0", priceCurrency: "INR" },
-      { "@type": "Offer", name: "Workshop", price: "999", priceCurrency: "INR" },
-      { "@type": "Offer", name: "Jeweller", price: "2999", priceCurrency: "INR" },
-    ],
   };
 
   return (
-    <div id="landing" className={styles.page}>
+    <div id="landing" className="lp">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <Reveal rootId="landing" />
-      <a href="#main" className={styles.skip}>
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-ground"
+      >
         Skip to content
       </a>
+      <ChapterBar />
 
-      <div className={styles.sheet}>
-        <header className={styles.bar}>
-          <Link href="/" className={styles.wordmark} aria-label="Otto, home">
-            <Image src="/otto.png" alt="" width={256} height={234} className={styles.wordmarkOwl} preload />
-            <span>Otto</span>
-          </Link>
-          <nav aria-label="Main" className={styles.tab}>
-            <a href="#how">How it works</a>
-            <a href="#checker">The Checker</a>
-            <a href="#pricing">Pricing</a>
-          </nav>
-          <Link href="/login" className={styles.signIn}>
-            Sign in
-          </Link>
-        </header>
-
-        <main id="main">
-          {/* Hero: the masthead mosaic, then the title on the axis. */}
-          <section className={styles.hero} aria-labelledby="hero-title">
-            <div className={styles.heroText}>
-              <h1 id="hero-title" className={styles.heroTitle}>
-                <span className={styles.line}>
-                  <span style={{ "--i": 0 } as React.CSSProperties}>Gold moves on trust.</span>
-                </span>
-                <span className={styles.line}>
-                  <span style={{ "--i": 1 } as React.CSSProperties}>We make it signed.</span>
-                </span>
+      <main id="main">
+        {/* 1. The moment, and the product that answers it, live. */}
+        <section {...chapter("hero")} aria-labelledby="hero-title" className="lp-chapter bg-ground pt-28 lg:pt-32">
+          <div className="lp-frame grid items-center gap-x-12 gap-y-10 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <h1 id="hero-title" className="lp-h1">
+                <span className="lp-soft block">Manoj, 9 PM, Thrissur.</span>
+                <span className="block">124.300 g on his bench.</span>
               </h1>
-              <div className={styles.heroLead}>
-                <p className={styles.standfirst}>
-                  Otto records every gram of gold handed between a jeweller, a workshop and a karigar, signed by both sides.
-                </p>
-                <Link href="/demo" className={styles.btnPrimary}>
-                  Try the sample workshop <ArrowRight aria-hidden size={18} />
+              <p className="lp-lead mt-7 max-w-[36ch]">
+                Otto is a gold ledger both sides sign. The workshop weighs, Manoj checks the scale photo on WhatsApp, taps OK, and the weight is locked for
+                good.
+              </p>
+              <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2">
+                <Link href="/demo" className="lp-btn lp-btn-ink">
+                  Try the sample workshop <ArrowRight aria-hidden className="size-[18px]" />
+                </Link>
+                <Link href={sampleLinks.account} className="lp-link">
+                  See a karigar&apos;s account <ArrowRight aria-hidden className="size-4" />
                 </Link>
               </div>
+              <Art
+                name="hero-scale"
+                alt={art("heroScale")}
+                preload
+                sizes="(min-width: 1024px) 500px, 100vw"
+                delay={160}
+                className="mt-10 hidden w-[min(100%,500px)] lg:block"
+              />
             </div>
-
-            <div className={styles.mosaic}>
-              <div className={`${styles.cell} ${styles.cellA}`}>
-                <Photo picture={pictures.ringTools} sizes="(min-width: 1024px) 17vw, 1px" className={styles.cover} eager />
-              </div>
-              <div className={`${styles.cell} ${styles.cellArt}`}>
-                <Art name="hero-scale" alt={art("heroScale")} fill preload sizes="(min-width: 1024px) 34vw, 100vw" delay={120} />
-              </div>
-              <div className={`${styles.cell} ${styles.cellC}`}>
-                <HeroConfirm />
-              </div>
-              <div className={`${styles.cell} ${styles.cellD} ${styles.fieldInk}`} />
-              <div className={`${styles.cell} ${styles.cellE} ${styles.fieldGold}`} />
-              <div className={`${styles.cell} ${styles.cellH}`}>
-                <Photo picture={pictures.tola} sizes="(min-width: 1024px) 17vw, 1px" className={styles.cover} eager />
+            <div className="lg:col-span-5">
+              <div className="mx-auto max-w-[440px] lg:mr-0">
+                <ConfirmCard words={card} weight={WEIGHT} />
+                <p className="lp-note mt-3 text-center text-ink-2">This is the page Manoj opens. Tap OK or Problem.</p>
               </div>
             </div>
-          </section>
+            <Art name="hero-scale" alt="" sizes="100vw" className="mx-auto w-full max-w-[520px] lg:hidden" />
+          </div>
+        </section>
 
-          {/* The moment. */}
-          <section id="moment" className={`${styles.section} ${styles.moment}`} aria-labelledby="moment-title">
-            <div className={styles.momentText}>
-              <h2 id="moment-title" className={styles.h2} data-reveal>
-                The only proof is a notebook line
+        {/* 2. Proof before promises: the reply test, as its own slip. */}
+        <section {...chapter("proof")} aria-labelledby="proof-title" className="lp-chapter bg-ink text-ground" data-tall>
+          <div className="lp-frame grid items-end gap-x-12 gap-y-12 lg:grid-cols-12">
+            <div className="lg:col-span-6">
+              <h2 id="proof-title" className="lp-h2" data-reveal>
+                An OK is never guessed
               </h2>
-              <p className={styles.statement} data-reveal style={{ "--i": 1 } as React.CSSProperties}>
-                It is 9 PM in a Thrissur workshop. A karigar has 124.300 g of a jeweller&apos;s gold on his bench and a bridal necklace due in ten days. If the numbers ever disagree, it is his word against theirs, and he has less power.
+              <p className="lp-lead mt-5 max-w-[40ch] text-ground" data-reveal style={{ "--i": 1 } as React.CSSProperties}>
+                Karigars answer in their own words, typed or spoken. We tested Otto on {testTotal.replies} replies in five languages that it had never seen.
+              </p>
+              <p
+                className="mt-10 font-[family-name:var(--font-display)] text-[clamp(140px,17vw,250px)] leading-[0.8] font-semibold tracking-[-0.04em] text-[#D8B45C]"
+                data-reveal
+                style={{ "--i": 2 } as React.CSSProperties}
+              >
+                {testTotal.falseOk}
+              </p>
+              <p className="lp-lead mt-4 text-ground" data-reveal style={{ "--i": 3 } as React.CSSProperties}>
+                replies taken as an OK by mistake.
               </p>
             </div>
-            <figure className={styles.momentPhoto} data-reveal style={{ "--i": 2 } as React.CSSProperties}>
-              <Photo picture={pictures.kollam} sizes="(min-width: 1024px) 34vw, 62vw" className={styles.cover} />
-              <figcaption className={styles.caption}>A goldsmith at work in Kollam, Kerala.</figcaption>
-            </figure>
-            <p className={styles.momentNote} data-reveal style={{ "--i": 3 } as React.CSSProperties}>
-              About 8.1 kg of gold went missing with karigars in eight cases around Mumbai in two years. None of the reports mentions a receipt or a register.
-              <span className={styles.source}>Free Press Journal, 2024 to 2026</span>
+            <div className="lg:col-span-5 lg:col-start-8" data-reveal style={{ "--i": 2 } as React.CSSProperties}>
+              <div data-ui className="rounded-[20px] bg-[#FFFDF8] p-5 text-ink sm:p-7">
+                <p className="font-semibold">Reply test, {testDate}</p>
+                <p className="text-sm text-ink-2">Replies the word lists were never tuned on</p>
+                <table className="mt-5 w-full text-[15px]">
+                  <thead>
+                    <tr className="text-left text-sm text-ink-2">
+                      <th scope="col" className="pb-2 font-normal">
+                        Language
+                      </th>
+                      <th scope="col" className="pb-2 text-right font-normal">
+                        Replies
+                      </th>
+                      <th scope="col" className="pb-2 text-right font-normal">
+                        Read right
+                      </th>
+                      <th scope="col" className="pb-2 text-right font-normal">
+                        False OK
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {testRows.map((r) => (
+                      <tr key={r.code}>
+                        <th scope="row" className="py-1.5 text-left font-normal">
+                          <span lang={r.code}>{r.name}</span>
+                        </th>
+                        <td className="num py-1.5 text-right">{r.replies}</td>
+                        <td className="num py-1.5 text-right">{r.right}</td>
+                        <td className="num py-1.5 text-right">{r.falseOk}</td>
+                      </tr>
+                    ))}
+                    <tr className="font-semibold">
+                      <th scope="row" className="pt-3 text-left">
+                        All five
+                      </th>
+                      <td className="num pt-3 text-right">{testTotal.replies}</td>
+                      <td className="num pt-3 text-right">{testTotal.right}</td>
+                      <td className="num pt-3 text-right">{testTotal.falseOk}</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <p className="mt-5 rounded-[14px] bg-surface-2 p-4 text-[15px]">
+                  The other {testTotal.replies - testTotal.right} were marked unclear, so Otto asked again. Nothing is locked on a guess.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 3. How it works: one handover, four stops. */}
+        <section id="how" {...chapter("how")} aria-labelledby="how-title" className="scroll-mt-16">
+          <Stages />
+        </section>
+
+        {/* 4. Five languages, one weight. */}
+        <section id="languages" {...chapter("languages")} aria-labelledby="lang-title" className="lp-chapter bg-surface">
+          <div className="lp-frame">
+            <div className="grid items-end gap-x-12 gap-y-5 lg:grid-cols-12">
+              <h2 id="lang-title" className="lp-h2 lg:col-span-7" data-reveal>
+                His language. The same numbers.
+              </h2>
+              <p className="lp-lead lg:col-span-5" data-reveal style={{ "--i": 1 } as React.CSSProperties}>
+                Malayalam, Bengali, Hindi, Tamil and English today. Every word changes to his; the weight never does.
+              </p>
+            </div>
+            <div className="mt-12" data-reveal style={{ "--i": 2 } as React.CSSProperties}>
+              <Languages sheets={sheets} weight={WEIGHT} held="31.868" initial="bn" />
+            </div>
+          </div>
+        </section>
+
+        {/* 5. What each side gets: the same record, read from both ends. */}
+        <section id="sides" {...chapter("sides")} aria-labelledby="sides-title" className="scroll-mt-16 bg-surface-2">
+          <div className="lp-frame pt-[clamp(72px,10vw,144px)] pb-12 text-center">
+            <h2 id="sides-title" className="lp-h2 mx-auto max-w-[18ch]" data-reveal>
+              Otto reads the same from both sides
+            </h2>
+            <p className="lp-lead mx-auto mt-5 max-w-[44ch]" data-reveal style={{ "--i": 1 } as React.CSSProperties}>
+              One record of every gram. The workshop and the karigar each hold it, and neither can change it alone.
             </p>
-          </section>
-
-          {/* How it works: the four steps as one bar, sized by how long each takes. */}
-          <section id="how" className={`${styles.section} ${styles.how}`} aria-labelledby="how-title">
-            <h2 id="how-title" className={styles.h2Wide} data-reveal>
-              Every handover, four steps
-            </h2>
-            <ol data-ui className={styles.steps}>
-              {steps.map((s, i) => (
-                <li key={s.name} className={styles.step} data-tone={s.tone} style={{ "--grow": s.grow, "--i": i } as React.CSSProperties} data-reveal>
-                  <div className={styles.stepBlock}>
-                    <p className={styles.stepWord}>{s.word}</p>
-                    <p className={styles.stepName}>{s.name}</p>
-                    {s.tone === "ink" ? (
-                      <p className={styles.stepChain}>
-                        <CircleCheck aria-hidden size={16} /> Chain checked, all entries verified
-                      </p>
-                    ) : null}
-                  </div>
-                  <p className={styles.stepClause}>{s.clause}</p>
-                </li>
-              ))}
-            </ol>
-          </section>
-
-          {/* The live thing. */}
-          <section id="checker" className={`${styles.section} ${styles.checkerSection}`} aria-labelledby="checker-title">
-            <div className={styles.checkerIntro}>
-              <h2 id="checker-title" className={styles.h2} data-reveal>
-                Try the Checker
-              </h2>
-              <p className={styles.checkerLead} data-reveal style={{ "--i": 1 } as React.CSSProperties}>
-                The phone and a cloud model each read the scale photo. Plain code accepts the weight only when both readings agree to the last digit. No model can overrule it.
-              </p>
-            </div>
-            <div className={styles.checkerBody} data-reveal style={{ "--i": 2 } as React.CSSProperties}>
-              <Checker initialPhone={initialPhone} initialCloud={initialCloud} />
-            </div>
-          </section>
-
-          {/* Each side. */}
-          <section id="sides" className={`${styles.section} ${styles.sides}`} aria-labelledby="sides-title">
-            <h2 id="sides-title" className={styles.h2Wide} data-reveal>
-              One record, three sides
-            </h2>
-            <div className={styles.stack}>
-              <article className={styles.side} data-tone="wash">
-                <h3 className={styles.sideName}>For the jeweller</h3>
-                <p className={styles.sideText}>Every karigar on one board: gold out in pure weight, dates at risk, and what is owed. Issue and receive at the counter by photo.</p>
-                <div className={styles.sideField}>
-                  <BoardFragment />
-                </div>
-              </article>
-              <article className={styles.side} data-tone="stone">
-                <h3 className={styles.sideName}>For the workshop</h3>
-                <p className={styles.sideText}>Both sides in one place: the shops you work for and the workers at your bench. Workers sign at the scale with a PIN; papers draft themselves.</p>
-                <div className={styles.sideField}>
-                  <BenchFragment />
-                </div>
-              </article>
-              <article className={styles.side} data-tone="ink">
-                <h3 className={styles.sideName}>For the karigar</h3>
-                <p className={styles.sideText}>His own account with every jeweller, in his language, any time. Free, always. His record is his, shared only until a date he sets.</p>
-                <div className={styles.sideField}>
-                  <KarigarFragment />
-                </div>
-              </article>
-            </div>
-          </section>
-
-          {/* Otto AI asks first. */}
-          <section id="otto-ai" className={`${styles.section} ${styles.agent}`} aria-labelledby="agent-title">
-            <ul className={styles.agentFacts} data-reveal>
-              <li>Models propose.</li>
-              <li>Code decides.</li>
-              <li>People approve.</li>
-            </ul>
-            <div className={styles.agentText}>
-              <h2 id="agent-title" className={styles.h2} data-reveal>
-                Otto AI asks first
-              </h2>
-              <p className={styles.statement} data-reveal style={{ "--i": 1 } as React.CSSProperties}>
-                <Image src="/otto.png" alt="Otto AI, a gold owl with a jeweller's loupe" width={256} height={234} className={styles.dropCap} />
-                Otto AI drafts the reminders, the re-plans, the bills and the settlements. It never sends one on its own. Before money moves, a bill goes out, a date changes or a record is shared, it asks the person it affects, and waits.
-              </p>
-            </div>
-            <div className={styles.agentCard} data-reveal style={{ "--i": 2 } as React.CSSProperties}>
-              <ApprovalCard />
-            </div>
-          </section>
-
-          {/* Languages. */}
-          <section id="languages" className={`${styles.section} ${styles.languages}`} aria-labelledby="lang-title">
-            <div className={styles.langHead}>
-              <h2 id="lang-title" className={styles.h2Two} data-reveal>
-                <span className={styles.soft}>His language, his account.</span>
-                <span>The numbers never change.</span>
-              </h2>
-              <Link href={sampleLinks.account} className={styles.btnSecondary}>
-                Open a karigar&apos;s account
-              </Link>
-            </div>
-            <div data-reveal style={{ "--i": 1 } as React.CSSProperties}>
-              <Languages sheets={languageSheets} initial="bn" />
-            </div>
-            <p className={styles.langFoot}>Five languages in the app today, eleven planned. Translations are drafts until a native speaker from the trade checks them.</p>
-          </section>
-
-          {/* Pricing. */}
-          <section id="pricing" className={`${styles.section} ${styles.pricing}`} aria-labelledby="pricing-title">
-            <table className={styles.priceTable}>
-              <caption className={styles.srOnly}>Otto prices for karigars, workshops and jewellers</caption>
-              <thead>
-                <tr>
-                  <th scope="col" className={styles.priceCorner}>
-                    <h2 id="pricing-title" className={styles.h2}>
-                      Free for karigars
-                    </h2>
-                  </th>
-                  {planList.map((p) => (
-                    <th key={p.name} scope="col" data-chosen={p.chosen ? "" : undefined}>
-                      <span className={styles.planName}>{p.name}</span>
-                      <span className={styles.planPrice}>{p.price}</span>
-                      <span className={styles.planPeriod}>{p.period}</span>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {planRows.map((row, r) => (
-                  <tr key={row}>
-                    <th scope="row">{row}</th>
-                    {planList.map((p) => (
-                      <td key={p.name} data-chosen={p.chosen ? "" : undefined}>
-                        {p.rows[r]}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-                <tr className={styles.priceActions}>
-                  <th scope="row">
-                    <span className={styles.srOnly}>Start</span>
-                  </th>
-                  {planList.map((p) => (
-                    <td key={p.name} data-chosen={p.chosen ? "" : undefined}>
-                      <Link href={p.action.href} className={p.chosen ? styles.btnPrimary : styles.btnSecondary}>
-                        {p.action.label}
-                      </Link>
-                    </td>
-                  ))}
-                </tr>
-              </tbody>
-            </table>
-
-            <div className={styles.planBlocks}>
-              <h2 className={styles.h2}>Free for karigars</h2>
-              {planList.map((p) => (
-                <div key={p.name} className={styles.planBlock} data-chosen={p.chosen ? "" : undefined}>
-                  <p className={styles.planName}>{p.name}</p>
-                  <p className={styles.planPrice}>{p.price}</p>
-                  <p className={styles.planPeriod}>{p.period}</p>
-                  <dl>
-                    {planRows.map((row, r) => (
-                      <div key={row}>
-                        <dt>{row}</dt>
-                        <dd>{p.rows[r]}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                  <Link href={p.action.href} className={p.chosen ? styles.btnPrimary : styles.btnSecondary}>
-                    {p.action.label}
-                  </Link>
-                </div>
-              ))}
-            </div>
-            <p className={styles.priceNote}>Jewellery shop software today costs ₹9,970 to ₹75,000 a year, and none of it lets a karigar see his own balance.</p>
-          </section>
-
-          {/* FAQ: a band per question, every answer open. */}
-          <section id="faq" className={styles.faq} aria-labelledby="faq-title">
-            <div className={styles.faqHead}>
-              <h2 id="faq-title" className={styles.faqTitle} data-reveal>
-                Fair questions
-              </h2>
-            </div>
-            {faqs.map((f) => (
-              <div key={f.q} className={styles.faqBand}>
-                <h3 className={styles.faqQ} data-reveal>
-                  {f.q}
+          </div>
+          <div className="grid lg:grid-cols-2">
+            <article aria-labelledby="side-workshop" className="lp-edge-l bg-surface-2 pt-6 pr-[var(--lp-margin)] pb-[clamp(56px,8vw,112px)] lg:pr-12">
+              <div className="ml-auto max-w-[560px]">
+                <h3 id="side-workshop" className="display text-[26px]">
+                  The workshop
                 </h3>
-                <p className={styles.faqA} data-reveal style={{ "--i": 1 } as React.CSSProperties}>
-                  {f.a}
-                </p>
+                <ul className="lp-lead mt-5 space-y-3">
+                  {workshopGets.map((t) => (
+                    <li key={t} className="flex gap-3">
+                      <span aria-hidden className="mt-[0.6em] size-2 shrink-0 rounded-full bg-gold" />
+                      {t}
+                    </li>
+                  ))}
+                </ul>
+                <div data-ui className="mt-10 rounded-[20px] bg-surface p-5 text-[15px] sm:p-6">
+                  <p className="text-ink-2">Gold out with karigars</p>
+                  <p className="display num mt-1 text-[40px] leading-none tracking-[-0.02em]">
+                    105.341<span className="unit"> g</span>
+                  </p>
+                  <ul className="mt-5 space-y-2.5">
+                    {[
+                      ["Selvam", "37.872", "On track", "bg-good"],
+                      ["Manoj", "31.868", "On track", "bg-good"],
+                      ["Biswajit", "21.801", "Watch", "bg-watch"],
+                      ["Ramesh", "13.800", "Late", "bg-bad"],
+                    ].map(([name, g, s, dot]) => (
+                      <li key={name} className="flex items-center justify-between gap-3">
+                        <span className="font-medium">{name}</span>
+                        <span className="flex items-center gap-5">
+                          <span className="num font-semibold">{g} g</span>
+                          <span className="flex w-20 items-center gap-2 text-sm">
+                            <span aria-hidden className={`size-2 rounded-full ${dot}`} />
+                            {s}
+                          </span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
-            ))}
-          </section>
+            </article>
+            <article aria-labelledby="side-karigar" className="lp-edge-r bg-gold-wash pt-14 pb-[clamp(56px,8vw,112px)] pl-[var(--lp-margin)] lg:pt-6 lg:pl-12">
+              <div className="max-w-[560px]">
+                <h3 id="side-karigar" className="display text-[26px]">
+                  The karigar
+                </h3>
+                <ul className="lp-lead mt-5 space-y-3">
+                  {karigarGets.map((t) => (
+                    <li key={t} className="flex gap-3">
+                      <span aria-hidden className="mt-[0.6em] size-2 shrink-0 rounded-full bg-gold" />
+                      {t}
+                    </li>
+                  ))}
+                </ul>
+                <div data-ui lang="ml" className="mt-10 rounded-[20px] bg-surface p-5 text-[15px] sm:p-6">
+                  <p className="text-ink-2">{mlm.account.goldWithMe}</p>
+                  <p className="display num mt-1 text-[40px] leading-none tracking-[-0.02em]">
+                    31.868<span className="unit"> g</span>
+                  </p>
+                  <div className="mt-5 rounded-[14px] bg-surface-2 p-4">
+                    <p className="text-sm text-ink-2">{mlm.account.youReceive}</p>
+                    <p className="num mt-0.5 text-2xl font-semibold">₹7,171.06</p>
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <span className="flex min-h-11 items-center justify-center rounded-full bg-ink px-3 text-center text-sm font-semibold text-ground">
+                      {mlm.account.approve}
+                    </span>
+                    <span className="flex min-h-11 items-center justify-center rounded-full bg-surface-2 px-3 text-center text-sm font-semibold">
+                      {mlm.account.question}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
 
-          {/* Close: three photographs, then the field with the action and the team. */}
-          <section id="start" className={styles.close} aria-labelledby="close-title">
-            <div className={styles.strip}>
-              <Photo picture={pictures.tools} sizes="(min-width: 768px) 34vw, 100vw" className={styles.cover} />
-              <Photo picture={pictures.margao} sizes="(min-width: 768px) 34vw, 50vw" className={styles.cover} />
-              <Photo picture={pictures.scale} sizes="(min-width: 768px) 34vw, 50vw" className={styles.cover} />
-            </div>
-            <div className={styles.closeField}>
-              <div className={styles.closeText}>
-                <h2 id="close-title" className={styles.h2} data-reveal>
-                  Sign your first weight
+        {/* 6. The honest limits, after the evidence. */}
+        <section id="questions" {...chapter("limits")} aria-labelledby="limits-title" className="lp-chapter bg-ground">
+          <div className="lp-frame grid gap-x-12 gap-y-8 lg:grid-cols-12">
+            <div className="lg:col-span-4">
+              <div className="lg:sticky lg:top-28">
+                <h2 id="limits-title" className="lp-h2" data-reveal>
+                  The honest limits
                 </h2>
-                <p className={styles.closeStatement} data-reveal style={{ "--i": 1 } as React.CSSProperties}>
-                  Gold moves on trust. <Link href="/demo">Open the sample workshop</Link> and watch one weight get signed by both sides.
-                </p>
-                <p className={styles.closeTeam} data-reveal style={{ "--i": 2 } as React.CSSProperties}>
-                  Built by Zevora Labs: {team.slice(0, -1).join(", ")} and {team.at(-1)}. Our family runs a gold job-work unit in Kerala, so we built Otto from inside the trade.
+                <p className="lp-lead mt-5" data-reveal style={{ "--i": 1 } as React.CSSProperties}>
+                  What works, what is a sample, and what is not built yet.
                 </p>
               </div>
-              <Image src="/otto.png" alt="" width={256} height={234} className={styles.closeOwl} />
             </div>
-          </section>
-        </main>
-      </div>
-
-      <footer className={styles.footer}>
-        <div className={styles.footCols}>
-          <div>
-            <p className={styles.footFirst}>Otto</p>
-            <p>Every gram of gold, signed by both sides.</p>
-            <p>Zevora Labs, Kerala</p>
-          </div>
-          <nav aria-label="Try it">
-            <p className={styles.footFirst}>Try it</p>
-            <Link href="/demo">Sample workshop</Link>
-            <Link href={sampleLinks.account}>A karigar&apos;s account</Link>
-            <Link href="/accuracy">Reading accuracy</Link>
-            <Link href="/login">Sign in</Link>
-          </nav>
-          <div>
-            <p className={styles.footFirst}>Open</p>
-            <a href={repoUrl}>Code on GitHub</a>
-            <p>Every name and number shown is a placeholder.</p>
-          </div>
-          <div className={styles.footCredits}>
-            <p className={styles.footFirst}>Pictures</p>
-            <ul>
-              {credits.map((c) => (
-                <li key={c.src}>
-                  <a href={c.page}>{c.title}</a>, {c.creator}, <a href={c.licenseUrl}>{c.license}</a>
-                </li>
+            <div className="lp-faq space-y-2 lg:col-span-8">
+              {limits.map((f, i) => (
+                <details key={f.q} name="limits" open={i === 0}>
+                  <summary>
+                    {f.q}
+                    <span aria-hidden className="lp-plus" />
+                  </summary>
+                  <p className="max-w-[60ch] px-6 pb-6 text-base leading-relaxed">{f.a}</p>
+                </details>
               ))}
-            </ul>
+            </div>
           </div>
-        </div>
-        <div className={styles.footMark}>
-          <svg viewBox="0 4 216 120" role="img" aria-label="Otto" className={styles.footWord}>
-            <text x="0" y="118">
-              Otto
-            </text>
-          </svg>
-          <div className={styles.footClose}>
-            <p className={styles.footLine}>Otto reads the same from both sides.</p>
-            <p>© 2026 Zevora Labs. Sample data only.</p>
+        </section>
+
+        {/* 7. The one action: the product's own first screen, already open. */}
+        <section id="start" {...chapter("start")} aria-labelledby="start-title" className="lp-chapter bg-[#A8812A] text-ink" data-tall>
+          <div className="lp-frame grid items-end gap-x-12 gap-y-10 lg:grid-cols-12">
+            <div className="lg:col-span-6">
+              <h2 id="start-title" className="lp-h1" data-reveal>
+                Sign your first weight
+              </h2>
+              <p className="lp-lead mt-6 max-w-[36ch]" data-reveal style={{ "--i": 1 } as React.CSSProperties}>
+                You open a made-up workshop as its owner. Give gold to a karigar, answer for him, and watch the weight lock.
+              </p>
+            </div>
+            <div className="lg:col-span-5 lg:col-start-8">
+              <div data-ui className="mx-auto max-w-[440px] rounded-[24px] bg-surface p-6 sm:p-8 lg:mr-0">
+                <Art name="pouches" size="spot" enter={false} />
+                <p className="display mt-3 text-[28px] leading-tight">Try the sample workshop</p>
+                <p className="mt-2 text-ink-2">Made-up karigars, lots and weighings. You open it as its owner.</p>
+                <form action={startDemo} className="mt-6">
+                  <button type="submit" className="lp-btn lp-btn-ink w-full">
+                    Open the sample workshop <ArrowRight aria-hidden className="size-[18px]" />
+                  </button>
+                </form>
+                <p className="mt-3 text-sm text-ink-2">If you are signed in to your own workshop, this signs you out of it.</p>
+              </div>
+            </div>
           </div>
+        </section>
+      </main>
+
+      <footer {...chapter("footer")} className="bg-ink text-ground">
+        <div className="lp-frame pt-20 pb-10">
+          <div className="grid gap-10 md:grid-cols-12">
+            <div className="md:col-span-5">
+              <p className="lp-lead">Every gram of gold, signed by both sides.</p>
+              <p className="lp-note mt-3 max-w-[44ch] text-ground/75">
+                Built by Zevora Labs in Kerala. Our family runs a gold job-work unit, so Otto is built from inside the trade.
+              </p>
+            </div>
+            <nav aria-label="Try it" className="flex flex-col items-start md:col-span-3">
+              <Link href="/demo" className="py-1.5 hover:underline hover:underline-offset-4">
+                Sample workshop
+              </Link>
+              <Link href={sampleLinks.account} className="py-1.5 hover:underline hover:underline-offset-4">
+                A karigar&apos;s account
+              </Link>
+              <Link href="/n" className="py-1.5 hover:underline hover:underline-offset-4">
+                Privacy notice
+              </Link>
+              <Link href="/login" className="py-1.5 hover:underline hover:underline-offset-4">
+                Sign in
+              </Link>
+            </nav>
+            <div className="flex flex-col items-start md:col-span-4">
+              <a href="https://github.com/SooryaCodes/otto" className="py-1.5 hover:underline hover:underline-offset-4">
+                Code on GitHub
+              </a>
+              <p className="lp-note mt-2 text-ground/75">Every name and number on this page is made up.</p>
+            </div>
+          </div>
+          <p
+            aria-hidden
+            className="mt-16 text-center font-[family-name:var(--font-display)] text-[clamp(96px,24vw,360px)] leading-[0.8] font-semibold tracking-[-0.04em] text-ground"
+          >
+            Otto
+          </p>
+          <p className="lp-note mt-8 text-center text-ground/75">© 2026 Zevora Labs. Otto reads the same from both sides.</p>
         </div>
       </footer>
     </div>

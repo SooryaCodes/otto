@@ -53,7 +53,7 @@ export function WeighingFacts({
           {touch.slipUrl ? (
             <>
               {" · "}
-              <a href={touch.slipUrl} target="_blank" rel="noreferrer" className="font-medium text-gold-deep hover:underline hover:underline-offset-4">
+              <a href={touch.slipUrl} target="_blank" rel="noreferrer" className="-my-3 inline-block py-3 font-medium text-gold-deep hover:underline hover:underline-offset-4">
                 {labels.seeSlip}
               </a>
             </>

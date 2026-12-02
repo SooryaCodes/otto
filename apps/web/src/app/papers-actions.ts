@@ -60,8 +60,11 @@ export async function saveRates(form: FormData): Promise<void> {
   redirect(failed ? `/papers?error=${failed}#rate` : "/papers?saved=rate#rate");
 }
 
-export async function moveHuid(id: string, form: FormData): Promise<void> {
-  const status = text(form, "status") as HuidStatus;
+/**
+ * The status comes bound, not from the form: a button with a server action as its formAction loses
+ * its own name and value (React renames it), so "Mark sold" used to arrive with no status at all.
+ */
+export async function moveHuid(id: string, status: HuidStatus, form: FormData): Promise<void> {
   const back = backTo(form, "/papers");
   let failed: string | null = null;
   try {

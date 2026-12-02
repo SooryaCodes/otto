@@ -154,7 +154,7 @@ export async function login(_prev: LoginState, form: FormData): Promise<LoginSta
     await setSessionToken(result.accessToken);
     (await cookies()).delete(DEMO_COOKIE);
   } catch (error) {
-    if (error instanceof ApiError && error.code === "NETWORK") return { error: "The Otto API is not reachable right now." };
+    if (error instanceof ApiError && error.code === "NETWORK") return { error: "Otto cannot be reached right now. Check the internet and try again." };
     return { error: "That phone number and password did not match." };
   }
   redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/board");

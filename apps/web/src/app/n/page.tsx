@@ -38,7 +38,7 @@ export default async function NoticePage({ searchParams }: PageProps<"/n">) {
       <div className="flex h-16 items-center justify-between gap-3">
         {token ? (
           <p className="flex min-w-0 items-center gap-1.5 text-[13px] leading-tight text-ink-2">
-            <Lock className="size-3.5 shrink-0" aria-hidden /> <span className="line-clamp-2">{c("secureLink")}</span>
+            <Lock className="size-3.5 shrink-0" aria-hidden /> <span className="">{c("secureLink")}</span>
           </p>
         ) : (
           <Logo />

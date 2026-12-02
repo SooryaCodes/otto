@@ -17,7 +17,7 @@ export default async function RecordPage({ params }: PageProps<"/records/[token]
     <main className="mx-auto w-full max-w-2xl px-5 pb-16">
       <div className="flex h-16 items-center justify-between gap-3">
         <Logo />
-        <Simulated>Simulated lender connection</Simulated>
+        <Simulated>Sample: no bank is connected yet</Simulated>
       </div>
 
       {!res.ok ? (
@@ -59,7 +59,7 @@ function RecordBody({ data }: { data: RecordView }) {
         </div>
         <div>
           <p className="text-ink-2">On time</p>
-          <p className="figure mt-3">{data.onTimePercent == null ? <span className="text-ink-3">None yet</span> : <span className="num">{data.onTimePercent}%</span>}</p>
+          <p className="figure mt-3">{data.onTimePercent == null ? <span className="text-ink-2">None yet</span> : <span className="num">{data.onTimePercent}%</span>}</p>
           <p className="mt-2 text-sm text-ink-2">
             {data.lotsDelivered === 1 ? "Of 1 lot delivered" : `Of ${data.lotsDelivered} lots delivered`}
           </p>
@@ -76,11 +76,11 @@ function RecordBody({ data }: { data: RecordView }) {
               <span className="text-ink-2"> agreed</span>
             </>
           ) : (
-            <span className="text-ink-3">No piece back yet</span>
+            <span className="text-ink-2">No piece back yet</span>
           )}
         </Row>
         <Row label="Disputes">{disputes}</Row>
-        <Row label="On Otto since">{data.since ? formatDate(data.since) : <span className="text-ink-3">Not yet</span>}</Row>
+        <Row label="On Otto since">{data.since ? formatDate(data.since) : <span className="text-ink-2">Not yet</span>}</Row>
         <Row label="Shared until">{formatDate(data.consent.until)}</Row>
       </dl>
 

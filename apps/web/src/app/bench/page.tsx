@@ -151,7 +151,7 @@ export default async function BenchPage({ searchParams }: PageProps<"/bench">) {
               pinWrong: t("pinWrong"),
               delete: t("delete"),
               tryAgain: c("tryAgain"),
-              samplePin: demo ? `${t("samplePin", { pin: SAMPLE_PIN })} · Simulated` : undefined,
+              samplePin: demo ? t("samplePin", { pin: SAMPLE_PIN }) : undefined,
               noticeIntro: tr.notice("beforeOk"),
               noticeRead: tr.notice("read"),
               noticeChanged: tr.notice("changed"),

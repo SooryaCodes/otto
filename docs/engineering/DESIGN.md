@@ -33,14 +33,17 @@ Spacing: 4px base. Cards pad 24px (20px on phones). Sections 48px apart on deskt
 
 ## Type
 
-- **Figures and titles:** Instrument Serif (Google Fonts), regular. Used for the screen's big figure, page titles and a person's name at the top of their account. Never for body text or tables.
+Changed 2 December 2026: the serif (Instrument Serif) was ruled out for this audience. No serif anywhere.
+
+- **Figures and titles:** Anek (Ek Type, Google Fonts, OFL), made for Indian scripts. Anek Latin, weight 600, for the screen's big figure, page titles and a person's name; Anek Malayalam, Bangla, Devanagari and Tamil take over glyph by glyph when the title is in that script. Big figures use tabular digits so weights line up, and stay the largest thing on the screen. Never for body text or tables. Web: the `figure`, `title` and `display` utilities in `globals.css`; only Anek Latin is preloaded, each script's Anek loads when its script appears.
 - **Everything else:** Geist, with Noto Sans Malayalam, Bengali, Devanagari and Tamil as fallbacks for each script.
 - **Numbers in lists and tables:** Geist with tabular figures. No monospace anywhere.
+- **Indian scripts:** body lines at 1.6 and titles at 1.35 in Malayalam, Tamil, Bengali and Hindi (Latin: 1.5 and 1.15), so conjuncts never touch. Long words break rather than push the page sideways.
 
 | Step | Size | Font | Use |
 |---|---|---|---|
-| figure | 56px desktop, 48px phone | Instrument Serif | the screen's one big number |
-| title | 36px desktop, 30px phone | Instrument Serif | page title, person's name |
+| figure | 56px desktop, 48px phone, 600 | Anek | the screen's one big number |
+| title | 36px desktop, 30px phone, 600 | Anek | page title, person's name |
 | heading | 18px, 600 | Geist | card and section headings |
 | body | 16px, 400 | Geist | everything readable |
 | note | 14px | Geist, ink-2 | dates, secondary notes |
@@ -58,6 +61,9 @@ Weights always show three decimals and the unit with a thin space: `62.000 g`. T
 - **Card:** surface, 20px radius, no border, no shadow. Its heading is 18px 600 with an optional text button on the right.
 - **List row:** 64px tall minimum, avatar or thumbnail on the left, one main line and one note line, a value or action on the right. Hover and press: surface-2.
 - **Disclosure:** "Why?" or "Details" as a text button that opens the explanation in place.
+- **Owner shell (web):** on wide screens a full-height sticky sidebar on surface-2: the Otto mark and the workshop's name at the top; Today, Lots, People, Otto AI; then a "Records" group (Hallmarking, Papers, Complaints); at the foot the sample marker (only in the sample workshop), the bench tablet and the signed-in person (name, then role; the role is never said twice). On phones and tablets, a top bar with the workshop and "?", and a light tab bar at the bottom: Today, Lots, People, Otto AI and More (the records, the bench tablet, the person).
+- **Sample marker:** made-up data is marked with a gold dot and the word "Sample", never "simulated", "fixtures" or "placeholder".
+- **Form fields:** a 14px ink-2 label over a filled surface-2 field, 48px tall; buttons beside a field are 48px too, so a row of field and buttons lines up. No white fields inside grey panels.
 - **Empty state:** one sentence of what will appear here, and the action that makes it appear.
 
 ## Screens (what is biggest)
@@ -71,7 +77,7 @@ Weights always show three decimals and the unit with a thin space: `62.000 g`. T
 | Confirm (phone) | Is this weight right? | The weight, and the photo | OK (primary) and Problem (secondary), full width |
 | Bench (tablet) | Who am I, and what is waiting for me? | Name tiles, then a PIN pad | The weighings waiting, each with OK |
 | Record (lender) | Can I trust this karigar? | Gold handled and on-time share | Wastage against terms, disputes, consent end date |
-| Landing | What is Otto? | The promise and a live piece of the product | The four steps, one line each; one action |
+| Landing | What is Otto? | A named karigar in one moment, and the live confirm page beside it | Proof (the held-out reply test), the four steps as stops, five languages, what each side gets, the honest limits, one action: the sample workshop |
 
 ## Illustrations
 

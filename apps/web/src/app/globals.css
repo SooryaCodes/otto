@@ -10,9 +10,13 @@
 */
 
 @theme inline {
-  /* Faces: Instrument Serif for the big figure, titles and a person's name; Geist for everything else. */
+  /*
+    Faces: Anek for the big figure, titles and a person's name, in the reader's own script (Anek Latin,
+    then Anek Malayalam, Bangla, Devanagari and Tamil glyph by glyph); Geist for everything else, with
+    Noto Sans for each Indian script. No serif anywhere.
+  */
   --font-sans: var(--font-geist), var(--font-noto-ml), var(--font-noto-bn), var(--font-noto-dv), var(--font-noto-ta), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-instrument), var(--font-geist), var(--font-noto-ml), var(--font-noto-bn), var(--font-noto-dv), var(--font-noto-ta), Georgia, serif;
+  --font-display: var(--font-anek), var(--font-anek-ml), var(--font-anek-bn), var(--font-anek-dv), var(--font-anek-ta), var(--font-geist), ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-sans);
 
   /* Otto tokens */
@@ -110,6 +114,15 @@
     @apply bg-background text-foreground;
     font-size: 16px;
     line-height: 1.5;
+    /* A long word (a Malayalam compound, a HUID, a link) breaks instead of pushing the page sideways. */
+    overflow-wrap: break-word;
+  }
+  /* Malayalam, Tamil, Bengali and Hindi sit taller than Latin: give their lines more room. */
+  :lang(ml),
+  :lang(ta),
+  :lang(bn),
+  :lang(hi) {
+    line-height: 1.6;
   }
   :focus-visible {
     outline: 2px solid var(--gold);
@@ -133,29 +146,44 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The screen's one big number: 48px on phones, 56px on wider screens. */
+/* The screen's one big number: Anek, 48px on phones, 56px wider, even digits so weights line up. */
 @utility figure {
-  font-family: var(--font-serif);
-  font-weight: 400;
+  font-family: var(--font-display);
+  font-weight: 600;
   font-size: 48px;
   line-height: 1;
-  letter-spacing: -0.01em;
-  font-variant-numeric: lining-nums;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums lining-nums;
   @media (width >= 40rem) {
     font-size: 56px;
   }
 }
 
-/* Page title and a person's name: 30px on phones, 36px wider. */
+/* Page title and a person's name: Anek, 30px on phones, 36px wider. Indian scripts get taller lines. */
 @utility title {
-  font-family: var(--font-serif);
-  font-weight: 400;
+  font-family: var(--font-display);
+  font-weight: 600;
   font-size: 30px;
-  line-height: 1.1;
-  letter-spacing: -0.005em;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  &:lang(ml),
+  &:lang(ta),
+  &:lang(bn),
+  &:lang(hi) {
+    line-height: 1.35;
+    letter-spacing: 0;
+  }
   @media (width >= 40rem) {
     font-size: 36px;
   }
+}
+
+/* Anek for a heading set by hand (a draft's title, the bench's question). */
+@utility display {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 /* The unit after a weight: ink-2 and smaller than the figure. */

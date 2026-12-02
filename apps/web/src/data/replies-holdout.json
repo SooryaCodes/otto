@@ -1,0 +1,32 @@
+{
+  "_note": "Copied from eval/results/replies-holdout.json (pnpm -F @otto/eval replies:holdout). Counts only. Shown on the landing page; update it when the held-out test is run again.",
+  "generatedAt": "2026-12-01T14:23:00.262Z",
+  "set": "labels-holdout.json",
+  "report": {
+    "en": {
+      "replies": 10,
+      "accuracyPercent": 90,
+      "falseOk": 0
+    },
+    "ml": {
+      "replies": 10,
+      "accuracyPercent": 90,
+      "falseOk": 0
+    },
+    "hi": {
+      "replies": 10,
+      "accuracyPercent": 100,
+      "falseOk": 0
+    },
+    "bn": {
+      "replies": 10,
+      "accuracyPercent": 90,
+      "falseOk": 0
+    },
+    "ta": {
+      "replies": 10,
+      "accuracyPercent": 80,
+      "falseOk": 0
+    }
+  }
+}
