@@ -118,7 +118,7 @@ fun LotsScreen(onLot: (String) -> Unit, onNewLot: () -> Unit) {
                 Column(Modifier.padding(horizontal = ScreenPadding)) {
                     when (val s = vm.state) {
                         LoadState.Loading -> LoadingBox()
-                        is LoadState.Failed -> OttoCard { EmptyState(s.message.asString(), actionLabel = stringResource(R.string.action_retry), onAction = { vm.refresh() }) }
+                        is LoadState.Failed -> OttoCard { EmptyState(s.message.asString(), actionLabel = stringResource(R.string.action_retry), onAction = { vm.refresh() }, art = ArtPiece.Bead) }
                         is LoadState.Ready -> {
                             OttoCard(padding = false, modifier = Modifier) {
                                 Column(Modifier.padding(8.dp)) {

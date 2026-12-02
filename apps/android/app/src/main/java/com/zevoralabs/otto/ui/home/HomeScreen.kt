@@ -189,7 +189,7 @@ fun HomeScreen(onWeigh: () -> Unit, onLot: (String) -> Unit, onNeedsYou: () -> U
 
             when (val s = vm.state) {
                 LoadState.Loading -> item { LoadingBox() }
-                is LoadState.Failed -> item { OttoCard { EmptyState(s.message.asString(), actionLabel = stringResource(R.string.action_retry), onAction = { vm.refresh() }) } }
+                is LoadState.Failed -> item { OttoCard { EmptyState(s.message.asString(), actionLabel = stringResource(R.string.action_retry), onAction = { vm.refresh() }, art = ArtPiece.Bead) } }
                 is LoadState.Ready -> {
                     item { NeedsYouCard(s.value.drafts, needsYouLive, onNeedsYou) }
                     if (s.value.atRisk.isNotEmpty()) item { AtRiskCard(s.value.atRisk, onLot) }

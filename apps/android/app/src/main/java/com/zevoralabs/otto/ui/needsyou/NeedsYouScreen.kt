@@ -177,7 +177,7 @@ fun NeedsYouScreen(onPerson: (String) -> Unit = {}) {
                     LoadState.Loading -> item { LoadingBox() }
                     is LoadState.Failed -> item {
                         OttoCard(Modifier.padding(horizontal = ScreenPadding)) {
-                            EmptyState(s.message.asString(), actionLabel = stringResource(R.string.action_retry), onAction = { vm.refresh() })
+                            EmptyState(s.message.asString(), actionLabel = stringResource(R.string.action_retry), onAction = { vm.refresh() }, art = ArtPiece.Bead)
                         }
                     }
                     is LoadState.Ready -> {

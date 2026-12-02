@@ -37,6 +37,8 @@ import com.zevoralabs.otto.data.model.Plan
 import com.zevoralabs.otto.ui.components.CardHeading
 import com.zevoralabs.otto.ui.components.Disclosure
 import com.zevoralabs.otto.ui.components.EmptyState
+import com.zevoralabs.otto.ui.components.ArtWidth
+import com.zevoralabs.otto.ui.components.ArtPiece
 import com.zevoralabs.otto.ui.components.IconDisc
 import com.zevoralabs.otto.ui.components.LoadState
 import com.zevoralabs.otto.ui.components.LoadingBox
@@ -118,7 +120,7 @@ fun LotDetailScreen(lotId: String, onBack: () -> Unit, onWeigh: () -> Unit, onAd
             }
             is LoadState.Failed -> {
                 ScreenTitle("", onBack = onBack)
-                EmptyState(s.message.asString(), actionLabel = stringResource(R.string.action_retry), onAction = vm::refresh)
+                EmptyState(s.message.asString(), actionLabel = stringResource(R.string.action_retry), onAction = vm::refresh, art = ArtPiece.Bead, artWidth = ArtWidth.Moment)
             }
             is LoadState.Ready -> {
                 val lot = s.value

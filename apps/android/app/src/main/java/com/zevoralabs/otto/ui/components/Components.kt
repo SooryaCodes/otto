@@ -21,6 +21,12 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -54,6 +60,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.zevoralabs.otto.R
 import com.zevoralabs.otto.data.local.QueueState
@@ -189,6 +196,7 @@ fun PrimaryButton(
         enabled = enabled && !loading,
         modifier = modifier.fillMaxWidth().height(52.dp),
         shape = OttoShapes.Round,
+        contentPadding = ButtonPadding,
         colors = ButtonDefaults.buttonColors(
             containerColor = OttoColors.Ink,
             contentColor = OttoColors.OnInk,
@@ -203,7 +211,7 @@ fun PrimaryButton(
                 Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(10.dp))
             }
-            Text(text, style = OttoType.Label)
+            ButtonLabel(text)
         }
     }
 }
@@ -216,6 +224,7 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
         enabled = enabled,
         modifier = modifier.height(52.dp),
         shape = OttoShapes.Round,
+        contentPadding = ButtonPadding,
         colors = ButtonDefaults.buttonColors(
             containerColor = OttoColors.Surface2,
             contentColor = OttoColors.Ink,
@@ -227,8 +236,25 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
             Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, style = OttoType.Label)
+        ButtonLabel(text)
     }
+}
+
+private val ButtonPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+
+/**
+ * One line, never broken inside a word: a long Malayalam or Tamil label ("അയയ്ക്കേണ്ട" on a half-width
+ * button) steps down from 16 sp to as small as 12 sp before it would wrap.
+ */
+@Composable
+private fun ButtonLabel(text: String) {
+    BasicText(
+        text,
+        style = OttoType.Label.copy(color = LocalContentColor.current, textAlign = TextAlign.Center),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = OttoType.Label.fontSize, stepSize = 1.sp),
+    )
 }
 
 /** A text action's own side padding. Pull a left-aligned one back by this so its words line up with the text above. */
@@ -266,7 +292,8 @@ fun StatusDot(color: Color, word: String, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(color))
         Spacer(Modifier.width(6.dp))
-        Text(word, style = OttoType.Note.copy(color = OttoColors.Ink), maxLines = 1)
+        // Two lines at most: one line clipped long Malayalam words ("... 80 ദിവസം" lost "ബാക്കി").
+        Text(word, style = OttoType.Note.copy(color = OttoColors.Ink), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -356,7 +383,8 @@ fun ListRow(
         }
         if (trailing != null) {
             Spacer(Modifier.width(12.dp))
-            trailing()
+            // Capped, so a long status ("അവന്റെ OK കാത്തിരിക്കുന്നു") wraps instead of squeezing the title and note.
+            Box(Modifier.widthIn(max = 148.dp), contentAlignment = Alignment.CenterEnd) { trailing() }
         }
     }
 }
@@ -495,10 +523,17 @@ fun LoadingBox(modifier: Modifier = Modifier) {
 
 /** One sentence of what will appear here, and the action that makes it appear, with the piece of art for the moment. */
 @Composable
-fun EmptyState(text: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: (() -> Unit)? = null, art: ArtPiece? = null) {
+fun EmptyState(
+    text: String,
+    modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+    art: ArtPiece? = null,
+    artWidth: Dp = ArtWidth.Empty,
+) {
     Column(modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         if (art != null) {
-            Art(art)
+            Art(art, width = artWidth)
             Spacer(Modifier.height(12.dp))
         }
         Text(text, style = if (art != null) OttoType.Body else OttoType.Note, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 16.dp))

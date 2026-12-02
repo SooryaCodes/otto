@@ -42,6 +42,7 @@ import com.zevoralabs.otto.data.model.SettlementPreview
 import com.zevoralabs.otto.ui.components.CardHeading
 import com.zevoralabs.otto.ui.components.Chips
 import com.zevoralabs.otto.ui.components.EmptyState
+import com.zevoralabs.otto.ui.components.ArtPiece
 import com.zevoralabs.otto.ui.components.FieldLabel
 import com.zevoralabs.otto.ui.components.FigureWeight
 import com.zevoralabs.otto.ui.components.ListRow
@@ -170,7 +171,7 @@ fun PersonScreen(partyId: String, onBack: () -> Unit) {
                 }
                 is LoadState.Failed -> {
                     item { ScreenTitle("", onBack = onBack) }
-                    item { OttoCard(Modifier.padding(horizontal = ScreenPadding)) { EmptyState(s.message.asString(), actionLabel = stringResource(R.string.action_retry), onAction = { vm.refresh() }) } }
+                    item { OttoCard(Modifier.padding(horizontal = ScreenPadding)) { EmptyState(s.message.asString(), actionLabel = stringResource(R.string.action_retry), onAction = { vm.refresh() }, art = ArtPiece.Bead) } }
                 }
                 is LoadState.Ready -> {
                     val data = s.value
