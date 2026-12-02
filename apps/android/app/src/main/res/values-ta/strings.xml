@@ -104,7 +104,7 @@
     <string name="metal_gold">தங்கம்</string>
     <string name="metal_silver">வெள்ளி</string>
     <string name="nav_lots">லாட்கள்</string>
-    <string name="nav_otto">Otto</string>
+    <string name="nav_otto">உங்களுக்காக</string>
     <string name="nav_people">நபர்கள்</string>
     <string name="nav_today">இன்று</string>
     <string name="no_weight">எடை இல்லை</string>
@@ -179,7 +179,7 @@
     <string name="server_dialog_title">சர்வர்</string>
     <string name="settings_demo_reading">டெமோ திரை உரை (கேமரா எதையும் படிக்காதபோது)</string>
     <string name="settings_developer">டெவலப்பர்</string>
-    <string name="settings_fake_api">மாதிரித் தரவைப் பயன்படுத்து (போலி API)</string>
+    <string name="settings_fake_api">மாதிரித் தரவைப் பயன்படுத்து</string>
     <string name="settings_fake_result">மாதிரிச் சரிபார்ப்பு முடிவு</string>
     <string name="settings_language">மொழி</string>
     <string name="settings_name_invalid">2 முதல் 80 எழுத்துகள் இடவும்</string>
@@ -209,7 +209,7 @@
     <string name="signin_button">உள்நுழை</string>
     <string name="signin_demo">மாதிரிப் பட்டறையைப் பயன்படுத்து</string>
     <string name="signin_error">உள்நுழைய முடியவில்லை. %1$s</string>
-    <string name="signin_fake_note">மாதிரித் தரவு (போலி API). எந்த போன் எண்ணும் கடவுச்சொல்லும் போதும்.</string>
+    <string name="signin_fake_note">இந்த போனில் ஒரு மாதிரிப் பட்டறை. எந்த எண்ணும் கடவுச்சொல்லும் போதும்.</string>
     <string name="signin_password">கடவுச்சொல்</string>
     <string name="signin_phone">போன்</string>
     <string name="signin_server_hint">சர்வரை மாற்ற லோகோவை அழுத்திப் பிடிக்கவும்.</string>
@@ -298,7 +298,7 @@
     <string name="carats_value">%1$s ct</string>
     <string name="net_gold">நிகர தங்கம்</string>
     <string name="touch_value">மாற்று %1$s</string>
-    <string name="net_value">நிகர %1$s g</string>
+    <string name="net_value">நிகர %1$s</string>
     <string name="item_type_stone_set">கல் பதித்தது</string>
     <string name="item_type_kundan">குந்தன்</string>
     <string name="item_type_enamel">மீனா</string>
@@ -392,7 +392,7 @@
     <string name="lot_away_line">%1$s முதல் %2$s வரை வெளியே. சுமார் %3$s அன்று முடியும், %4$s நாட்கள் தாமதம்.</string>
     <string name="hallmark_title">ஹால்மார்க்</string>
     <string name="hallmark_empty">இன்னும் ஹால்மார்க்கிற்கு அனுப்பவில்லை.</string>
-    <string name="hallmark_send">ஹால்மார்க்கிற்கு அனுப்பியது</string>
+    <string name="hallmark_send">அனுப்பியதாகக் குறி</string>
     <string name="hallmark_centre">மையம்</string>
     <string name="hallmark_pieces">துண்டுகள், முழு லாட் இல்லையென்றால்</string>
     <string name="hallmark_pieces_n">%1$s துண்டுகள்</string>
@@ -437,6 +437,18 @@
     <string name="huid_status_sold">விற்கப்பட்டது</string>
     <string name="huid_status_melted">உருக்கப்பட்டது</string>
     <string name="huid_status_returned">திரும்பி வந்தது</string>
+    <string name="event_lot_opened">லாட் திறக்கப்பட்டது</string>
+    <string name="event_lot_closed">லாட் மூடப்பட்டது</string>
+    <string name="event_lot_replanned">புதிய கடைசி தேதி</string>
+    <string name="event_weighing_captured">எடை போடப்பட்டது</string>
+    <string name="event_weighing_locked">இருவரும் சரி சொன்னார்கள்</string>
+    <string name="event_weighing_disputed">சிக்கல் எழுப்பப்பட்டது</string>
+    <string name="event_hallmark_sent">ஹால்மார்க்கிற்கு அனுப்பியது</string>
+    <string name="event_hallmark_received">ஹால்மார்க்கிலிருந்து திரும்பியது</string>
+    <string name="event_huid_added">HUID சேர்க்கப்பட்டது</string>
+    <string name="event_document_created">ஆவணம் தயாரானது</string>
+    <string name="event_agent_drafted">Otto AI வரைவு செய்தது</string>
+    <string name="event_agent_approved">நீங்கள் ஒப்புதல் தந்தீர்கள்</string>
     <!-- Hallmarking trips carry grams: sent, back and what the centre kept (draft). -->
     <string name="hallmark_weight">அனுப்பிய எடை (g)</string>
     <string name="hallmark_weight_back">திரும்பிய எடை (g)</string>

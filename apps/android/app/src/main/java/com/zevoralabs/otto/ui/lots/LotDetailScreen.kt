@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -36,6 +38,8 @@ import com.zevoralabs.otto.data.model.Plan
 import com.zevoralabs.otto.ui.components.CardHeading
 import com.zevoralabs.otto.ui.components.Disclosure
 import com.zevoralabs.otto.ui.components.EmptyState
+import com.zevoralabs.otto.ui.components.ArtWidth
+import com.zevoralabs.otto.ui.components.ArtPiece
 import com.zevoralabs.otto.ui.components.IconDisc
 import com.zevoralabs.otto.ui.components.LoadState
 import com.zevoralabs.otto.ui.components.LoadingBox
@@ -60,7 +64,6 @@ import com.zevoralabs.otto.ui.format.Dates
 import com.zevoralabs.otto.ui.format.WeightText
 import com.zevoralabs.otto.ui.nav.LocalContainer
 import com.zevoralabs.otto.ui.papers.LotHuidsCard
-import com.zevoralabs.otto.ui.theme.InstrumentSerif
 import com.zevoralabs.otto.ui.theme.OttoColors
 import com.zevoralabs.otto.ui.theme.OttoType
 import kotlinx.coroutines.launch
@@ -110,6 +113,9 @@ fun LotDetailScreen(lotId: String, onBack: () -> Unit, onWeigh: () -> Unit, onAd
     val vm: LotDetailViewModel = viewModel(key = "lot-$lotId") { LotDetailViewModel(container.repository, lotId) }
     var askClose by remember { mutableStateOf(false) }
 
+    // Back from Weigh or the HUID form: show the new step, not the lot as it was before.
+    LaunchedEffect(Unit) { if (vm.lot !is LoadState.Loading) vm.refresh() }
+
     Column(Modifier.fillMaxSize().background(OttoColors.Ground)) {
         when (val s = vm.lot) {
             LoadState.Loading -> {
@@ -118,7 +124,7 @@ fun LotDetailScreen(lotId: String, onBack: () -> Unit, onWeigh: () -> Unit, onAd
             }
             is LoadState.Failed -> {
                 ScreenTitle("", onBack = onBack)
-                EmptyState(s.message.asString(), actionLabel = stringResource(R.string.action_retry), onAction = vm::refresh)
+                EmptyState(s.message.asString(), actionLabel = stringResource(R.string.action_retry), onAction = vm::refresh, art = ArtPiece.Bead, artWidth = ArtWidth.Moment)
             }
             is LoadState.Ready -> {
                 val lot = s.value
@@ -177,7 +183,7 @@ fun LotDetailScreen(lotId: String, onBack: () -> Unit, onWeigh: () -> Unit, onAd
 /** The lot's question: where is the gold and is it on time? Given and back, then the status. */
 @Composable
 private fun WeightsCard(lot: Lot, modifier: Modifier) {
-    val big = OttoType.Figure.copy(fontFamily = InstrumentSerif, fontSize = OttoType.Figure.fontSize * 0.75f)
+    val big = OttoType.Figure.copy(fontSize = 36.sp, lineHeight = 44.sp)
     OttoCard(modifier) {
         Row(Modifier.fillMaxWidth()) {
             Column(Modifier.weight(1f)) {
@@ -291,11 +297,29 @@ private fun EventLine(event: ChainedEvent) {
     val at = event.createdAt ?: payload?.get("at")?.jsonPrimitive?.contentOrNull
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("${event.seq} · " + type.replace('.', ' ').replace('_', ' '), style = OttoType.Body)
+            Text("${event.seq} · " + eventLabel(type), style = OttoType.Body)
             Text(Dates.dayTime(at) + " · " + event.hash.take(12), style = OttoType.Small)
         }
         if (weight != null) Weight(weight, style = OttoType.Body)
     }
+}
+
+/** The chain's event type in the reader's language; one not listed here shows as written. */
+@Composable
+private fun eventLabel(type: String): String = when (type) {
+    "lot.opened" -> stringResource(R.string.event_lot_opened)
+    "lot.closed" -> stringResource(R.string.event_lot_closed)
+    "lot.replanned" -> stringResource(R.string.event_lot_replanned)
+    "weighing.captured" -> stringResource(R.string.event_weighing_captured)
+    "weighing.locked" -> stringResource(R.string.event_weighing_locked)
+    "weighing.disputed" -> stringResource(R.string.event_weighing_disputed)
+    "hallmark.sent" -> stringResource(R.string.event_hallmark_sent)
+    "hallmark.received" -> stringResource(R.string.event_hallmark_received)
+    "huid.added" -> stringResource(R.string.event_huid_added)
+    "document.created" -> stringResource(R.string.event_document_created)
+    "agent.drafted" -> stringResource(R.string.event_agent_drafted)
+    "agent.approved" -> stringResource(R.string.event_agent_approved)
+    else -> type.replace('.', ' ').replace('_', ' ')
 }
 
 @Composable

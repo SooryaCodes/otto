@@ -140,19 +140,22 @@ fun HuidEntryScreen(lotId: String, onDone: () -> Unit) {
     Column(Modifier.fillMaxSize().background(OttoColors.Ground)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             ScreenTitle(stringResource(R.string.huid_add), onBack = onDone)
-            Column(Modifier.padding(horizontal = ScreenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OttoField(code, { code = it }, stringResource(R.string.huid_code), placeholder = "AB12CD", error = if (codeBad) stringResource(R.string.huid_code_bad) else null)
-                OttoField(weight, { weight = it }, stringResource(R.string.huid_weight), keyboardType = KeyboardType.Decimal, placeholder = "14.320", error = if (weightBad) stringResource(R.string.huid_weight_bad) else null)
-                OttoField(article, { article = it }, stringResource(R.string.huid_article))
-                OttoField(centre, { centre = it }, stringResource(R.string.huid_centre))
-                SecondaryButton(
-                    stringResource(if (photo == null) R.string.huid_photo else R.string.huid_photo_retake),
-                    onClick = { camera = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    icon = R.drawable.ic_camera,
-                )
-                if (photo != null) StatusDot(OttoColors.Good, stringResource(R.string.huid_photo_taken))
-                error?.let { Text(it.asString(), style = OttoType.Note.copy(color = OttoColors.Bad)) }
+            // On a white card, like every other form: surface-2 fields on the ground nearly vanish.
+            OttoCard(Modifier.padding(horizontal = ScreenPadding)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OttoField(code, { code = it }, stringResource(R.string.huid_code), placeholder = "AB12CD", error = if (codeBad) stringResource(R.string.huid_code_bad) else null)
+                    OttoField(weight, { weight = it }, stringResource(R.string.huid_weight), keyboardType = KeyboardType.Decimal, placeholder = "14.320", error = if (weightBad) stringResource(R.string.huid_weight_bad) else null)
+                    OttoField(article, { article = it }, stringResource(R.string.huid_article))
+                    OttoField(centre, { centre = it }, stringResource(R.string.huid_centre))
+                    SecondaryButton(
+                        stringResource(if (photo == null) R.string.huid_photo else R.string.huid_photo_retake),
+                        onClick = { camera = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        icon = R.drawable.ic_camera,
+                    )
+                    if (photo != null) StatusDot(OttoColors.Good, stringResource(R.string.huid_photo_taken))
+                    error?.let { Text(it.asString(), style = OttoType.Note.copy(color = OttoColors.Bad)) }
+                }
             }
         }
         Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp).navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {

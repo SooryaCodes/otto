@@ -65,6 +65,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.zevoralabs.otto.R
 import com.zevoralabs.otto.camera.GuideFrame
 import com.zevoralabs.otto.camera.ScaleTextReader
+import com.zevoralabs.otto.ui.components.DarkChrome
 import com.zevoralabs.otto.ui.components.RoundIconButton
 import com.zevoralabs.otto.ui.components.PrimaryButton
 import com.zevoralabs.otto.ui.theme.OttoColors
@@ -82,6 +83,7 @@ fun CameraStage(reader: ScaleTextReader, title: String, onBack: () -> Unit, onCa
     }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
     LaunchedEffect(Unit) { if (!granted) launcher.launch(Manifest.permission.CAMERA) }
+    DarkChrome()
 
     Box(Modifier.fillMaxSize().background(OttoColors.Ink)) {
         if (granted) {

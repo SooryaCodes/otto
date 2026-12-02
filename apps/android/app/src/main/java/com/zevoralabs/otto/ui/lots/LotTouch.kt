@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.zevoralabs.otto.R
 import com.zevoralabs.otto.data.model.ItemType
 import com.zevoralabs.otto.data.model.Lot
+import com.zevoralabs.otto.ui.components.Disclosure
 import com.zevoralabs.otto.ui.components.StatusDot
 import com.zevoralabs.otto.ui.components.Weight
 import com.zevoralabs.otto.ui.theme.OttoColors
@@ -57,7 +58,8 @@ fun LotTouchAndStones(lot: Lot) {
             stringResource(if (short) R.string.touch_short else R.string.touch_within),
             Modifier.padding(top = 4.dp),
         )
-        if (short) Text(stringResource(R.string.touch_short_next), style = OttoType.Note, modifier = Modifier.padding(top = 4.dp))
+        // What to do next is three or four lines: behind "Details", as DESIGN.md asks for explanations.
+        if (short) Disclosure(stringResource(R.string.details)) { Text(stringResource(R.string.touch_short_next), style = OttoType.Note) }
     }
 }
 

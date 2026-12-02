@@ -42,6 +42,7 @@ import com.zevoralabs.otto.data.model.SettlementPreview
 import com.zevoralabs.otto.ui.components.CardHeading
 import com.zevoralabs.otto.ui.components.Chips
 import com.zevoralabs.otto.ui.components.EmptyState
+import com.zevoralabs.otto.ui.components.ArtPiece
 import com.zevoralabs.otto.ui.components.FieldLabel
 import com.zevoralabs.otto.ui.components.FigureWeight
 import com.zevoralabs.otto.ui.components.ListRow
@@ -170,7 +171,7 @@ fun PersonScreen(partyId: String, onBack: () -> Unit) {
                 }
                 is LoadState.Failed -> {
                     item { ScreenTitle("", onBack = onBack) }
-                    item { OttoCard(Modifier.padding(horizontal = ScreenPadding)) { EmptyState(s.message.asString(), actionLabel = stringResource(R.string.action_retry), onAction = { vm.refresh() }) } }
+                    item { OttoCard(Modifier.padding(horizontal = ScreenPadding)) { EmptyState(s.message.asString(), actionLabel = stringResource(R.string.action_retry), onAction = { vm.refresh() }, art = ArtPiece.Bead) } }
                 }
                 is LoadState.Ready -> {
                     val data = s.value
@@ -221,16 +222,20 @@ private fun SettlementCard(preview: SettlementPreview, modifier: Modifier) {
         if (preview.lines.isEmpty()) Text(stringResource(R.string.money_no_labour), style = OttoType.Note)
         preview.lines.forEach { l -> AmountRow(stringResource(R.string.money_labour_line, l.ref, l.item, l.piece), l.labour) }
         preview.money.lines.forEach { l -> AmountRow(moneyLineLabel(l), l.amountText) }
-        Spacer(Modifier.height(12.dp))
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(OttoShapes.Row)
-                .background(OttoColors.Surface2)
-                .padding(16.dp),
-        ) {
-            Text(stringResource(if (preview.netPaise < 0) R.string.money_given_ahead else R.string.money_to_pay), style = OttoType.Note)
-            Text(preview.net.removePrefix("-"), style = OttoType.Title)
+        // Nothing to settle: the sentence says so; a big "₹0.00" under it says nothing more.
+        val nothing = preview.lines.isEmpty() && preview.money.lines.isEmpty() && preview.netPaise == 0L
+        if (!nothing) {
+            Spacer(Modifier.height(12.dp))
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(OttoShapes.Row)
+                    .background(OttoColors.Surface2)
+                    .padding(16.dp),
+            ) {
+                Text(stringResource(if (preview.netPaise < 0) R.string.money_given_ahead else R.string.money_to_pay), style = OttoType.Note)
+                Text(preview.net.removePrefix("-"), style = OttoType.Title)
+            }
         }
         val notCounted = preview.money.waiting + preview.money.disputed
         if (notCounted.isNotEmpty()) {

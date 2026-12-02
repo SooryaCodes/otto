@@ -121,7 +121,6 @@ private fun ChooseStage(vm: WeighViewModel, onClose: () -> Unit) {
                         onSelect = { vm.step = it },
                     )
                 }
-                if (vm.selectedLot != null) TouchCard(vm)
                 OttoCard {
                     CardHeading(stringResource(R.string.weigh_choose_lot))
                     Spacer(Modifier.height(4.dp))
@@ -134,6 +133,8 @@ private fun ChooseStage(vm: WeighViewModel, onClose: () -> Unit) {
                         }
                     }
                 }
+                // After the lot, not above it: choosing a lot must not push the list (and the row just tapped) down.
+                if (vm.selectedLot != null) TouchCard(vm)
                 Spacer(Modifier.height(8.dp))
             }
         }

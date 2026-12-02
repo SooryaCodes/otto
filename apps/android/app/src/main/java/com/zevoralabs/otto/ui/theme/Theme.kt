@@ -3,7 +3,13 @@ package com.zevoralabs.otto.ui.theme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
+import androidx.annotation.FontRes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
@@ -54,16 +60,62 @@ val Geist = FontFamily(
     geist(FontWeight.Bold),
 )
 
-/** Instrument Serif for the screen's one big figure, page titles and a person's name. */
-val InstrumentSerif = FontFamily(Font(R.font.instrument_serif, FontWeight.Normal))
+@OptIn(ExperimentalTextApi::class)
+private fun anek(@FontRes res: Int, weight: FontWeight) = Font(
+    res,
+    weight = weight,
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight), FontVariation.width(100f)),
+)
+
+private fun anekFamily(@FontRes res: Int) = FontFamily(anek(res, FontWeight.Medium), anek(res, FontWeight.SemiBold))
+
+/**
+ * Anek (Ek Type, made for Indian scripts) for the screen's one big figure, page titles and a
+ * person's name. Every Anek script font carries the same Latin letters and figures, so a title
+ * in the app's language and a name typed in English sit in one face.
+ */
+val AnekLatin = anekFamily(R.font.anek_latin)
+private val AnekMalayalam = anekFamily(R.font.anek_malayalam)
+private val AnekTamil = anekFamily(R.font.anek_tamil)
+private val AnekBangla = anekFamily(R.font.anek_bangla)
+private val AnekDevanagari = anekFamily(R.font.anek_devanagari)
+
+/** The Anek face for the app's language. Only that one file is loaded. */
+fun anekFor(language: String?): FontFamily = when (language) {
+    "ml" -> AnekMalayalam
+    "ta" -> AnekTamil
+    "bn" -> AnekBangla
+    "hi" -> AnekDevanagari
+    else -> AnekLatin
+}
 
 /** Tabular figures so weights line up in lists. */
 private const val TNUM = "tnum"
 
+/** Indic titles need room above and below for vowel signs and conjuncts. */
+private fun titleStyle(language: String?) = TextStyle(
+    fontFamily = anekFor(language),
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 28.sp,
+    lineHeight = if (anekFor(language) == AnekLatin) 34.sp else 40.sp,
+)
+
+private val LocalTitle = staticCompositionLocalOf { titleStyle("en") }
+
 object OttoType {
-    /** The screen's one big number. */
-    val Figure = TextStyle(fontFamily = InstrumentSerif, fontSize = 48.sp, lineHeight = 52.sp, fontFeatureSettings = TNUM)
-    val Title = TextStyle(fontFamily = InstrumentSerif, fontSize = 30.sp, lineHeight = 36.sp)
+    /** The screen's one big number. Figures never change with language, so always Anek Latin. */
+    val Figure = TextStyle(
+        fontFamily = AnekLatin,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 48.sp,
+        lineHeight = 56.sp,
+        fontFeatureSettings = TNUM,
+    )
+
+    /** Page title, a person's name, a dialog title: Anek in the app's language. */
+    val Title: TextStyle
+        @Composable @ReadOnlyComposable
+        get() = LocalTitle.current
     val Heading = TextStyle(fontFamily = Geist, fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 24.sp, fontFeatureSettings = TNUM)
     val Body = TextStyle(fontFamily = Geist, fontSize = 16.sp, lineHeight = 22.sp, fontFeatureSettings = TNUM)
     val BodyStrong = Body.copy(fontWeight = FontWeight.Medium)
@@ -102,13 +154,13 @@ private val scheme = lightColorScheme(
 private val base = Typography()
 private fun TextStyle.geist() = copy(fontFamily = Geist)
 
-private val typography = Typography(
-    displayLarge = base.displayLarge.copy(fontFamily = InstrumentSerif),
-    displayMedium = base.displayMedium.copy(fontFamily = InstrumentSerif),
-    displaySmall = base.displaySmall.copy(fontFamily = InstrumentSerif),
-    headlineLarge = base.headlineLarge.copy(fontFamily = InstrumentSerif),
-    headlineMedium = base.headlineMedium.copy(fontFamily = InstrumentSerif),
-    headlineSmall = OttoType.Title,
+private fun typography(title: TextStyle) = Typography(
+    displayLarge = base.displayLarge.copy(fontFamily = AnekLatin),
+    displayMedium = base.displayMedium.copy(fontFamily = AnekLatin),
+    displaySmall = base.displaySmall.copy(fontFamily = AnekLatin),
+    headlineLarge = base.headlineLarge.copy(fontFamily = title.fontFamily),
+    headlineMedium = base.headlineMedium.copy(fontFamily = title.fontFamily),
+    headlineSmall = title,
     titleLarge = OttoType.Heading.copy(fontSize = 20.sp),
     titleMedium = OttoType.BodyStrong,
     titleSmall = base.titleSmall.geist(),
@@ -122,5 +174,11 @@ private val typography = Typography(
 
 @Composable
 fun OttoTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = scheme, typography = typography, content = content)
+    // The activity's locale is the app's language (AppCompat per-app languages), so titles follow it.
+    val language = LocalConfiguration.current.locales[0]?.language
+    val title = remember(language) { titleStyle(language) }
+    val typography = remember(title) { typography(title) }
+    CompositionLocalProvider(LocalTitle provides title) {
+        MaterialTheme(colorScheme = scheme, typography = typography, content = content)
+    }
 }

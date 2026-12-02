@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -147,7 +148,7 @@ class HomeViewModel(private val repo: OttoRepository) : ViewModel() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(onWeigh: () -> Unit, onLot: (String) -> Unit, onNeedsYou: () -> Unit, onSettings: () -> Unit) {
+fun HomeScreen(onWeigh: () -> Unit, onLot: (String) -> Unit, onNeedsYou: () -> Unit, onSettings: () -> Unit, onPerson: (String) -> Unit = {}) {
     val container = LocalContainer.current
     val vm: HomeViewModel = viewModel { HomeViewModel(container.repository) }
     val settings by container.settings.settings.collectAsStateWithLifecycle()
@@ -189,12 +190,12 @@ fun HomeScreen(onWeigh: () -> Unit, onLot: (String) -> Unit, onNeedsYou: () -> U
 
             when (val s = vm.state) {
                 LoadState.Loading -> item { LoadingBox() }
-                is LoadState.Failed -> item { OttoCard { EmptyState(s.message.asString(), actionLabel = stringResource(R.string.action_retry), onAction = { vm.refresh() }) } }
+                is LoadState.Failed -> item { OttoCard { EmptyState(s.message.asString(), actionLabel = stringResource(R.string.action_retry), onAction = { vm.refresh() }, art = ArtPiece.Bead) } }
                 is LoadState.Ready -> {
                     item { NeedsYouCard(s.value.drafts, needsYouLive, onNeedsYou) }
                     if (s.value.atRisk.isNotEmpty()) item { AtRiskCard(s.value.atRisk, onLot) }
                     item { RecentCard(recent, onLot) }
-                    if (s.value.board.karigars.isNotEmpty()) item { KarigarsCard(s.value.board.karigars) }
+                    if (s.value.board.karigars.isNotEmpty()) item { KarigarsCard(s.value.board.karigars, onPerson) }
                     item { UpdatedNote(s) }
                 }
             }
@@ -205,17 +206,15 @@ fun HomeScreen(onWeigh: () -> Unit, onLot: (String) -> Unit, onNeedsYou: () -> U
 
 @Composable
 private fun SyncStatus(online: Boolean, waiting: Int, sample: Boolean) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    // Wraps: in Tamil the two statuses do not fit beside the round buttons, and "Sample data" was cut to "மா தி...".
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         when {
             !online && waiting > 0 -> StatusDot(OttoColors.Watch, stringResource(R.string.sync_offline_waiting, waiting.toString()))
             !online -> StatusDot(OttoColors.Ink3, stringResource(R.string.sync_offline))
             waiting > 0 -> StatusDot(OttoColors.Watch, stringResource(R.string.sync_waiting, waiting.toString()))
             else -> StatusDot(OttoColors.Good, stringResource(R.string.sync_all_sent))
         }
-        if (sample) {
-            Spacer(Modifier.width(12.dp))
-            StatusDot(OttoColors.Ink3, stringResource(R.string.sample_data))
-        }
+        if (sample) StatusDot(OttoColors.Ink3, stringResource(R.string.sample_data))
     }
 }
 
@@ -285,7 +284,7 @@ private fun NeedsYouCard(drafts: List<AgentAction>, count: Int, onOpen: () -> Un
         }
         drafts.take(3).forEach { d ->
             ListRow(
-                title = d.title,
+                title = Dates.inText(d.title),
                 note = kindLabel(d.kind) + " · " + Dates.dayTime(d.createdAt),
                 leading = { IconDisc(R.drawable.ic_ledger) },
                 trailing = { androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_chevron), null, tint = OttoColors.Ink3) },
@@ -331,7 +330,7 @@ private fun RecentCard(recent: List<RecentItem>, onLot: (String) -> Unit) {
 }
 
 @Composable
-private fun KarigarsCard(karigars: List<BoardKarigar>) {
+private fun KarigarsCard(karigars: List<BoardKarigar>, onPerson: (String) -> Unit) {
     OttoCard {
         CardHeading(stringResource(R.string.party_type_karigar))
         Spacer(Modifier.height(4.dp))
@@ -341,6 +340,8 @@ private fun KarigarsCard(karigars: List<BoardKarigar>) {
                 note = stringResource(R.string.open_lots_count, k.openLots.toString()),
                 leading = { Avatar(k.party.name) },
                 trailing = { Weight(k.heldFine, style = OttoType.BodyStrong) },
+                // A row that looks like a row opens his account, like it does on People.
+                onClick = { onPerson(k.party.id) },
             )
         }
     }

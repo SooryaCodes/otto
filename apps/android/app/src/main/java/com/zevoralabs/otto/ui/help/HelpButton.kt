@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.zevoralabs.otto.R
+import com.zevoralabs.otto.ui.components.RoundButtonSize
 import com.zevoralabs.otto.ui.components.TextAction
 import com.zevoralabs.otto.ui.theme.OttoColors
 import com.zevoralabs.otto.ui.theme.OttoType
@@ -121,7 +122,7 @@ fun HelpButton(@StringRes text: Int, modifier: Modifier = Modifier) {
 
     Box(
         modifier
-            .size(44.dp)
+            .size(RoundButtonSize)
             .clip(CircleShape)
             .background(OttoColors.Surface2)
             .clickable(role = Role.Button) {

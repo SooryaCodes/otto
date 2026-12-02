@@ -69,11 +69,15 @@ fun WeighingRow(
     ) {
         WeighingThumb(photoUrl, localPath)
         Spacer(Modifier.width(14.dp))
+        // Status beside the weight, so the note gets the full width below: Malayalam and Tamil notes
+        // were cut to "1 ഡിസം,..." when the status took a column of its own.
         Column(Modifier.weight(1f)) {
-            Weight(weight)
-            Text(note, style = OttoType.Note, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Weight(weight, Modifier.weight(1f))
+                Spacer(Modifier.width(12.dp))
+                status()
+            }
+            Text(note, style = OttoType.Note, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
-        Spacer(Modifier.width(12.dp))
-        status()
     }
 }

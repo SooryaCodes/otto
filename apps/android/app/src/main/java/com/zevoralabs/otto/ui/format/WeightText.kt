@@ -10,8 +10,12 @@ object WeightText {
     private val NUMBER = Regex("^-?\\d+(\\.\\d+)?$")
     const val UNIT = "g"
 
-    /** A thin space between the figure and the unit (DESIGN.md). */
-    const val SEPARATOR = "\u2009"
+    /**
+     * A narrow no-break space between the figure and the unit: as thin as DESIGN.md's thin space,
+     * but a line never ends between "0.000" and "g" (a plain thin space let the "g" fall alone onto
+     * the next line in Malayalam).
+     */
+    const val SEPARATOR = "\u202F"
 
     /** "62.000" -> "62.000", "62.5" -> "62.500", "62" -> "62.000", "-0.12" -> "-0.120". Blank gives null. */
     fun digits(raw: String?): String? {
@@ -27,6 +31,6 @@ object WeightText {
         return "$sign$whole.${frac.padEnd(3, '0')}"
     }
 
-    /** "62.000" -> "62.000 g" (thin space). Null or blank gives [missing]. */
+    /** "62.000" -> "62.000 g" (narrow no-break space). Null or blank gives [missing]. */
     fun format(raw: String?, missing: String): String = digits(raw)?.let { "$it$SEPARATOR$UNIT" } ?: missing
 }

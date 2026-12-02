@@ -15,6 +15,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -25,7 +26,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -34,6 +34,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.zevoralabs.otto.AppContainer
 import com.zevoralabs.otto.R
+import com.zevoralabs.otto.ui.components.Chrome
+import com.zevoralabs.otto.ui.components.LocalChrome
 import com.zevoralabs.otto.ui.home.HomeScreen
 import com.zevoralabs.otto.ui.lots.LotDetailScreen
 import com.zevoralabs.otto.ui.lots.LotsScreen
@@ -78,61 +80,66 @@ fun OttoNavHost(container: AppContainer) {
         }
     }
 
-    Scaffold(
-        containerColor = OttoColors.Ground,
-        bottomBar = { if (onTab) BottomBar(nav, container) },
-    ) { padding ->
-        // The status bar keeps the ground colour; content scrolls under nothing. statusBarsPadding here
-        // consumes the inset, so screens below do not pad for it again.
-        Box(Modifier.fillMaxSize().background(OttoColors.Ground).statusBarsPadding().padding(bottom = padding.calculateBottomPadding())) {
-            NavHost(
-                navController = nav,
-                startDestination = start,
-            ) {
-                composable<SignInRoute> {
-                    SignInScreen(onSignedIn = { nav.navigate(HomeRoute) { popUpTo(0) { inclusive = true } } })
+    val chrome = remember { Chrome() }
+
+    CompositionLocalProvider(LocalChrome provides chrome) {
+        Scaffold(
+            containerColor = if (chrome.dark) OttoColors.Ink else OttoColors.Ground,
+            bottomBar = { if (onTab) BottomBar(nav, container) },
+        ) { padding ->
+            // The status bar keeps the ground colour; content scrolls under nothing. statusBarsPadding here
+            // consumes the inset, so screens below do not pad for it again.
+            Box(Modifier.fillMaxSize().background(if (chrome.dark) OttoColors.Ink else OttoColors.Ground).statusBarsPadding().padding(bottom = padding.calculateBottomPadding())) {
+                NavHost(
+                    navController = nav,
+                    startDestination = start,
+                ) {
+                    composable<SignInRoute> {
+                        SignInScreen(onSignedIn = { nav.navigate(HomeRoute) { popUpTo(0) { inclusive = true } } })
+                    }
+                    composable<HomeRoute> {
+                        HomeScreen(
+                            onWeigh = { nav.navigate(WeighRoute()) },
+                            onLot = { nav.navigate(LotDetailRoute(it)) },
+                            onNeedsYou = { nav.navigateTab(NeedsYouRoute) },
+                            onSettings = { nav.navigate(SettingsRoute) },
+                            onPerson = { nav.navigate(PersonRoute(it)) },
+                        )
+                    }
+                    composable<LotsRoute> {
+                        LotsScreen(onLot = { nav.navigate(LotDetailRoute(it)) }, onNewLot = { nav.navigate(NewLotRoute) })
+                    }
+                    composable<NeedsYouRoute> { NeedsYouScreen(onPerson = { nav.navigate(PersonRoute(it)) }) }
+                    composable<PartiesRoute> { PartiesScreen(onAdd = { nav.navigate(AddPartyRoute) }, onPerson = { nav.navigate(PersonRoute(it)) }) }
+                    composable<PersonRoute> { entry -> PersonScreen(partyId = entry.toRoute<PersonRoute>().id, onBack = { nav.popBackStack() }) }
+                    composable<AddPartyRoute> { AddPartyScreen(onDone = { nav.popBackStack() }) }
+                    composable<NewLotRoute> {
+                        NewLotScreen(
+                            onBack = { nav.popBackStack() },
+                            onCreated = { id -> nav.navigate(LotDetailRoute(id)) { popUpTo<NewLotRoute> { inclusive = true } } },
+                        )
+                    }
+                    composable<LotDetailRoute> { entry ->
+                        val route = entry.toRoute<LotDetailRoute>()
+                        LotDetailScreen(
+                            lotId = route.id,
+                            onBack = { nav.popBackStack() },
+                            onWeigh = { nav.navigate(WeighRoute(route.id)) },
+                            onAddHuid = { nav.navigate(HuidEntryRoute(route.id)) },
+                        )
+                    }
+                    composable<HuidEntryRoute> { entry ->
+                        HuidEntryScreen(lotId = entry.toRoute<HuidEntryRoute>().lotId, onDone = { nav.popBackStack() })
+                    }
+                    composable<WeighRoute> { entry ->
+                        val route = entry.toRoute<WeighRoute>()
+                        WeighScreen(
+                            initialLotId = route.lotId,
+                            onClose = { nav.popBackStack() },
+                        )
+                    }
+                    composable<SettingsRoute> { SettingsScreen(onBack = { nav.popBackStack() }) }
                 }
-                composable<HomeRoute> {
-                    HomeScreen(
-                        onWeigh = { nav.navigate(WeighRoute()) },
-                        onLot = { nav.navigate(LotDetailRoute(it)) },
-                        onNeedsYou = { nav.navigateTab(NeedsYouRoute) },
-                        onSettings = { nav.navigate(SettingsRoute) },
-                    )
-                }
-                composable<LotsRoute> {
-                    LotsScreen(onLot = { nav.navigate(LotDetailRoute(it)) }, onNewLot = { nav.navigate(NewLotRoute) })
-                }
-                composable<NeedsYouRoute> { NeedsYouScreen(onPerson = { nav.navigate(PersonRoute(it)) }) }
-                composable<PartiesRoute> { PartiesScreen(onAdd = { nav.navigate(AddPartyRoute) }, onPerson = { nav.navigate(PersonRoute(it)) }) }
-                composable<PersonRoute> { entry -> PersonScreen(partyId = entry.toRoute<PersonRoute>().id, onBack = { nav.popBackStack() }) }
-                composable<AddPartyRoute> { AddPartyScreen(onDone = { nav.popBackStack() }) }
-                composable<NewLotRoute> {
-                    NewLotScreen(
-                        onBack = { nav.popBackStack() },
-                        onCreated = { id -> nav.navigate(LotDetailRoute(id)) { popUpTo<NewLotRoute> { inclusive = true } } },
-                    )
-                }
-                composable<LotDetailRoute> { entry ->
-                    val route = entry.toRoute<LotDetailRoute>()
-                    LotDetailScreen(
-                        lotId = route.id,
-                        onBack = { nav.popBackStack() },
-                        onWeigh = { nav.navigate(WeighRoute(route.id)) },
-                        onAddHuid = { nav.navigate(HuidEntryRoute(route.id)) },
-                    )
-                }
-                composable<HuidEntryRoute> { entry ->
-                    HuidEntryScreen(lotId = entry.toRoute<HuidEntryRoute>().lotId, onDone = { nav.popBackStack() })
-                }
-                composable<WeighRoute> { entry ->
-                    val route = entry.toRoute<WeighRoute>()
-                    WeighScreen(
-                        initialLotId = route.lotId,
-                        onClose = { nav.popBackStack() },
-                    )
-                }
-                composable<SettingsRoute> { SettingsScreen(onBack = { nav.popBackStack() }) }
             }
         }
     }
@@ -140,7 +147,10 @@ fun OttoNavHost(container: AppContainer) {
 
 private fun NavHostController.navigateTab(route: Any) {
     navigate(route) {
-        popUpTo(graph.findStartDestination().id) { saveState = true }
+        // Today is the root once signed in. The graph's start is Sign in when the app opened signed out,
+        // and popping up to that (not on the stack) popped nothing: tabs piled up, Back walked through
+        // every tab ever opened, and tapping Lots could bring back Needs you.
+        popUpTo<HomeRoute> { saveState = true }
         launchSingleTop = true
         restoreState = true
     }

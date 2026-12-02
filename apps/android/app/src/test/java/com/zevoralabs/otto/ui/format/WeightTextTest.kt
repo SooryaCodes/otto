@@ -7,9 +7,9 @@ import org.junit.Test
 class WeightTextTest {
     @Test
     fun `shows three decimals and the unit after a thin space`() {
-        assertEquals("62.000\u2009g", WeightText.format("62.000", "?"))
-        assertEquals("0.485\u2009g", WeightText.format("0.485", "?"))
-        assertEquals("100.250\u2009g", WeightText.format("100.250", "?"))
+        assertEquals("62.000\u202Fg", WeightText.format("62.000", "?"))
+        assertEquals("0.485\u202Fg", WeightText.format("0.485", "?"))
+        assertEquals("100.250\u202Fg", WeightText.format("100.250", "?"))
     }
 
     @Test
@@ -22,7 +22,7 @@ class WeightTextTest {
 
     @Test
     fun `keeps the sign of a gain and drops it on zero`() {
-        assertEquals("-0.120\u2009g", WeightText.format("-0.12", "?"))
+        assertEquals("-0.120\u202Fg", WeightText.format("-0.12", "?"))
         assertEquals("0.000", WeightText.digits("-0.000"))
     }
 
@@ -45,7 +45,7 @@ class WeightTextTest {
         val before = java.util.Locale.getDefault()
         try {
             java.util.Locale.setDefault(java.util.Locale.forLanguageTag("bn-IN"))
-            assertEquals("62.000\u2009g", WeightText.format("62.000", "?"))
+            assertEquals("62.000\u202Fg", WeightText.format("62.000", "?"))
         } finally {
             java.util.Locale.setDefault(before)
         }

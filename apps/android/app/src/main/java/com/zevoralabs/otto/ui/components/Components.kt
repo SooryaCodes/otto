@@ -21,10 +21,18 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -36,6 +44,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -50,6 +60,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.zevoralabs.otto.R
 import com.zevoralabs.otto.data.local.QueueState
@@ -64,7 +75,10 @@ import com.zevoralabs.otto.ui.theme.OttoType
 val ScreenPadding = 20.dp
 val SectionGap = 32.dp
 
-/** Screen title on the ground: optional round back button, a serif title, at most one short note. */
+/** Round icon buttons (back, settings, "?"): 48 dp, the smallest comfortable tap on a cheap phone. */
+val RoundButtonSize = 48.dp
+
+/** Screen title on the ground: optional round back button, an Anek title, at most one short note. */
 @Composable
 fun ScreenTitle(
     title: String,
@@ -99,7 +113,7 @@ fun ScreenTitle(
 fun RoundIconButton(@DrawableRes icon: Int, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier
-            .size(44.dp)
+            .size(RoundButtonSize)
             .clip(CircleShape)
             .background(OttoColors.Surface2)
             .clickable(role = Role.Button, onClick = onClick),
@@ -122,12 +136,48 @@ fun OttoCard(modifier: Modifier = Modifier, padding: Boolean = true, content: @C
     )
 }
 
-/** A card's heading with an optional text button on the right. */
+/**
+ * A card's heading with an optional text button on the right. When both do not fit on one line
+ * (long Malayalam or Tamil labels), the action drops under the heading instead of squeezing the
+ * heading into a narrow column that breaks inside words.
+ */
 @Composable
 fun CardHeading(text: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = OttoType.Heading, modifier = Modifier.weight(1f))
-        if (actionLabel != null && onAction != null) TextAction(actionLabel, onAction)
+    if (actionLabel == null || onAction == null) {
+        Text(text, style = OttoType.Heading, modifier = Modifier.fillMaxWidth())
+        return
+    }
+    val gap = 12.dp
+    Layout(
+        content = {
+            Text(text, style = OttoType.Heading)
+            TextAction(actionLabel, onAction)
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val gapPx = gap.roundToPx()
+        val inset = TextActionInset.roundToPx()
+        val (heading, action) = measurables
+        val actionWidth = action.maxIntrinsicWidth(constraints.maxHeight)
+        val headingWidth = heading.maxIntrinsicWidth(constraints.maxHeight)
+        if (headingWidth + gapPx + actionWidth <= width) {
+            val h = heading.measure(Constraints(maxWidth = width - actionWidth - gapPx))
+            val a = action.measure(Constraints(maxWidth = actionWidth))
+            val height = maxOf(h.height, a.height)
+            layout(width, height) {
+                h.placeRelative(0, (height - h.height) / 2)
+                a.placeRelative(width - a.width, (height - a.height) / 2)
+            }
+        } else {
+            val h = heading.measure(Constraints(maxWidth = width))
+            val a = action.measure(Constraints(maxWidth = width + inset))
+            layout(width, h.height + a.height) {
+                h.placeRelative(0, 0)
+                // Pulled back by its own padding so the words line up with the heading.
+                a.placeRelative(-inset, h.height)
+            }
+        }
     }
 }
 
@@ -146,6 +196,7 @@ fun PrimaryButton(
         enabled = enabled && !loading,
         modifier = modifier.fillMaxWidth().height(52.dp),
         shape = OttoShapes.Round,
+        contentPadding = ButtonPadding,
         colors = ButtonDefaults.buttonColors(
             containerColor = OttoColors.Ink,
             contentColor = OttoColors.OnInk,
@@ -160,7 +211,7 @@ fun PrimaryButton(
                 Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(10.dp))
             }
-            Text(text, style = OttoType.Label)
+            ButtonLabel(text)
         }
     }
 }
@@ -173,6 +224,7 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
         enabled = enabled,
         modifier = modifier.height(52.dp),
         shape = OttoShapes.Round,
+        contentPadding = ButtonPadding,
         colors = ButtonDefaults.buttonColors(
             containerColor = OttoColors.Surface2,
             contentColor = OttoColors.Ink,
@@ -184,9 +236,29 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
             Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, style = OttoType.Label)
+        ButtonLabel(text)
     }
 }
+
+private val ButtonPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+
+/**
+ * One line, never broken inside a word: a long Malayalam or Tamil label ("അയയ്ക്കേണ്ട" on a half-width
+ * button) steps down from 16 sp to as small as 12 sp before it would wrap.
+ */
+@Composable
+private fun ButtonLabel(text: String) {
+    BasicText(
+        text,
+        style = OttoType.Label.copy(color = LocalContentColor.current, textAlign = TextAlign.Center),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = OttoType.Label.fontSize, stepSize = 1.sp),
+    )
+}
+
+/** A text action's own side padding. Pull a left-aligned one back by this so its words line up with the text above. */
+val TextActionInset = 10.dp
 
 /** Gold-deep text, no fill: "See all", "Why?", "Edit". */
 @Composable
@@ -196,7 +268,7 @@ fun TextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
             .heightIn(min = 48.dp)
             .clip(OttoShapes.Round)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = TextActionInset),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, style = OttoType.Label, color = if (enabled) OttoColors.GoldDeep else OttoColors.Ink3)
@@ -209,7 +281,7 @@ fun Disclosure(label: String, modifier: Modifier = Modifier, content: @Composabl
     var open by rememberSaveable { mutableStateOf(false) }
     Column(modifier) {
         // Pulled left by its own padding so the label lines up with the text above it.
-        TextAction(label, { open = !open }, Modifier.offset(x = (-10).dp))
+        TextAction(label, { open = !open }, Modifier.offset(x = -TextActionInset))
         AnimatedVisibility(open) { Column(Modifier.padding(top = 4.dp), content = content) }
     }
 }
@@ -220,7 +292,8 @@ fun StatusDot(color: Color, word: String, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(color))
         Spacer(Modifier.width(6.dp))
-        Text(word, style = OttoType.Note.copy(color = OttoColors.Ink), maxLines = 1)
+        // Two lines at most: one line clipped long Malayalam words ("... 80 ദിവസം" lost "ബാക്കി").
+        Text(word, style = OttoType.Note.copy(color = OttoColors.Ink), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -310,7 +383,8 @@ fun ListRow(
         }
         if (trailing != null) {
             Spacer(Modifier.width(12.dp))
-            trailing()
+            // Capped, so a long status ("അവന്റെ OK കാത്തിരിക്കുന്നു") wraps instead of squeezing the title and note.
+            Box(Modifier.widthIn(max = 148.dp), contentAlignment = Alignment.CenterEnd) { trailing() }
         }
     }
 }
@@ -410,6 +484,31 @@ fun OttoField(
     )
 }
 
+/**
+ * On: gold track, white thumb. Off: a stone track with an ink-3 thumb, so "off" still reads as a
+ * switch on a white card (a white thumb on a pale track all but disappeared).
+ */
+@Composable
+fun OttoSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        modifier = modifier,
+        enabled = enabled,
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = OttoColors.Surface,
+            checkedTrackColor = OttoColors.Gold,
+            checkedBorderColor = Color.Transparent,
+            uncheckedThumbColor = OttoColors.Ink3,
+            uncheckedTrackColor = OttoColors.Surface3,
+            uncheckedBorderColor = Color.Transparent,
+            disabledCheckedTrackColor = OttoColors.Gold.copy(alpha = 0.4f),
+            disabledUncheckedTrackColor = OttoColors.Surface2,
+            disabledUncheckedThumbColor = OttoColors.Ink3.copy(alpha = 0.5f),
+        ),
+    )
+}
+
 @Composable
 fun FieldLabel(text: String) {
     Text(text, style = OttoType.Note, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
@@ -424,10 +523,17 @@ fun LoadingBox(modifier: Modifier = Modifier) {
 
 /** One sentence of what will appear here, and the action that makes it appear, with the piece of art for the moment. */
 @Composable
-fun EmptyState(text: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: (() -> Unit)? = null, art: ArtPiece? = null) {
+fun EmptyState(
+    text: String,
+    modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+    art: ArtPiece? = null,
+    artWidth: Dp = ArtWidth.Empty,
+) {
     Column(modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         if (art != null) {
-            Art(art)
+            Art(art, width = artWidth)
             Spacer(Modifier.height(12.dp))
         }
         Text(text, style = if (art != null) OttoType.Body else OttoType.Note, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 16.dp))

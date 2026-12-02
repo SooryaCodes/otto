@@ -181,7 +181,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                             val r = container.repository.sendWaitingNow()
                             sendNote = (r as? DrainResult.RetryLater)?.reason
                         }
-                    }, modifier = Modifier.fillMaxWidth())
+                    }, modifier = Modifier.fillMaxWidth(), enabled = waiting > 0)
                     sendNote?.let { Text(stringResource(R.string.settings_send_later, it), style = OttoType.Small, modifier = Modifier.padding(top = 6.dp)) }
                 }
                 OttoCard {
@@ -198,7 +198,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                         url = it
                         scope.launch { store.setBaseUrl(it) }
                     }, stringResource(R.string.settings_server), keyboardType = KeyboardType.Uri)
-                    Text(stringResource(R.string.settings_server_note), style = OttoType.Small, modifier = Modifier.padding(top = 6.dp))
+                    // The emulator note is for developers only; owners never see it.
+                    if (BuildConfig.DEBUG) Text(stringResource(R.string.settings_server_note), style = OttoType.Small, modifier = Modifier.padding(top = 6.dp))
                     if (BuildConfig.ALLOW_SAMPLE) {
                         Spacer(Modifier.height(12.dp))
                         SecondaryButton(
