@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -205,17 +206,15 @@ fun HomeScreen(onWeigh: () -> Unit, onLot: (String) -> Unit, onNeedsYou: () -> U
 
 @Composable
 private fun SyncStatus(online: Boolean, waiting: Int, sample: Boolean) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    // Wraps: in Tamil the two statuses do not fit beside the round buttons, and "Sample data" was cut to "மா தி...".
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         when {
             !online && waiting > 0 -> StatusDot(OttoColors.Watch, stringResource(R.string.sync_offline_waiting, waiting.toString()))
             !online -> StatusDot(OttoColors.Ink3, stringResource(R.string.sync_offline))
             waiting > 0 -> StatusDot(OttoColors.Watch, stringResource(R.string.sync_waiting, waiting.toString()))
             else -> StatusDot(OttoColors.Good, stringResource(R.string.sync_all_sent))
         }
-        if (sample) {
-            Spacer(Modifier.width(12.dp))
-            StatusDot(OttoColors.Ink3, stringResource(R.string.sample_data))
-        }
+        if (sample) StatusDot(OttoColors.Ink3, stringResource(R.string.sample_data))
     }
 }
 
