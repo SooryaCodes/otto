@@ -61,14 +61,28 @@ android {
         debug {
             // Debug builds start on the in-memory sample workshop; Settings switches to a real server.
             buildConfigField("boolean", "DEFAULT_USE_FAKE", "true")
+            buildConfigField("boolean", "ALLOW_SAMPLE", "true")
         }
         release {
             buildConfigField("boolean", "DEFAULT_USE_FAKE", "false")
+            buildConfigField("boolean", "ALLOW_SAMPLE", "false")
             // R8: shrink, optimise and obfuscate code, then drop unused resources.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
+        }
+        // A small build anyone can install to try Otto: optimised like release, opens on the sample
+        // workshop, signed with the debug key, and installs next to the real app.
+        create("demo") {
+            initWith(getByName("release"))
+            buildConfigField("boolean", "DEFAULT_USE_FAKE", "true")
+            buildConfigField("boolean", "ALLOW_SAMPLE", "true")
+            applicationIdSuffix = ".demo"
+            versionNameSuffix = "-demo"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         }
     }
 

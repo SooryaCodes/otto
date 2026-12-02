@@ -186,7 +186,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
                 OttoCard {
                     CardHeading(stringResource(R.string.settings_server))
-                    if (BuildConfig.DEBUG) {
+                    if (BuildConfig.ALLOW_SAMPLE) {
                         Spacer(Modifier.height(6.dp))
                         StatusDot(
                             if (settings.useFake) OttoColors.Ink3 else OttoColors.Good,
@@ -199,7 +199,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                         scope.launch { store.setBaseUrl(it) }
                     }, stringResource(R.string.settings_server), keyboardType = KeyboardType.Uri)
                     Text(stringResource(R.string.settings_server_note), style = OttoType.Small, modifier = Modifier.padding(top = 6.dp))
-                    if (BuildConfig.DEBUG) {
+                    if (BuildConfig.ALLOW_SAMPLE) {
                         Spacer(Modifier.height(12.dp))
                         SecondaryButton(
                             stringResource(if (settings.useFake) R.string.settings_switch_to_real else R.string.settings_switch_to_fake),
