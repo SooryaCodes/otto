@@ -110,7 +110,7 @@
     <string name="metal_gold">Gold</string>
     <string name="metal_silver">Silver</string>
     <string name="nav_lots">Lots</string>
-    <string name="nav_otto">Otto</string>
+    <string name="nav_otto">Needs you</string>
     <string name="nav_people">People</string>
     <string name="nav_today">Today</string>
     <string name="no_weight">No weight</string>
@@ -304,7 +304,7 @@
     <string name="carats_value">%1$s ct</string>
     <string name="net_gold">Net gold</string>
     <string name="touch_value">Touch %1$s</string>
-    <string name="net_value">net %1$s g</string>
+    <string name="net_value">net %1$s</string>
     <string name="item_type_stone_set">Stone-set</string>
     <string name="item_type_kundan">Kundan</string>
     <string name="item_type_enamel">Enamel</string>
@@ -398,7 +398,7 @@
     <string name="lot_away_line">Away %1$s to %2$s. Done about %3$s, %4$s days late.</string>
     <string name="hallmark_title">Hallmarking</string>
     <string name="hallmark_empty">Not sent for hallmarking yet.</string>
-    <string name="hallmark_send">Sent to hallmarking</string>
+    <string name="hallmark_send">Mark as sent</string>
     <string name="hallmark_centre">Centre</string>
     <string name="hallmark_pieces">Pieces, if not the whole lot</string>
     <string name="hallmark_pieces_n">%1$s pieces</string>
@@ -443,4 +443,16 @@
     <string name="huid_status_sold">Sold</string>
     <string name="huid_status_melted">Melted</string>
     <string name="huid_status_returned">Returned</string>
+    <string name="event_lot_opened">Lot opened</string>
+    <string name="event_lot_closed">Lot closed</string>
+    <string name="event_lot_replanned">New due date</string>
+    <string name="event_weighing_captured">Weighed</string>
+    <string name="event_weighing_locked">Both said OK</string>
+    <string name="event_weighing_disputed">Problem raised</string>
+    <string name="event_hallmark_sent">Sent to hallmarking</string>
+    <string name="event_hallmark_received">Back from hallmarking</string>
+    <string name="event_huid_added">HUID added</string>
+    <string name="event_document_created">Paper made</string>
+    <string name="event_agent_drafted">Otto AI drafted</string>
+    <string name="event_agent_approved">You approved</string>
 </resources>

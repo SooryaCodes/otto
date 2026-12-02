@@ -104,7 +104,7 @@
     <string name="metal_gold">সোনা</string>
     <string name="metal_silver">রুপো</string>
     <string name="nav_lots">লট</string>
-    <string name="nav_otto">Otto</string>
+    <string name="nav_otto">আপনার অপেক্ষায়</string>
     <string name="nav_people">লোকজন</string>
     <string name="nav_today">আজ</string>
     <string name="no_weight">ওজন নেই</string>
@@ -298,7 +298,7 @@
     <string name="carats_value">%1$s ct</string>
     <string name="net_gold">নেট সোনা</string>
     <string name="touch_value">টাচ %1$s</string>
-    <string name="net_value">নেট %1$s g</string>
+    <string name="net_value">নেট %1$s</string>
     <string name="item_type_stone_set">পাথর বসানো</string>
     <string name="item_type_kundan">কুন্দন</string>
     <string name="item_type_enamel">মিনা</string>
@@ -392,7 +392,7 @@
     <string name="lot_away_line">%1$s থেকে %2$s বাইরে। মোটামুটি %3$s এ শেষ, %4$s দিন দেরি।</string>
     <string name="hallmark_title">হলমার্কিং</string>
     <string name="hallmark_empty">এখনো হলমার্কিংয়ে পাঠানো হয়নি।</string>
-    <string name="hallmark_send">হলমার্কিংয়ে পাঠানো</string>
+    <string name="hallmark_send">পাঠানো হয়েছে লিখুন</string>
     <string name="hallmark_centre">সেন্টার</string>
     <string name="hallmark_pieces">পিস, পুরো লট না হলে</string>
     <string name="hallmark_pieces_n">%1$s পিস</string>
@@ -437,4 +437,16 @@
     <string name="huid_status_sold">বিক্রি হয়েছে</string>
     <string name="huid_status_melted">গলানো হয়েছে</string>
     <string name="huid_status_returned">ফেরত এসেছে</string>
+    <string name="event_lot_opened">লট খোলা হলো</string>
+    <string name="event_lot_closed">লট বন্ধ হলো</string>
+    <string name="event_lot_replanned">নতুন শেষ তারিখ</string>
+    <string name="event_weighing_captured">ওজন হলো</string>
+    <string name="event_weighing_locked">দুজনেই ঠিক বলেছে</string>
+    <string name="event_weighing_disputed">সমস্যা জানানো হলো</string>
+    <string name="event_hallmark_sent">হলমার্কিংয়ে পাঠানো</string>
+    <string name="event_hallmark_received">হলমার্কিং থেকে ফেরত</string>
+    <string name="event_huid_added">HUID যোগ হলো</string>
+    <string name="event_document_created">কাগজ তৈরি হলো</string>
+    <string name="event_agent_drafted">Otto AI খসড়া করেছে</string>
+    <string name="event_agent_approved">আপনি অনুমোদন দিলেন</string>
 </resources>

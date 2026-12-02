@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -115,7 +116,7 @@ class NeedsYouViewModel(private val repo: OttoRepository) : ViewModel() {
                 // Take it off the list; the API holds its new state.
                 (state as? LoadState.Ready)?.let { s -> state = s.copy(value = s.value.filterNot { it.id == action.id }) }
                 if (openId == action.id) openId = null
-                messages.emit(UiText.Res(done, listOf(action.title)))
+                messages.emit(UiText.Res(done, listOf(Dates.inText(action.title))))
             } catch (e: Exception) {
                 messages.emit(UiText.of(e))
             } finally {
@@ -203,7 +204,7 @@ fun NeedsYouScreen(onPerson: (String) -> Unit = {}) {
                                     Spacer(Modifier.height(4.dp))
                                     rest.forEach { action ->
                                         ListRow(
-                                            title = action.title,
+                                            title = Dates.inText(action.title),
                                             note = kindLabel(action.kind) + " · " + Dates.dayTime(action.createdAt),
                                             leading = { IconDisc(R.drawable.ic_ledger) },
                                             trailing = { Icon(painterResource(R.drawable.ic_chevron), null, tint = OttoColors.Ink3) },
@@ -274,7 +275,7 @@ private fun DraftCard(
             if (simulated) SimulatedTag()
         }
         Spacer(Modifier.height(6.dp))
-        Text(action.title, style = OttoType.Title.copy(fontSize = OttoType.Title.fontSize * 0.85f))
+        Text(Dates.inText(action.title), style = OttoType.Title.copy(fontSize = 24.sp, lineHeight = OttoType.Title.lineHeight * 0.85f))
         Spacer(Modifier.height(14.dp))
         // The draft as it will go out.
         Text(

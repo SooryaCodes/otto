@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -49,6 +50,7 @@ import com.zevoralabs.otto.ui.components.OttoField
 import com.zevoralabs.otto.ui.components.SecondaryButton
 import com.zevoralabs.otto.ui.components.StatusDot
 import com.zevoralabs.otto.ui.components.TextAction
+import com.zevoralabs.otto.ui.components.TextActionInset
 import com.zevoralabs.otto.ui.components.UiText
 import com.zevoralabs.otto.ui.components.WeighingThumb
 import com.zevoralabs.otto.ui.components.load
@@ -181,7 +183,7 @@ fun HallmarkingCard(lotId: String, modifier: Modifier = Modifier) {
                             )
                             TextAction(stringResource(R.string.action_cancel), { backing = null; vm.clearReceipt() }, Modifier.align(Alignment.CenterHorizontally))
                         } else if (backing == null) {
-                            TextAction(stringResource(R.string.hallmark_back), { backing = t.id; vm.clearReceipt() })
+                            TextAction(stringResource(R.string.hallmark_back), { backing = t.id; vm.clearReceipt() }, Modifier.offset(x = -TextActionInset))
                         }
                     }
                 }
@@ -245,7 +247,7 @@ private fun ReceiptPicker(vm: HallmarkingViewModel) {
         } else {
             Text(stringResource(R.string.hallmark_receipt_why), style = OttoType.Note)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.offset(x = -TextActionInset), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TextAction(stringResource(R.string.hallmark_receipt_take), {
                 val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
                 if (granted) take.launch(null) else ask.launch(Manifest.permission.CAMERA)

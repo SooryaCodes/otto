@@ -104,7 +104,7 @@
     <string name="metal_gold">सोना</string>
     <string name="metal_silver">चाँदी</string>
     <string name="nav_lots">लॉट</string>
-    <string name="nav_otto">Otto</string>
+    <string name="nav_otto">आपका इंतज़ार</string>
     <string name="nav_people">लोग</string>
     <string name="nav_today">आज</string>
     <string name="no_weight">वज़न नहीं</string>
@@ -298,7 +298,7 @@
     <string name="carats_value">%1$s ct</string>
     <string name="net_gold">नेट सोना</string>
     <string name="touch_value">टंच %1$s</string>
-    <string name="net_value">नेट %1$s g</string>
+    <string name="net_value">नेट %1$s</string>
     <string name="item_type_stone_set">नग जड़ा</string>
     <string name="item_type_kundan">कुंदन</string>
     <string name="item_type_enamel">मीना</string>
@@ -392,7 +392,7 @@
     <string name="lot_away_line">%1$s से %2$s बाहर। लगभग %3$s तक पूरा, %4$s दिन देर।</string>
     <string name="hallmark_title">हॉलमार्किंग</string>
     <string name="hallmark_empty">अभी हॉलमार्किंग के लिए नहीं भेजा।</string>
-    <string name="hallmark_send">हॉलमार्किंग भेजा</string>
+    <string name="hallmark_send">भेजा दर्ज करें</string>
     <string name="hallmark_centre">सेंटर</string>
     <string name="hallmark_pieces">नग, अगर पूरा लॉट नहीं</string>
     <string name="hallmark_pieces_n">%1$s नग</string>
@@ -437,4 +437,16 @@
     <string name="huid_status_sold">बिक गया</string>
     <string name="huid_status_melted">गलाया गया</string>
     <string name="huid_status_returned">वापस आया</string>
+    <string name="event_lot_opened">लॉट खुला</string>
+    <string name="event_lot_closed">लॉट बंद हुआ</string>
+    <string name="event_lot_replanned">नई आख़िरी तारीख़</string>
+    <string name="event_weighing_captured">तौला गया</string>
+    <string name="event_weighing_locked">दोनों ने ठीक कहा</string>
+    <string name="event_weighing_disputed">समस्या उठाई गई</string>
+    <string name="event_hallmark_sent">हॉलमार्किंग भेजा</string>
+    <string name="event_hallmark_received">हॉलमार्किंग से वापस</string>
+    <string name="event_huid_added">HUID जोड़ा</string>
+    <string name="event_document_created">काग़ज़ बना</string>
+    <string name="event_agent_drafted">Otto AI ने तैयार किया</string>
+    <string name="event_agent_approved">आपने मंज़ूर किया</string>
 </resources>

@@ -291,11 +291,29 @@ private fun EventLine(event: ChainedEvent) {
     val at = event.createdAt ?: payload?.get("at")?.jsonPrimitive?.contentOrNull
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("${event.seq} · " + type.replace('.', ' ').replace('_', ' '), style = OttoType.Body)
+            Text("${event.seq} · " + eventLabel(type), style = OttoType.Body)
             Text(Dates.dayTime(at) + " · " + event.hash.take(12), style = OttoType.Small)
         }
         if (weight != null) Weight(weight, style = OttoType.Body)
     }
+}
+
+/** The chain's event type in the reader's language; one not listed here shows as written. */
+@Composable
+private fun eventLabel(type: String): String = when (type) {
+    "lot.opened" -> stringResource(R.string.event_lot_opened)
+    "lot.closed" -> stringResource(R.string.event_lot_closed)
+    "lot.replanned" -> stringResource(R.string.event_lot_replanned)
+    "weighing.captured" -> stringResource(R.string.event_weighing_captured)
+    "weighing.locked" -> stringResource(R.string.event_weighing_locked)
+    "weighing.disputed" -> stringResource(R.string.event_weighing_disputed)
+    "hallmark.sent" -> stringResource(R.string.event_hallmark_sent)
+    "hallmark.received" -> stringResource(R.string.event_hallmark_received)
+    "huid.added" -> stringResource(R.string.event_huid_added)
+    "document.created" -> stringResource(R.string.event_document_created)
+    "agent.drafted" -> stringResource(R.string.event_agent_drafted)
+    "agent.approved" -> stringResource(R.string.event_agent_approved)
+    else -> type.replace('.', ' ').replace('_', ' ')
 }
 
 @Composable
