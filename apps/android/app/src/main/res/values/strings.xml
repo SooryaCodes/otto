@@ -443,4 +443,9 @@
     <string name="huid_status_sold">Sold</string>
     <string name="huid_status_melted">Melted</string>
     <string name="huid_status_returned">Returned</string>
+    <!-- Hallmarking trips carry grams: sent, back and what the centre kept. -->
+    <string name="hallmark_weight">Weight sent (g)</string>
+    <string name="hallmark_weight_back">Weight back (g)</string>
+    <string name="hallmark_grams_sent">%1$s g sent</string>
+    <string name="hallmark_grams_back">%1$s g back, the centre kept %2$s g</string>
 </resources>

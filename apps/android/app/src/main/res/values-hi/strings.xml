@@ -437,4 +437,9 @@
     <string name="huid_status_sold">बिक गया</string>
     <string name="huid_status_melted">गलाया गया</string>
     <string name="huid_status_returned">वापस आया</string>
+    <!-- Hallmarking trips carry grams: sent, back and what the centre kept (draft). -->
+    <string name="hallmark_weight">भेजा वज़न (g)</string>
+    <string name="hallmark_weight_back">वापस आया वज़न (g)</string>
+    <string name="hallmark_grams_sent">%1$s g भेजा</string>
+    <string name="hallmark_grams_back">%1$s g वापस, सेंटर ने %2$s g रखा</string>
 </resources>

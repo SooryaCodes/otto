@@ -514,12 +514,13 @@ class FakeOttoApi(
             id = id, centre = centre, lot = lot?.let { LotRef(it.id, it.ref, it.item) }, pieces = trip.pieces,
             sentAt = trip.sentAt ?: nowIso(),
             receiptPhotoUrl = photo?.toURI()?.toString(), receiptPhotoSha256 = receiptJpeg?.let { PhotoHash.sha256Hex(it) },
+            sent = trip.weight, purity = trip.weight?.let { lot?.let { l -> if (l.metal == "silver") "Silver ${l.purityPpt}" else when (l.purityPpt) { 916 -> "22K 916"; 750 -> "18K 750"; else -> "Gold ${l.purityPpt}" } } },
         )
         trips += created
         created
     }
 
-    override suspend fun hallmarkBack(tripId: String, receivedAt: String?, receiptJpeg: ByteArray?): HallmarkTrip = io {
+    override suspend fun hallmarkBack(tripId: String, receivedAt: String?, receiptJpeg: ByteArray?, weight: String?): HallmarkTrip = io {
         val index = trips.indexOfFirst { it.id == tripId }
         if (index < 0) throw ApiException(404, "NOT_FOUND", "Hallmarking trip not found")
         val t = trips[index]
@@ -527,8 +528,16 @@ class FakeOttoApi(
         val at = receivedAt ?: nowIso()
         val minutes = java.time.Duration.between(OffsetDateTime.parse(t.sentAt), OffsetDateTime.parse(at)).toMinutes()
         if (minutes < 0) throw ApiException(400, "BACK_BEFORE_SENT", "It cannot come back before it was sent")
+        // Grams: a trip that went with a weight is weighed back, never heavier than it went.
+        val sentMg = t.sent?.let { toMg(it) }
+        val backMg = if (sentMg != null) {
+            val w = weight?.takeIf { Regex("^\\d{1,5}\\.\\d{3}$").matches(it) } ?: throw ApiException(400, "WEIGHT_BACK_NEEDED", "Weigh what came back from the centre")
+            toMg(w).also { if (it > sentMg) throw ApiException(400, "BACK_EXCEEDS_SENT", "More came back ($w g) than was sent (${t.sent} g). Weigh again.") }
+        } else null
         val photo = receiptJpeg?.let { File(photoDir, "$tripId-back.jpg").apply { parentFile?.mkdirs(); writeBytes(it) } }
         t.copy(
+            back = backMg?.let { fromMg(it) },
+            kept = if (sentMg != null && backMg != null) fromMg(sentMg - backMg) else null,
             receivedAt = at,
             turnaroundMinutes = minutes,
             receiptPhotoUrl = photo?.toURI()?.toString() ?: t.receiptPhotoUrl,

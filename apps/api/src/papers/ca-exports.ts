@@ -31,7 +31,7 @@ import { z } from 'zod';
 import { type AuthUser, CurrentUser } from '../auth/auth.js';
 import { AppError, notFound } from '../common/errors.js';
 import { DB, type Db } from '../db/db.module.js';
-import { documents, hallmarkWeights, lots, parties, weighings, workshops } from '../db/schema.js';
+import { documents, hallmarkTrips, lots, parties, weighings, workshops } from '../db/schema.js';
 import { lotTouchBp } from '../lots/ledger-read.js';
 import { todayIst } from '../lots/lots.js';
 import { PaperSettingsService } from './paper-settings.js';
@@ -140,13 +140,16 @@ export class CaExportsService {
       const loss = lotLoss(locked);
       if (loss.lossMg !== 0 || loss.lossFineMg !== 0) out.push({ on: istDate(lot.closedAt), metal: lot.metal, kind: 'making_loss', weightMg: loss.lossMg, fineMg: loss.lossFineMg, purityPpt: lot.purityPpt, partyId: lot.karigarId });
     }
-    const trips = await this.db.select().from(hallmarkWeights).where(eq(hallmarkWeights.workshopId, workshopId));
+    // Hallmarking trips with grams (the Planner's record, migration 0009). Trips entered without a weight are left out.
+    const trips = await this.db.select().from(hallmarkTrips).where(eq(hallmarkTrips.workshopId, workshopId));
     for (const t of trips) {
+      if (t.sentMg == null || t.purityPpt == null) continue;
       const base = { metal: t.metal, purityPpt: t.purityPpt, centre: t.centre };
-      out.push({ ...base, on: t.sentOn, kind: 'hallmark_out', weightMg: t.sentMg });
-      if (t.backMg != null && t.backOn) {
-        out.push({ ...base, on: t.backOn, kind: 'hallmark_back', weightMg: t.backMg });
-        if (t.sentMg !== t.backMg) out.push({ ...base, on: t.backOn, kind: 'hallmark_loss', weightMg: t.sentMg - t.backMg });
+      out.push({ ...base, on: istDate(t.sentAt), kind: 'hallmark_out', weightMg: t.sentMg });
+      if (t.receivedAt && t.backMg != null) {
+        const on = istDate(t.receivedAt);
+        out.push({ ...base, on, kind: 'hallmark_back', weightMg: t.backMg });
+        if (t.sentMg !== t.backMg) out.push({ ...base, on, kind: 'hallmark_loss', weightMg: t.sentMg - t.backMg });
       }
     }
     return out;

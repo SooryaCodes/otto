@@ -708,6 +708,16 @@ export interface HallmarkTrip {
   turnaroundMinutes: number | null;
   receiptPhotoUrl: string | null;
   receiptPhotoSha256: string | null;
+  /** Grams on the same trip: sent and back ("57.300"), what the centre kept, and the purity. Null without a weight. */
+  status?: "sent" | "back";
+  metal?: Metal;
+  purity?: string | null;
+  sent?: WeightText | null;
+  back?: WeightText | null;
+  kept?: WeightText | null;
+  challanNumber?: string | null;
+  /** On a new trip with a weight: the Kerala e-way check the API made for it. */
+  eway?: { level: string; warn: boolean; totalText: string } | null;
 }
 
 export interface CentreTurnaround {

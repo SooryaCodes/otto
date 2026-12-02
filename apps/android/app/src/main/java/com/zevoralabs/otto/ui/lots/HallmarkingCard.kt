@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,6 +39,10 @@ import com.zevoralabs.otto.data.model.HallmarkCentres
 import com.zevoralabs.otto.data.model.HallmarkPlan
 import com.zevoralabs.otto.data.model.HallmarkSource
 import com.zevoralabs.otto.data.model.HallmarkTrip
+import com.zevoralabs.otto.data.papers.EwayItem
+import com.zevoralabs.otto.data.papers.EwayRequest
+import com.zevoralabs.otto.data.papers.EwayResult
+import com.zevoralabs.otto.ui.format.ReadingWeight
 import com.zevoralabs.otto.ui.components.CardHeading
 import com.zevoralabs.otto.ui.components.Chips
 import com.zevoralabs.otto.ui.components.EmptyState
@@ -60,8 +65,14 @@ import com.zevoralabs.otto.ui.theme.OttoType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 
-class HallmarkingViewModel(private val repo: OttoRepository, private val lotId: String) : ViewModel() {
+class HallmarkingViewModel(
+    private val repo: OttoRepository,
+    private val lotId: String,
+    /** Kerala's e-way check (the papers API), asked before a trip with a weight is saved. */
+    private val checkEway: suspend (EwayRequest) -> EwayResult = { throw IllegalStateException("no e-way check") },
+) : ViewModel() {
     var trips by mutableStateOf<LoadState<List<HallmarkTrip>>>(LoadState.Loading)
         private set
     var centres by mutableStateOf<HallmarkCentres?>(null)
@@ -119,13 +130,50 @@ class HallmarkingViewModel(private val repo: OttoRepository, private val lotId: 
         }
     }
 
-    fun send(centre: String, pieces: Int?, onDone: () -> Unit) = act {
-        repo.sendToHallmarking(lotId, centre, pieces, receipt)
-        onDone()
+    /** The e-way warning for the trip the owner is about to save; the trip waits until he decides. */
+    var ewayWarning by mutableStateOf<EwayResult?>(null)
+        private set
+    private var pendingSend: (() -> Unit)? = null
+
+    /**
+     * With a weight, Kerala's e-way limit is checked first. At the limit the owner sees the warning and
+     * chooses; offline or without a rate the trip is saved as before and the Papers page can check it later.
+     */
+    fun send(centre: String, pieces: Int?, weight: String?, onDone: () -> Unit) {
+        val save = { act { repo.sendToHallmarking(lotId, centre, pieces, receipt, weight); onDone() } }
+        if (weight == null) return save()
+        viewModelScope.launch {
+            busy = true
+            val warning = try {
+                withTimeout(6_000) { withContext(Dispatchers.IO) { checkEway(EwayRequest(EwayRequest.HALLMARKING, listOf(EwayItem(lotId, weight)))) } }.takeIf { it.warn }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            } finally {
+                busy = false
+            }
+            if (warning == null) save() else {
+                pendingSend = save
+                ewayWarning = warning
+            }
+        }
     }
 
-    fun back(tripId: String, onDone: () -> Unit) = act {
-        repo.hallmarkBack(tripId, receipt)
+    fun saveAnyway() {
+        val save = pendingSend ?: return
+        pendingSend = null
+        ewayWarning = null
+        save()
+    }
+
+    fun dropWarning() {
+        pendingSend = null
+        ewayWarning = null
+    }
+
+    fun back(tripId: String, weight: String?, onDone: () -> Unit) = act {
+        repo.hallmarkBack(tripId, receipt, weight)
         onDone()
     }
 }
@@ -151,11 +199,17 @@ fun hallmarkPlanText(h: HallmarkPlan): String =
 @Composable
 fun HallmarkingCard(lotId: String, modifier: Modifier = Modifier) {
     val container = LocalContainer.current
-    val vm: HallmarkingViewModel = viewModel(key = "hallmark-$lotId") { HallmarkingViewModel(container.repository, lotId) }
+    val vm: HallmarkingViewModel = viewModel(key = "hallmark-$lotId") {
+        HallmarkingViewModel(container.repository, lotId, checkEway = { container.papersApi().checkEway(it) })
+    }
     var sending by rememberSaveable { mutableStateOf(false) }
     var backing by rememberSaveable { mutableStateOf<String?>(null) }
     var centre by rememberSaveable { mutableStateOf("") }
     var pieces by rememberSaveable { mutableStateOf("") }
+    var weight by rememberSaveable { mutableStateOf("") }
+    var weightBack by rememberSaveable { mutableStateOf("") }
+    val weightBad = weight.isNotBlank() && ReadingWeight.milligrams(weight.trim()) == null
+    val weightBackBad = weightBack.isNotBlank() && ReadingWeight.milligrams(weightBack.trim()) == null
 
     OttoCard(modifier) {
         CardHeading(
@@ -172,16 +226,19 @@ fun HallmarkingCard(lotId: String, modifier: Modifier = Modifier) {
                     TripRow(t)
                     if (t.receivedAt == null && !sending) {
                         if (backing == t.id) {
+                            if (t.sent != null) {
+                                OttoField(weightBack, { weightBack = it }, stringResource(R.string.hallmark_weight_back), keyboardType = KeyboardType.Decimal, placeholder = t.sent, error = if (weightBackBad) stringResource(R.string.huid_weight_bad) else null)
+                            }
                             ReceiptPicker(vm)
                             SecondaryButton(
                                 stringResource(R.string.hallmark_mark_back),
-                                onClick = { vm.back(t.id) { backing = null } },
-                                enabled = !vm.busy,
+                                onClick = { vm.back(t.id, weightBack.trim().ifBlank { null }) { backing = null; weightBack = "" } },
+                                enabled = !vm.busy && !weightBackBad && (t.sent == null || weightBack.isNotBlank()),
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             TextAction(stringResource(R.string.action_cancel), { backing = null; vm.clearReceipt() }, Modifier.align(Alignment.CenterHorizontally))
                         } else if (backing == null) {
-                            TextAction(stringResource(R.string.hallmark_back), { backing = t.id; vm.clearReceipt() })
+                            TextAction(stringResource(R.string.hallmark_back), { backing = t.id; weightBack = t.sent ?: ""; vm.clearReceipt() })
                         }
                     }
                 }
@@ -198,18 +255,37 @@ fun HallmarkingCard(lotId: String, modifier: Modifier = Modifier) {
             }
             Spacer(Modifier.height(8.dp))
             OttoField(pieces, { v -> pieces = v.filter(Char::isDigit).take(5) }, stringResource(R.string.hallmark_pieces), keyboardType = KeyboardType.Number)
+            Spacer(Modifier.height(8.dp))
+            OttoField(weight, { weight = it }, stringResource(R.string.hallmark_weight), keyboardType = KeyboardType.Decimal, placeholder = "57.300", error = if (weightBad) stringResource(R.string.huid_weight_bad) else null)
             ReceiptPicker(vm)
             SecondaryButton(
                 stringResource(R.string.action_save),
                 onClick = {
-                    vm.send(centre, pieces.toIntOrNull()?.takeIf { it > 0 }) { sending = false; centre = ""; pieces = "" }
+                    vm.send(centre, pieces.toIntOrNull()?.takeIf { it > 0 }, weight.trim().ifBlank { null }) { sending = false; centre = ""; pieces = ""; weight = "" }
                 },
-                enabled = !vm.busy && centre.trim().length >= 2,
+                enabled = !vm.busy && centre.trim().length >= 2 && !weightBad,
                 modifier = Modifier.fillMaxWidth(),
             )
             TextAction(stringResource(R.string.action_cancel), { sending = false; vm.clearReceipt() }, Modifier.align(Alignment.CenterHorizontally))
         }
         vm.error?.let { Text(it.asString(), style = OttoType.Note.copy(color = OttoColors.Bad), modifier = Modifier.padding(top = 8.dp)) }
+    }
+
+    vm.ewayWarning?.let { w ->
+        AlertDialog(
+            onDismissRequest = vm::dropWarning,
+            containerColor = OttoColors.Surface,
+            title = { Text(stringResource(R.string.eway_needed), style = OttoType.Title) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(w.totalText, style = OttoType.Heading)
+                    Text(stringResource(R.string.eway_total, w.weight), style = OttoType.Body)
+                    Text(stringResource(R.string.eway_part_a_note), style = OttoType.Note)
+                }
+            },
+            confirmButton = { TextAction(stringResource(R.string.eway_save_anyway), vm::saveAnyway) },
+            dismissButton = { TextAction(stringResource(R.string.eway_do_not_save), vm::dropWarning) },
+        )
     }
 }
 
@@ -223,6 +299,10 @@ private fun TripRow(t: HallmarkTrip) {
             val sent = stringResource(R.string.hallmark_sent_on, Dates.dayTime(t.sentAt))
             val pieces = t.pieces?.let { " · " + stringResource(R.string.hallmark_pieces_n, it.toString()) } ?: ""
             Text(sent + pieces, style = OttoType.Note)
+            t.sent?.let { g ->
+                val grams = stringResource(R.string.hallmark_grams_sent, g) + (t.back?.let { b -> " · " + stringResource(R.string.hallmark_grams_back, b, t.kept ?: "0.000") } ?: "")
+                Text(grams, style = OttoType.Note)
+            }
             Spacer(Modifier.height(4.dp))
             val minutes = t.turnaroundMinutes
             if (t.receivedAt == null) StatusDot(OttoColors.Watch, stringResource(R.string.hallmark_at_centre))
