@@ -60,7 +60,7 @@ export function BoardView({ board, drafts = [], today }: { board: Board; drafts?
               Pure gold, with {holders.length} of {rows.length} karigars
             </p>
           </div>
-          <dl className="flex flex-wrap gap-x-10 gap-y-5">
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:flex sm:flex-wrap sm:gap-x-10">
             <Figure label="Open lots" value={<span className="num">{totals.openLots}</span>} />
             <Figure label="At risk" value={<span className={totals.atRisk > 0 ? "num text-bad" : "num"}>{totals.atRisk}</span>} />
             <Figure label="Owed to karigars" value={<Money paise={totals.owedPaise} />} />
@@ -80,7 +80,7 @@ export function BoardView({ board, drafts = [], today }: { board: Board; drafts?
           </div>
         ) : null}
         <Disclosure label="Why pure gold?" className="mt-4">
-          Pure gold is weight times touch, worked out by the API for each weighing at its own touch. Every gram here was confirmed by both sides. Silver is kept apart and never added in.
+          Pure gold is weight times touch, worked out by Otto for each weighing at its own touch. Every gram here was confirmed by both sides. Silver is kept apart and never added in.
         </Disclosure>
       </section>
 
@@ -89,7 +89,7 @@ export function BoardView({ board, drafts = [], today }: { board: Board; drafts?
           <h2 id="needs-you" className="text-lg font-semibold">
             Needs you
           </h2>
-          <Link href="/approvals" className="inline-flex items-center gap-1 text-sm font-medium text-gold-deep hover:underline hover:underline-offset-4">
+          <Link href="/approvals" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-gold-deep hover:underline hover:underline-offset-4">
             {needsYou ? `${needsYou} drafts waiting` : "Otto AI"} <ArrowRight className="size-4" />
           </Link>
         </div>
@@ -166,15 +166,14 @@ function KarigarRow({ row, tone }: { row: BoardRow; tone?: string }) {
   const flagged = row.lossVerdict === "over_terms" || row.lossVerdict === "near_limit";
   const role = `${row.party.type === "specialist" ? "Specialist" : "Karigar"} · ${localeNames[row.party.language] ?? row.party.language}`;
   return (
-    <li className="rounded-[14px] px-3 py-3 transition-colors hover:bg-surface-2">
+    <li>
+      <Link href={`/people/${row.party.id}`} className="block rounded-[14px] px-3 py-3 transition-colors hover:bg-surface-2">
       {/* Wide screens: aligned columns. */}
       <div className="hidden min-h-12 grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.9fr)] items-center gap-4 md:grid">
         <div className="flex min-w-0 items-center gap-3">
           <Avatar name={row.party.name} id={row.party.id} />
           <div className="min-w-0">
-            <Link href={`/people/${row.party.id}`} className="block truncate font-medium hover:underline hover:underline-offset-4">
-              {row.party.name}
-            </Link>
+            <p className="truncate font-medium">{row.party.name}</p>
             <p className="truncate text-sm text-ink-2">{role}</p>
           </div>
         </div>
@@ -190,27 +189,27 @@ function KarigarRow({ row, tone }: { row: BoardRow; tone?: string }) {
           ) : null}
         </div>
         <div className="text-[15px]">
-          {due ?? <span className="text-ink-3">None</span>}
+          {due ?? <span className="text-ink-2">None</span>}
           <p className="text-sm text-ink-2">{row.openLots === 1 ? "1 open lot" : `${row.openLots} open lots`}</p>
         </div>
         <div>
           <Status tone={riskTone[row.risk]}>{riskLabel[row.risk]}</Status>
           {flagged && row.lossVerdict ? <p className="mt-0.5 text-sm text-ink-2">{verdictLabel[row.lossVerdict]}</p> : null}
         </div>
-        <p className="text-right">{row.owedPaise > 0 ? <Money paise={row.owedPaise} /> : <span className="text-ink-3">Nil</span>}</p>
+        <p className="text-right">{row.owedPaise > 0 ? <Money paise={row.owedPaise} /> : <span className="text-ink-2">Nil</span>}</p>
       </div>
 
       {/* Phones: one main line and one note line. */}
       <div className="flex items-center gap-3 md:hidden">
         <Avatar name={row.party.name} id={row.party.id} />
         <div className="min-w-0 flex-1">
-          <Link href={`/people/${row.party.id}`} className="block truncate font-medium hover:underline hover:underline-offset-4">
-            {row.party.name}
-          </Link>
-          <p className="truncate text-sm text-ink-2">
-            {due ? `Due ${due}` : "Nothing due"}
-            {row.owedPaise > 0 ? <> · owed <Money paise={row.owedPaise} /></> : null}
-          </p>
+          <p className="truncate font-medium">{row.party.name}</p>
+          <p className="text-sm text-ink-2">{due ? `Due ${due}` : "Nothing due"}</p>
+          {row.owedPaise > 0 ? (
+            <p className="text-sm text-ink-2">
+              Owed <Money paise={row.owedPaise} />
+            </p>
+          ) : null}
         </div>
         <div className="text-right">
           <p className="font-semibold">
@@ -226,6 +225,7 @@ function KarigarRow({ row, tone }: { row: BoardRow; tone?: string }) {
           </Status>
         </div>
       </div>
+      </Link>
     </li>
   );
 }

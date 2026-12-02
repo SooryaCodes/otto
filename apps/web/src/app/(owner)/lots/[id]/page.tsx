@@ -125,36 +125,40 @@ export default async function LotPage({ params, searchParams }: PageProps<"/lots
 
       {messages.ok ? <MessageMeterCard meter={messages.data.meter} /> : null}
 
-      <a
-        href={`/lots/${encodeURIComponent(lot.id)}/evidence`}
-        download
-        className="flex items-center gap-4 rounded-[20px] bg-surface p-5 hover:bg-surface-2 sm:p-6"
-      >
+      <section aria-labelledby="evidence" className="flex items-center gap-5 rounded-[20px] bg-surface p-5 sm:p-6">
         <Art name="touchstone" size="spot" className="-my-2 hidden shrink-0 sm:block" />
-        <span className="min-w-0">
-          <span className="block font-semibold">Download evidence file</span>
-          <span className="block text-sm text-ink-2">The lot, its photo hashes and its chain, with a SHA-256 anyone can check.</span>
-        </span>
-        <FileDown className="ml-auto size-5 shrink-0 text-gold-deep" aria-hidden />
-      </a>
-
-      <EvidencePdfLink lotId={lot.id} />
+        <div className="min-w-0">
+          <h2 id="evidence" className="text-lg font-semibold">
+            Evidence
+          </h2>
+          <p className="mt-1 text-sm text-ink-2">The lot, its photos and its chain, each with a fingerprint anyone can check. The PDF is a draft for a lawyer.</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <a href={`/lots/${encodeURIComponent(lot.id)}/evidence`} download className={fileButton}>
+              <FileDown className="size-4 shrink-0" aria-hidden />
+              Download evidence file
+            </a>
+            <EvidencePdfLink lotId={lot.id} className={fileButton} />
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
 
+const fileButton = "inline-flex h-11 items-center gap-2 rounded-full bg-surface-2 px-4 text-sm font-medium text-ink hover:bg-surface-3";
+
 function LotTrips({ lotId, trips }: { lotId: string; trips: HallmarkTrip[] }) {
   return (
-    <section aria-labelledby="hallmarking" className="rounded-[20px] bg-surface p-2 sm:p-3">
+    <section aria-labelledby="hallmark-trips" className="rounded-[20px] bg-surface p-2 sm:p-3">
       <div className="flex items-center justify-between gap-3 px-3 pt-3 pb-2">
-        <h2 id="hallmarking" className="text-lg font-semibold">
-          Hallmarking
+        <h2 id="hallmark-trips" className="text-lg font-semibold">
+          Time at hallmarking
         </h2>
         <Link href={`/hallmarking?lot=${encodeURIComponent(lotId)}#record`} className="inline-flex min-h-10 items-center rounded-full px-3 text-sm font-medium text-gold-deep hover:bg-surface-2">
           Record a trip
         </Link>
       </div>
-      {trips.length === 0 ? <p className="px-3 pb-4 text-ink-2">Not sent for hallmarking yet.</p> : null}
+      {trips.length === 0 ? <p className="px-3 pb-4 text-ink-2">No trip timed for this lot yet.</p> : null}
       <ul>
         {trips.map((t) => (
           <li key={t.id} className="flex min-h-16 items-center gap-4 rounded-[14px] px-3 py-3">
@@ -199,76 +203,65 @@ function Totals({ lot }: { lot: LotDetail }) {
       <div className="mt-8 h-2 overflow-hidden rounded-full bg-surface-2" role="img" aria-label={`${Math.round(share)}% back`}>
         <div className="h-full rounded-full bg-gold" style={{ width: `${share}%` }} />
       </div>
-      <dl className="mt-4 flex flex-wrap items-center gap-x-8 gap-y-2 text-[15px]">
-        <div className="flex gap-2">
-          <dt className="text-ink-2">Scrap</dt>
-          <dd>{loss?.scrap ? <Grams value={loss.scrap} /> : <span className="text-ink-3">None yet</span>}</dd>
-        </div>
+      {/* The facts under the two figures: aligned rows (what is out, the stones, the pure weights), label over value. */}
+      <dl className={factRow}>
+        <Fact label="Scrap">{loss?.scrap ? <Grams value={loss.scrap} /> : <span className="text-ink-2">None yet</span>}</Fact>
         {lot.status === "open" ? (
           // While a lot is open, given minus back is gold still out, not loss. The verdict comes at close.
-          <div className="flex gap-2">
-            <dt className="text-ink-2">Not back yet</dt>
-            <dd>{loss ? <Grams value={loss.loss} /> : <Grams value={lot.issued} />}</dd>
-          </div>
+          <Fact label="Not back yet">{loss ? <Grams value={loss.loss} /> : <Grams value={lot.issued} />}</Fact>
         ) : loss ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <dt className="text-ink-2">Loss</dt>
-            <dd className="flex items-center gap-3">
+          <Fact label="Loss">
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <Grams value={loss.loss} />
               <span className="num text-ink-2">{percentFromBp(loss.lossBp)}</span>
               {loss.verdict ? <Status tone={verdictTone[loss.verdict]}>{verdictLabel[loss.verdict]}</Status> : null}
-            </dd>
-          </div>
+            </span>
+          </Fact>
         ) : (
-          <div className="text-ink-2">No piece came back</div>
+          <Fact label="Loss">
+            <span className="text-ink-2">No piece came back</span>
+          </Fact>
         )}
       </dl>
       {lot.stones ? (
         // Stone-set work: the pieces weigh more than their gold. Net gold is what counts.
-        <dl className="mt-3 flex flex-wrap items-center gap-x-8 gap-y-2 text-[15px]">
-          <div className="flex gap-2">
-            <dt className="text-ink-2">Gross back</dt>
-            <dd>
+        <dl className={factRow}>
+            <Fact label="Gross back">
               <Grams value={lot.stones.gross} />
-            </dd>
-          </div>
-          <div className="flex gap-2">
-            <dt className="text-ink-2">Stones</dt>
-            <dd>
+            </Fact>
+            <Fact label="Stones">
               <Grams value={lot.stones.stones} />
-            </dd>
-          </div>
-          <div className="flex gap-2">
-            <dt className="text-ink-2">Net gold</dt>
-            <dd className="font-semibold">
+            </Fact>
+            <Fact label="Net gold" strong>
               <Grams value={lot.stones.net} />
-            </dd>
-          </div>
+            </Fact>
         </dl>
       ) : null}
       {lot.fine ? (
-        <dl className="mt-3 flex flex-wrap items-center gap-x-8 gap-y-2 text-[15px]">
-          <div className="flex gap-2">
-            <dt className="text-ink-2">Pure {lot.metal === "silver" ? "silver" : "gold"} given</dt>
-            <dd>
+        <dl className={factRow}>
+            <Fact label={`Pure ${lot.metal === "silver" ? "silver" : "gold"} given`}>
               <Grams value={lot.fine.issued} />
-            </dd>
-          </div>
-          <div className="flex gap-2">
-            <dt className="text-ink-2">Pure back</dt>
-            <dd>
+            </Fact>
+            <Fact label="Pure back">
               <Grams value={lot.fine.returned} />
-            </dd>
-          </div>
-          <div className="flex gap-2">
-            <dt className="text-ink-2">Pure still out</dt>
-            <dd className="font-semibold">
+            </Fact>
+            <Fact label="Pure still out" strong>
               <Grams value={lot.fine.out} />
-            </dd>
-          </div>
+            </Fact>
         </dl>
       ) : null}
     </section>
+  );
+}
+
+const factRow = "mt-5 grid grid-cols-2 gap-x-6 gap-y-4 text-[15px] sm:grid-cols-3";
+
+function Fact({ label, strong = false, children }: { label: string; strong?: boolean; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-sm text-ink-2">{label}</dt>
+      <dd className={strong ? "mt-0.5 font-semibold" : "mt-0.5"}>{children}</dd>
+    </div>
   );
 }
 
@@ -304,7 +297,7 @@ function WeighingRow({ w }: { w: Weighing }) {
             <p className="text-lg font-semibold">
               <Grams value={w.weight} empty="No agreed weight" />
             </p>
-            <p className="truncate text-sm text-ink-2">
+            <p className="text-sm text-ink-2">
               {directionLabel[w.direction]} · {kindLabel[w.kind]}
               {w.touch?.measured ? ` · touch ${w.touch.value}` : ""}
               {w.stones && w.direction === "return" && w.net ? ` · net ${w.net} g` : ""} · {formatDateTime(w.createdAt)}
@@ -316,7 +309,7 @@ function WeighingRow({ w }: { w: Weighing }) {
           <span aria-hidden className={`size-2 shrink-0 rounded-full sm:hidden ${dotClass[statusTone[w.status]]}`} />
           <ChevronDown aria-hidden className="size-4 shrink-0 text-ink-2 transition-transform group-open:rotate-180" />
         </summary>
-        <div className="space-y-2 px-3 pb-4 pl-[88px] text-sm text-ink-2">
+        <div className="space-y-2 px-3 pb-4 text-sm text-ink-2 sm:pl-[88px]">
           <WeighingFacts w={w} labels={ownerFactLabels} showLotTouch />
           <p className="sm:hidden">
             <Status tone={statusTone[w.status]}>{weighingStatusLabel[w.status]}</Status>
@@ -339,7 +332,7 @@ function WeighingRow({ w }: { w: Weighing }) {
               .
             </p>
           ) : null}
-          <a href={w.photoUrl} target="_blank" rel="noreferrer" className="inline-block font-medium text-gold-deep hover:underline hover:underline-offset-4">
+          <a href={w.photoUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center font-medium text-gold-deep hover:underline hover:underline-offset-4">
             Open the photo
           </a>
         </div>

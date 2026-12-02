@@ -80,8 +80,8 @@ function LotRow({ lot }: { lot: Lot }) {
     <li>
       <Link href={`/lots/${lot.id}`} className={cn("flex min-h-16 items-center gap-4 rounded-[14px] px-3 py-3 transition-colors hover:bg-surface-2", COLS)}>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium">{lot.item}</p>
-          <p className="truncate text-sm text-ink-2">{note}</p>
+          <p className="font-medium md:truncate">{lot.item}</p>
+          <p className="text-sm text-ink-2 md:truncate">{note}</p>
         </div>
         <p className="hidden text-right font-semibold md:block">
           <Grams value={lot.issued} />

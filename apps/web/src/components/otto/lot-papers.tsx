@@ -1,4 +1,4 @@
-import { FileDown } from "lucide-react";
+import { ChevronDown, FileDown } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { addHuids, sendTrip, tripBack } from "@/app/papers-actions";
 import { Grams } from "@/components/otto/grams";
@@ -17,7 +17,7 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) 
 
 const huidTone: Record<HuidStatus, Tone> = { in_stock: "good", sold: "quiet", melted: "quiet", returned: "watch" };
 const levelTone: Record<EwayLevel, Tone> = { below: "good", near: "watch", required: "bad", no_rate: "watch", not_kerala: "quiet" };
-const field = "block space-y-2 text-sm font-medium";
+const field = "block space-y-1.5 text-sm text-ink-2";
 const fileLink = "inline-flex h-10 items-center gap-2 rounded-full bg-surface-2 px-4 text-sm font-medium text-ink hover:bg-surface-3";
 
 /**
@@ -48,28 +48,28 @@ export async function LotPapers({ lot, sp }: { lot: LotDetail; sp: Sp }) {
       {trips.length ? (
         <ul className="mt-4 space-y-1">
           {trips.map((trip) => (
-            <li key={trip.id} className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 rounded-[14px] px-3 py-3 hover:bg-surface-2">
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold">{trip.centre}</p>
-                <p className="text-sm text-ink-2">
-                  {t("trip.sent", { weight: trip.sent, date: formatDate(trip.sentOn) })}
-                  {trip.back ? ` · ${t("trip.backDone", { weight: trip.back, kept: trip.kept ?? "0.000" })}` : ""}
-                </p>
+            <li key={trip.id} className="rounded-[14px] bg-surface-2/60 px-4 py-4">
+              <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                <div className="min-w-0">
+                  <p className="font-semibold">{trip.centre}</p>
+                  <p className="text-sm text-ink-2">
+                    {t("trip.sent", { weight: trip.sent, date: formatDate(trip.sentOn) })}
+                    {trip.back ? ` · ${t("trip.backDone", { weight: trip.back, kept: trip.kept ?? "0.000" })}` : ""}
+                  </p>
+                </div>
+                {trip.status === "sent" ? <Status tone="watch">{t("trip.atCentre")}</Status> : <Status tone="good">{t("trip.back")}</Status>}
               </div>
               {trip.status === "sent" ? (
-                <form action={tripBack.bind(null, trip.id, lot.id)} className="flex items-end gap-2">
+                <form action={tripBack.bind(null, trip.id, lot.id)} className="mt-4 grid gap-3 sm:grid-cols-[180px_auto] sm:items-end sm:justify-start">
                   <label className={field}>
                     <span>{t("trip.backWeight")}</span>
-                    <Input name="weight" inputMode="decimal" pattern="\d{1,5}\.\d{3}" required className="w-32" defaultValue={trip.sent} />
+                    <Input name="weight" inputMode="decimal" pattern="\d{1,5}\.\d{3}" required className="num bg-surface" defaultValue={trip.sent} />
                   </label>
-                  <Button type="submit" variant="secondary">
+                  <Button type="submit" variant="secondary" className="bg-surface hover:bg-surface-3">
                     {t("trip.back")}
                   </Button>
                 </form>
-              ) : (
-                <Status tone="good">{t("trip.back")}</Status>
-              )}
-              {trip.status === "sent" ? <Status tone="watch">{t("trip.atCentre")}</Status> : null}
+              ) : null}
             </li>
           ))}
         </ul>
@@ -94,7 +94,7 @@ export async function LotPapers({ lot, sp }: { lot: LotDetail; sp: Sp }) {
         </div>
       ) : null}
 
-      <form action={sendTrip.bind(null, lot.id)} className="mt-5 grid gap-4 sm:grid-cols-[1fr_120px_160px_auto] sm:items-end">
+      <form action={sendTrip.bind(null, lot.id)} className="mt-5 grid gap-4 sm:grid-cols-[minmax(0,1fr)_110px_150px_auto] sm:items-end">
         <label className={field}>
           <span>{t("huid.centre")}</span>
           <Input name="centre" required minLength={2} />
@@ -105,7 +105,7 @@ export async function LotPapers({ lot, sp }: { lot: LotDetail; sp: Sp }) {
         </label>
         <label className={field}>
           <span>{t("eway.weight")}</span>
-          <Input name="weight" inputMode="decimal" pattern="\d{1,5}\.\d{3}" required defaultValue={defaultWeight} />
+          <Input name="weight" inputMode="decimal" pattern="\d{1,5}\.\d{3}" required defaultValue={defaultWeight} className="num" />
         </label>
         <Button type="submit" variant="secondary">
           {t("trip.send")}
@@ -139,43 +139,48 @@ export async function LotPapers({ lot, sp }: { lot: LotDetail; sp: Sp }) {
         ) : (
           <p className="mt-3 text-ink-2">{t("huid.none")}</p>
         )}
-        <form action={addHuids.bind(null, lot.id)} className="mt-5 space-y-4 rounded-[14px] bg-surface-2 p-5">
-          <p className="font-semibold">{t("huid.add")}</p>
-          <div className="grid gap-4 sm:grid-cols-2">
+        <details className="group mt-4">
+          <summary className="inline-flex min-h-11 items-center gap-1.5 font-medium text-gold-deep hover:underline hover:underline-offset-4">
+            {t("huid.add")}
+            <ChevronDown aria-hidden className="size-4 transition-transform group-open:rotate-180" />
+          </summary>
+          <form action={addHuids.bind(null, lot.id)} className="mt-3 space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className={field}>
+                <span>{t("huid.receiptPhoto")}</span>
+                <input
+                  type="file"
+                  name="photo"
+                  accept="image/jpeg,image/png,image/webp"
+                  capture="environment"
+                  required
+                  className="block h-12 w-full rounded-[14px] bg-surface-2 pr-3 text-sm text-ink-2 file:mr-3 file:h-12 file:rounded-[14px] file:border-0 file:bg-surface-3 file:px-4 file:font-medium file:text-ink"
+                />
+              </label>
+              <label className={field}>
+                <span>{t("huid.centre")}</span>
+                <Input name="centre" />
+              </label>
+            </div>
             <label className={field}>
-              <span>{t("huid.receiptPhoto")}</span>
-              <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" capture="environment" required className="block w-full text-sm" />
+              <span>{t("huid.lines")}</span>
+              <textarea name="lines" rows={4} required placeholder={t("huid.linesPlaceholder")} className="num w-full rounded-[14px] bg-surface-2 p-4 text-base text-ink placeholder:text-ink-3" />
             </label>
-            <label className={field}>
-              <span>{t("huid.centre")}</span>
-              <Input name="centre" className="bg-surface" />
-            </label>
-          </div>
-          <label className={field}>
-            <span>{t("huid.lines")}</span>
-            <textarea name="lines" rows={4} required placeholder={t("huid.linesPlaceholder")} className="num w-full rounded-[14px] bg-surface p-4 text-base" />
-          </label>
-          <Button type="submit">{t("huid.save")}</Button>
-        </form>
+            <Button type="submit">{t("huid.save")}</Button>
+          </form>
+        </details>
       </div>
     </section>
   );
 }
 
-/** The lot's evidence as a PDF: the hash report, the record and Part A of the certificate. */
-export async function EvidencePdfLink({ lotId }: { lotId: string }) {
+/** The lot's evidence as a PDF: the hash report, the record and Part A of the certificate. A button in the evidence card. */
+export async function EvidencePdfLink({ lotId, className }: { lotId: string; className?: string }) {
   const t = await getTranslations("papers");
   return (
-    <a
-      href={`/papers/download?kind=lot-evidence-pdf&id=${encodeURIComponent(lotId)}`}
-      download
-      className="flex items-center gap-4 rounded-[20px] bg-surface p-5 hover:bg-surface-2 sm:p-6"
-    >
-      <FileDown className="size-5 shrink-0 text-gold-deep" aria-hidden />
-      <span className="min-w-0">
-        <span className="block font-semibold">{t("evidencePdf")}</span>
-        <span className="block text-sm text-ink-2">{t("evidencePdfWhy")}</span>
-      </span>
+    <a href={`/papers/download?kind=lot-evidence-pdf&id=${encodeURIComponent(lotId)}`} download title={t("evidencePdfWhy")} className={className}>
+      <FileDown className="size-4 shrink-0" aria-hidden />
+      {t("evidencePdf")}
     </a>
   );
 }

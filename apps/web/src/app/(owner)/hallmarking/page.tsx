@@ -1,4 +1,4 @@
-import { Camera } from "lucide-react";
+import { Camera, ChevronDown } from "lucide-react";
 import type { Metadata } from "next";
 import { markHallmarkBack, recordHallmarkTrip } from "@/app/actions";
 import { ApiProblem } from "@/components/otto/api-problem";
@@ -156,7 +156,7 @@ function TripRow({ t }: { t: HallmarkTrip }) {
       <Receipt t={t} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{t.centre}</p>
-        <p className="truncate text-sm text-ink-2">
+        <p className="text-sm text-ink-2">
           {what(t)} · sent {formatDateTime(t.sentAt)}
         </p>
       </div>
@@ -181,7 +181,10 @@ function OutTrip({ t }: { t: HallmarkTrip }) {
         <Status tone="watch">At the centre</Status>
       </div>
       <details className="group mt-3">
-        <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-full px-3 font-medium text-gold-deep hover:bg-surface-2">Back from hallmarking</summary>
+        <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 font-medium text-gold-deep hover:underline hover:underline-offset-4">
+          Back from hallmarking
+          <ChevronDown aria-hidden className="size-4 transition-transform group-open:rotate-180" />
+        </summary>
         <form action={markHallmarkBack.bind(null, t.id)} className="mt-3 grid gap-4 sm:grid-cols-2">
           <input type="hidden" name="back" value="/hallmarking" />
           <label className="block">
@@ -190,7 +193,7 @@ function OutTrip({ t }: { t: HallmarkTrip }) {
           </label>
           <label className="block">
             <span className="text-sm text-ink-2">Photo of the centre&apos;s receipt</span>
-            <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" capture="environment" className="mt-1.5 block w-full text-sm file:mr-3 file:h-12 file:rounded-full file:border-0 file:bg-surface-2 file:px-4 file:font-medium" />
+            <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" capture="environment" className="mt-1.5 block h-12 w-full rounded-[14px] bg-surface-2 pr-3 text-sm text-ink-2 file:mr-3 file:h-12 file:rounded-[14px] file:border-0 file:bg-surface-3 file:px-4 file:font-medium file:text-ink" />
           </label>
           <button className="h-12 rounded-full bg-ink px-6 font-semibold text-ground sm:col-span-2 sm:justify-self-start">Mark as back</button>
         </form>
@@ -202,8 +205,15 @@ function OutTrip({ t }: { t: HallmarkTrip }) {
 function RecordTrip({ centres, lots, lotId }: { centres: CentreTurnaround[]; lots: Lot[]; lotId: string }) {
   return (
     <details id="record" open={!!lotId} className="group rounded-[20px] bg-surface">
-      <summary className="flex min-h-14 cursor-pointer items-center rounded-[20px] px-5 text-lg font-semibold text-gold-deep hover:bg-surface-2">Record a trip</summary>
-      <form action={recordHallmarkTrip} className="grid gap-4 px-5 pb-5 sm:grid-cols-2">
+      <summary className="flex min-h-16 cursor-pointer items-center justify-between gap-3 rounded-[20px] px-5 hover:bg-surface-2 sm:px-6">
+        <span className="text-lg font-semibold">Record a trip</span>
+        <span className="inline-flex items-center gap-1.5 text-sm font-medium text-gold-deep">
+          <span className="group-open:hidden">Open</span>
+          <span className="hidden group-open:inline">Close</span>
+          <ChevronDown aria-hidden className="size-4 transition-transform group-open:rotate-180" />
+        </span>
+      </summary>
+      <form action={recordHallmarkTrip} className="grid gap-4 px-5 pb-6 sm:grid-cols-2 sm:px-6">
         <input type="hidden" name="back" value="/hallmarking" />
         <label className="block">
           <span className="text-sm text-ink-2">Centre</span>
@@ -235,7 +245,7 @@ function RecordTrip({ centres, lots, lotId }: { centres: CentreTurnaround[]; lot
         </label>
         <label className="block sm:col-span-2">
           <span className="text-sm text-ink-2">Photo of the centre&apos;s receipt</span>
-          <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" capture="environment" className="mt-1.5 block w-full text-sm file:mr-3 file:h-12 file:rounded-full file:border-0 file:bg-surface-2 file:px-4 file:font-medium" />
+          <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" capture="environment" className="mt-1.5 block h-12 w-full rounded-[14px] bg-surface-2 pr-3 text-sm text-ink-2 file:mr-3 file:h-12 file:rounded-[14px] file:border-0 file:bg-surface-3 file:px-4 file:font-medium file:text-ink" />
         </label>
         <button className="h-12 rounded-full bg-ink px-6 font-semibold text-ground sm:justify-self-start">Record trip</button>
       </form>

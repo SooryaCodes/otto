@@ -1,15 +1,18 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import type { OwnerScreen } from "@/i18n/help";
 import type { Locale } from "@/i18n/locales";
 import { HelpButton, type HelpCopy } from "./help-button";
-
-type OwnerScreen = "board" | "lots" | "lot" | "approvals" | "hallmarking" | "demo";
 
 function screenFor(pathname: string): OwnerScreen | null {
   if (pathname === "/board") return "board";
   if (pathname === "/lots") return "lots";
   if (pathname.startsWith("/lots/")) return "lot";
+  if (pathname === "/people") return "people";
+  if (pathname.startsWith("/people/")) return "person";
+  if (pathname.startsWith("/papers")) return "papers";
+  if (pathname.startsWith("/grievances")) return "grievances";
   if (pathname.startsWith("/approvals")) return "approvals";
   if (pathname.startsWith("/hallmarking")) return "hallmarking";
   if (pathname.startsWith("/demo")) return "demo";

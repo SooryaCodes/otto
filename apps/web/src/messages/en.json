@@ -339,7 +339,11 @@
     "lot": "Where this gold is and whether it is on time. Each weighing has its photo and who said OK.",
     "approvals": "Otto AI drafted these. Nothing is sent or changed until you tap Approve.",
     "hallmarking": "Trips to hallmarking centres. Otto measures each centre's real time from these and plans with it.",
-    "demo": "This is the sample workshop. The names and numbers are made up. Here you can answer as a karigar would."
+    "demo": "This is the sample workshop. The names and numbers are made up. Here you can answer as a karigar would.",
+    "people": "Everyone you give gold to, with the pure gold each one holds. Tap a name to open his account.",
+    "person": "One karigar: the pure gold he holds, what a settlement would pay him today, and the money you gave him.",
+    "papers": "Today's rate, the e-way check, HUIDs and files for your CA. Every file needs your CA's check.",
+    "grievances": "Complaints from karigars. Answer each one within 90 days; he sees your answer on his account."
   },
   "papers": {
     "nav": "Papers",

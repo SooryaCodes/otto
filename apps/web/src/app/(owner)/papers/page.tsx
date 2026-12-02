@@ -34,9 +34,10 @@ const levelTone: Record<EwayLevel, Tone> = { below: "good", near: "watch", requi
 const huidTone: Record<HuidStatus, Tone> = { in_stock: "good", sold: "quiet", melted: "quiet", returned: "watch" };
 
 const card = "rounded-[20px] bg-surface p-5 sm:p-6";
-const field = "block space-y-2 text-sm font-medium";
+const field = "block space-y-1.5 text-sm text-ink-2";
 const select = "h-12 w-full rounded-[14px] bg-surface-2 px-4 text-base text-ink";
-const download = "inline-flex h-10 items-center gap-2 rounded-full bg-surface-2 px-4 text-sm font-medium text-ink hover:bg-surface-3";
+// Same height as the fields beside them, so a row of field and buttons lines up.
+const download = "inline-flex h-12 items-center gap-2 rounded-full bg-surface-2 px-5 text-sm font-medium text-ink hover:bg-surface-3";
 
 export default async function PapersPage({ searchParams }: PageProps<"/papers">) {
   const sp: Sp = await searchParams;
@@ -104,7 +105,9 @@ export default async function PapersPage({ searchParams }: PageProps<"/papers">)
             <span>{t("eway.weight")}</span>
             <Input name="weight" inputMode="decimal" pattern="\d{1,5}\.\d{3}" placeholder="90.000" defaultValue={weight} />
           </label>
-          <Button type="submit">{t("eway.check")}</Button>
+          <Button type="submit" variant="secondary">
+            {t("eway.check")}
+          </Button>
         </form>
         <p className="mt-2 text-sm text-ink-2">{t("eway.weightHint")}</p>
         {ewayError ? <p className="mt-4 text-bad">{errorText(ewayError)}</p> : null}
@@ -152,11 +155,11 @@ function Rates({ settings, owner, t }: { settings: PaperSettings; owner: boolean
       <div className="mt-4 grid gap-6 sm:grid-cols-2">
         <div>
           <p className="text-ink-2">{t("rate.gold")}</p>
-          <p className="figure mt-2 text-gold-deep">{r.gold ? r.gold.text : t("rate.none")}</p>
+          <p className="display num mt-2 text-3xl sm:text-4xl">{r.gold ? r.gold.text : t("rate.none")}</p>
         </div>
         <div>
           <p className="text-ink-2">{t("rate.silver")}</p>
-          <p className="figure mt-2">{r.silver ? r.silver.text : t("rate.none")}</p>
+          <p className="display num mt-2 text-3xl sm:text-4xl">{r.silver ? r.silver.text : t("rate.none")}</p>
         </div>
       </div>
       {!r.isToday ? <p className="mt-4 text-watch">{t("rate.old")}</p> : null}
@@ -365,41 +368,51 @@ function HuidTable({ huids, owner, lots, t }: { huids: Huid[]; owner: boolean; l
       <input type="hidden" name="back" value="/papers#huids" />
       <ul className="space-y-1">
         {huids.map((h) => (
-          <li key={h.id} className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 rounded-[14px] px-3 py-3 hover:bg-surface-2">
+          <li
+            key={h.id}
+            className="grid min-h-16 grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-[14px] px-1 py-2 hover:bg-surface-2 md:grid-cols-[44px_minmax(0,1fr)_96px_112px_minmax(0,220px)] md:gap-x-4"
+          >
             {owner && (h.status === "in_stock" || h.status === "returned") ? (
-              <input type="checkbox" name="huid" value={h.id} aria-label={h.huid} className="size-5 accent-[var(--gold)]" />
+              <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center">
+                <input type="checkbox" name="huid" value={h.id} aria-label={h.huid} className="size-5 accent-[var(--gold)]" />
+              </label>
             ) : (
-              <span className="size-5" aria-hidden />
+              <span className="size-11 shrink-0" aria-hidden />
             )}
             <div className="min-w-0 flex-1">
               <p className="num text-lg font-semibold tracking-wide">{h.huid}</p>
               <p className="text-sm text-ink-2">
                 {h.article} · {h.purity} ·{" "}
-                <Link href={`/lots/${encodeURIComponent(h.lotId)}#huids`} className="text-gold-deep hover:underline">
+                <Link href={`/lots/${encodeURIComponent(h.lotId)}#huids`} className="font-medium text-gold-deep hover:underline">
                   {h.lotRef ?? lotRef(h.lotId) ?? h.lotId}
                 </Link>
               </p>
             </div>
-            <span className="num">{h.weight ? <Grams value={h.weight} /> : null}</span>
-            <Status tone={huidTone[h.status]}>{t(`huid.status.${h.status}`)}</Status>
-            {owner
-              ? h.next.map((n) => (
-                  <Button key={n} type="submit" size="sm" variant="ghost" formAction={moveHuid.bind(null, h.id)} name="status" value={n}>
-                    {t(`huid.move.${n}`)}
-                  </Button>
-                ))
-              : null}
+            {/* Phones: weight over status at the right. Wide screens: each in its own column. */}
+            <span className="flex flex-col items-end gap-0.5 md:contents">
+              <span className="num md:text-right">{h.weight ? <Grams value={h.weight} /> : null}</span>
+              <Status tone={huidTone[h.status]}>{t(`huid.status.${h.status}`)}</Status>
+            </span>
+            <span className="col-span-3 flex flex-wrap justify-end gap-1 md:col-span-1">
+              {owner
+                ? h.next.map((n) => (
+                    <Button key={n} type="submit" size="sm" variant="ghost" className="h-11" formAction={moveHuid.bind(null, h.id, n)}>
+                      {t(`huid.move.${n}`)}
+                    </Button>
+                  ))
+                : null}
+            </span>
           </li>
         ))}
       </ul>
       {owner && sellable ? (
-        <div className="mt-6 rounded-[14px] bg-surface-2 p-5">
+        <div className="mt-8">
           <h3 className="font-semibold">{t("huid.saleBill")}</h3>
           <p className="mt-1 text-sm text-ink-2">{t("huid.saleBillWhy")}</p>
-          <div className="mt-4 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+          <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,320px)_auto] sm:items-end sm:justify-start">
             <label className={field}>
               <span>{t("huid.hallmarking")}</span>
-              <Input name="hallmarking" inputMode="decimal" placeholder="0" className="bg-surface" />
+              <Input name="hallmarking" inputMode="decimal" placeholder="0" className="num" />
             </label>
             <Button type="submit">{t("huid.makeBill")}</Button>
           </div>

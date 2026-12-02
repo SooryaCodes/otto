@@ -146,6 +146,8 @@ function OpenComplaint({ g, error }: { g: OwnerGrievance; error: string | null }
         </div>
       </div>
 
+      {/* Everything under the name starts on the name's edge, as in the answered list below. */}
+      <div className="sm:pl-[52px]">
       <p className="mt-4 text-[17px] leading-relaxed break-words">{g.text}</p>
       {g.audioUrl ? (
         <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -154,7 +156,7 @@ function OpenComplaint({ g, error }: { g: OwnerGrievance; error: string | null }
         </div>
       ) : null}
       {g.lotId ? (
-        <Link href={`/lots/${encodeURIComponent(g.lotId)}`} className="mt-3 inline-flex min-h-10 items-center gap-1 text-sm font-medium text-gold-deep hover:underline hover:underline-offset-4">
+        <Link href={`/lots/${encodeURIComponent(g.lotId)}`} className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-gold-deep hover:underline hover:underline-offset-4">
           Open the lot <ArrowRight className="size-4" />
         </Link>
       ) : null}
@@ -176,6 +178,7 @@ function OpenComplaint({ g, error }: { g: OwnerGrievance; error: string | null }
         {error ? <p className="text-bad">{error}</p> : null}
         <Button type="submit">Send answer</Button>
       </form>
+      </div>
     </li>
   );
 }

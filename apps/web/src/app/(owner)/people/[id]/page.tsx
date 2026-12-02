@@ -50,46 +50,75 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   const today = todayIst();
 
   return (
-    <div lang={locale} className="space-y-10">
+    <div lang={locale} className="space-y-8">
       <div>
-        <Link href="/board" className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-gold-deep hover:underline hover:underline-offset-4">
-          <ArrowLeft className="size-4" /> Today
+        <Link href="/people" className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-gold-deep hover:underline hover:underline-offset-4">
+          <ArrowLeft className="size-4" /> People
         </Link>
         <header className="mt-2">
           <h1 className="title">{person.name}</h1>
           <p className="mt-2 text-ink-2">
-            {[person.type === "specialist" ? "Specialist" : person.type === "shop" ? "Shop" : "Karigar", localeNames[person.language as Locale] ?? person.language, mask(person.whatsapp)].filter(Boolean).join(" · ")}
+            {[person.type === "specialist" ? "Specialist" : person.type === "shop" ? "Shop" : "Karigar", localeNames[person.language as Locale] ?? person.language].filter(Boolean).join(" · ")}
           </p>
         </header>
       </div>
 
-      <section aria-label={m("owner.goldWith")} className="rounded-[20px] bg-gold-wash p-6">
-        <p className="text-ink-2">{m("owner.goldWith")}</p>
-        <p className="figure mt-3">
-          <Grams value={person.balance.heldFine} />
-        </p>
-      </section>
+      {/*
+        Two stacks on wide screens, each card at its own height, so no card is stretched and no hole
+        opens between them: his gold, the settlement and the money given on the left; giving money
+        and his number on the right. On a phone the columns dissolve and the order is the reading order.
+      */}
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+        <div className="contents lg:flex lg:flex-col lg:gap-6">
+          <section aria-label={m("owner.goldWith")} className="order-1 rounded-[20px] bg-gold-wash p-5 sm:p-6 lg:order-none">
+            <p className="text-ink-2">{m("owner.goldWith")}</p>
+            <p className="figure mt-3">
+              <Grams value={person.balance.heldFine} />
+            </p>
+            <dl className="mt-6 grid grid-cols-2 gap-4 sm:max-w-sm">
+              <div>
+                <dt className="text-sm text-ink-2">{m("owner.givenPure")}</dt>
+                <dd className="mt-0.5 text-lg font-semibold">
+                  <Grams value={person.balance.issuedFine} />
+                </dd>
+              </div>
+              <div>
+                <dt className="text-sm text-ink-2">{m("owner.backPure")}</dt>
+                <dd className="mt-0.5 text-lg font-semibold">
+                  <Grams value={person.balance.returnedFine} />
+                </dd>
+              </div>
+            </dl>
+          </section>
 
-      <div id="money" className="grid scroll-mt-6 grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <SettlementNow preview={preview} locale={locale} m={m} />
-        {person.type !== "shop" ? (
-          <GiveMoney partyId={person.id} today={today} m={m} done={done === "money"} error={moneyError} />
-        ) : null}
+          <div id="money" className="order-2 scroll-mt-6 lg:order-none">
+            <SettlementNow preview={preview} locale={locale} m={m} />
+          </div>
+
+          <section aria-labelledby="given" className="order-4 rounded-[20px] bg-surface p-2 sm:p-3 lg:order-none">
+            <h2 id="given" className="px-3 pt-3 pb-2 text-lg font-semibold">
+              {m("owner.entries")}
+            </h2>
+            {entries.length === 0 ? <p className="px-3 pb-4 text-ink-2">{m("owner.noEntries")}</p> : null}
+            <ul>
+              {entries.map((e) => (
+                <EntryRow key={e.id} e={e} locale={locale} m={m} />
+              ))}
+            </ul>
+          </section>
+        </div>
+
+        <div className="contents lg:flex lg:flex-col lg:gap-6">
+          {person.type !== "shop" ? (
+            <div className="order-3 lg:order-none">
+              <GiveMoney partyId={person.id} today={today} m={m} done={done === "money"} error={moneyError} />
+            </div>
+          ) : null}
+          <div className="order-5 lg:order-none">
+            <NumberCard partyId={person.id} whatsapp={person.whatsapp} pending={person.numberChange ?? null} m={m} done={done} error={numberError} />
+          </div>
+        </div>
       </div>
-
-      <section aria-labelledby="given" className="rounded-[20px] bg-surface p-2 sm:p-3">
-        <h2 id="given" className="px-3 pt-3 pb-2 text-lg font-semibold">
-          {m("owner.entries")}
-        </h2>
-        {entries.length === 0 ? <p className="px-3 pb-4 text-ink-2">{m("owner.noEntries")}</p> : null}
-        <ul>
-          {entries.map((e) => (
-            <EntryRow key={e.id} e={e} locale={locale} m={m} />
-          ))}
-        </ul>
-      </section>
-
-      <NumberCard partyId={person.id} whatsapp={person.whatsapp} pending={person.numberChange ?? null} m={m} done={done} error={numberError} />
     </div>
   );
 }
@@ -98,7 +127,7 @@ function SettlementNow({ preview, locale, m }: { preview: SettlementPreview; loc
   const line = (l: MoneyLine) => `${m(`kind.${l.kind}`)}, ${formatDay(l.date, locale)}`;
   const notCounted = [...preview.money.waiting, ...preview.money.disputed];
   return (
-    <section aria-labelledby="settlement" className="rounded-[20px] bg-surface p-6">
+    <section aria-labelledby="settlement" className="rounded-[20px] bg-surface p-5 sm:p-6">
       <h2 id="settlement" className="text-lg font-semibold">
         {m("owner.settlement")}
       </h2>
@@ -148,7 +177,7 @@ function SettlementNow({ preview, locale, m }: { preview: SettlementPreview; loc
 function GiveMoney({ partyId, today, m, done, error }: { partyId: string; today: string; m: M; done: boolean; error: string | null }) {
   const action = recordMoney.bind(null, partyId);
   return (
-    <section aria-labelledby="give" className="rounded-[20px] bg-surface p-6">
+    <section aria-labelledby="give" className="rounded-[20px] bg-surface p-5 sm:p-6">
       <h2 id="give" className="text-lg font-semibold">
         {m("owner.give")}
       </h2>
@@ -167,7 +196,7 @@ function GiveMoney({ partyId, today, m, done, error }: { partyId: string; today:
             {(["advance", "part_payment"] as const).map((k) => (
               <label key={k} className="cursor-pointer">
                 <input type="radio" name="kind" value={k} defaultChecked={k === "advance"} className="peer sr-only" />
-                <span className="flex h-12 items-center justify-center rounded-full bg-surface-2 text-[15px] font-medium peer-checked:bg-surface-3 peer-checked:text-ink peer-focus-visible:ring-2 peer-focus-visible:ring-gold">
+                <span className="flex h-12 items-center justify-center rounded-full bg-surface-2 text-[15px] font-medium text-ink-2 peer-checked:bg-gold-wash peer-checked:font-semibold peer-checked:text-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-gold">
                   {m(`kind.${k}`)}
                 </span>
               </label>
@@ -200,7 +229,7 @@ function EntryRow({ e, locale, m }: { e: MoneyEntry; locale: Locale; m: M }) {
         <p className="font-semibold">
           <Money paise={e.amountPaise} text={e.amountText} />
         </p>
-        <p className="truncate text-sm text-ink-2">{[m(`kind.${e.kind}`), formatDay(e.date, locale), e.note].filter(Boolean).join(" · ")}</p>
+        <p className="text-sm text-ink-2">{[m(`kind.${e.kind}`), formatDay(e.date, locale), e.note].filter(Boolean).join(" · ")}</p>
         {e.status === "disputed" && e.disputeNote ? <p className="mt-0.5 text-sm break-words text-bad">&ldquo;{e.disputeNote}&rdquo;</p> : null}
       </div>
       <Status tone={moneyTone[e.status]}>{m(`owner.status.${e.status}`)}</Status>
@@ -224,14 +253,28 @@ function NumberCard({
   error: string | null;
 }) {
   return (
-    <section id="number" aria-labelledby="number-title" className="scroll-mt-6 rounded-[20px] bg-surface p-6">
+    <section id="number" aria-labelledby="number-title" className="scroll-mt-6 rounded-[20px] bg-surface p-5 sm:p-6">
       <h2 id="number-title" className="text-lg font-semibold">
         {m("owner.number")}
       </h2>
-      <p className="num mt-2 text-xl font-semibold">{whatsapp || m("owner.noNumber")}</p>
+      {whatsapp ? (
+        // Masked here as in every other place; the full number only when asked for.
+        <details className="group mt-2">
+          <summary className="flex min-h-11 items-center justify-between gap-3">
+            <span className="num text-xl font-semibold group-open:hidden">{mask(whatsapp)}</span>
+            <span className="num hidden text-xl font-semibold group-open:inline">{whatsapp}</span>
+            <span className="text-sm font-medium text-gold-deep">
+              <span className="group-open:hidden">{m("owner.showNumber")}</span>
+              <span className="hidden group-open:inline">{m("owner.hideNumber")}</span>
+            </span>
+          </summary>
+        </details>
+      ) : (
+        <p className="mt-2 text-xl font-semibold">{m("owner.noNumber")}</p>
+      )}
       {pending ? (
         <Status tone="watch" className="mt-2 whitespace-normal">
-          {m("owner.waitingNumber", { to: pending.to ?? "" })}
+          {m("owner.waitingNumber", { to: mask(pending.to) ?? "" })}
         </Status>
       ) : null}
       {done === "number" || done === "forced" ? (
