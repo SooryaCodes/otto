@@ -169,7 +169,7 @@ fun NeedsYouScreen(onPerson: (String) -> Unit = {}) {
                 item {
                     ScreenTitle(
                         stringResource(R.string.otto_title),
-                        note = count?.let { stringResource(R.string.otto_subtitle, it.toString()) },
+                        note = count?.takeIf { it > 0 }?.let { stringResource(R.string.otto_subtitle, it.toString()) },
                         action = { HelpButton(R.string.help_needs_you) },
                     )
                 }

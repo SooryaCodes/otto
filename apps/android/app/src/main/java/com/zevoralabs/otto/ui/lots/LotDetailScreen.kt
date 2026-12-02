@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -111,6 +112,9 @@ fun LotDetailScreen(lotId: String, onBack: () -> Unit, onWeigh: () -> Unit, onAd
     val container = LocalContainer.current
     val vm: LotDetailViewModel = viewModel(key = "lot-$lotId") { LotDetailViewModel(container.repository, lotId) }
     var askClose by remember { mutableStateOf(false) }
+
+    // Back from Weigh or the HUID form: show the new step, not the lot as it was before.
+    LaunchedEffect(Unit) { if (vm.lot !is LoadState.Loading) vm.refresh() }
 
     Column(Modifier.fillMaxSize().background(OttoColors.Ground)) {
         when (val s = vm.lot) {
