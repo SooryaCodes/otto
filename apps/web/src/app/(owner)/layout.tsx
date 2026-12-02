@@ -75,20 +75,20 @@ export default async function OwnerLayout({ children }: LayoutProps<"/">) {
     <div className="min-h-dvh lg:grid lg:grid-cols-[264px_minmax(0,1fr)]">
       {/* Wide screens: a full-height sidebar that stays put while the page scrolls. */}
       <div className="hidden bg-surface-2 lg:block">
-      <aside className="sticky top-0 flex h-dvh flex-col overflow-y-auto px-4 pt-6 pb-4">
-        <div className="flex items-center justify-between gap-2 px-2">
-          <Workshop name={workshop} />
-          <OwnerHelp copy={help} lang={lang} align="start" />
-        </div>
-        <nav aria-label="Main" className="mt-8">
-          <OwnerNav pending={pending} />
-        </nav>
-        <div className="mt-auto space-y-3 pt-8">
-          {demo ? <SampleMark /> : null}
-          <BenchLink />
-          {me ? <Person me={me} signOut={signOut} /> : signOut ? <div className="px-3">{signOut}</div> : null}
-        </div>
-      </aside>
+        <aside className="sticky top-0 flex h-dvh flex-col overflow-y-auto px-4 pt-6 pb-4">
+          <div className="flex items-center justify-between gap-2 px-2">
+            <Workshop name={workshop} />
+            <OwnerHelp copy={help} lang={lang} align="start" />
+          </div>
+          <nav aria-label="Main" className="mt-8">
+            <OwnerNav pending={pending} />
+          </nav>
+          <div className="mt-auto space-y-3 pt-8">
+            {demo ? <SampleMark /> : null}
+            <BenchLink />
+            {me ? <Person me={me} signOut={signOut} /> : signOut ? <div className="px-3">{signOut}</div> : null}
+          </div>
+        </aside>
       </div>
 
       {/* Phones and tablets: a top bar with the workshop, and the tab bar at the bottom. */}
@@ -100,7 +100,11 @@ export default async function OwnerLayout({ children }: LayoutProps<"/">) {
       </header>
       <PhoneTabs
         pending={pending}
-        more={me || signOut ? <div className="mt-3 rounded-[14px] bg-surface py-2">{me ? <Person me={me} signOut={signOut} /> : <div className="px-3">{signOut}</div>}</div> : null}
+        more={
+          me || signOut ? (
+            <div className="mt-3 rounded-[14px] bg-surface py-2">{me ? <Person me={me} signOut={signOut} /> : <div className="px-3">{signOut}</div>}</div>
+          ) : null
+        }
       />
 
       <main className="mx-auto w-full max-w-[1100px] px-5 pt-2 pb-32 sm:px-8 lg:px-12 lg:pt-12 lg:pb-20">

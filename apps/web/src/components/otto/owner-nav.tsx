@@ -35,7 +35,10 @@ function isActive(pathname: string, href: string): boolean {
 
 function Count({ n }: { n: number }) {
   return (
-    <span aria-label={`${n} waiting`} className="num inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-ink px-2 text-xs font-semibold text-ground">
+    <span
+      aria-label={`${n} waiting`}
+      className="num inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-ink px-2 text-xs font-semibold text-ground"
+    >
       {n}
     </span>
   );
@@ -108,7 +111,10 @@ export function PhoneTabs({ pending, more }: { pending: number | null; more: Rea
   const pathname = usePathname();
   const moreActive = [...RECORDS, BENCH].some((i) => isActive(pathname, i.href)) || pathname === "/demo";
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_0_rgba(28,20,11,0.06)] lg:hidden">
+    <nav
+      aria-label="Main"
+      className="fixed inset-x-0 bottom-0 z-30 bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_0_rgba(28,20,11,0.06)] lg:hidden"
+    >
       <ul className="mx-auto grid h-16 max-w-xl grid-cols-5">
         {DAILY.map(({ href, label, icon: Icon }) => {
           const active = isActive(pathname, href);
@@ -123,7 +129,10 @@ export function PhoneTabs({ pending, more }: { pending: number | null; more: Rea
                 {label}
               </Link>
               {href === "/approvals" && pending ? (
-                <span aria-hidden className="num pointer-events-none absolute top-1.5 left-1/2 ml-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-ink px-1 text-[11px] font-semibold text-ground">
+                <span
+                  aria-hidden
+                  className="num pointer-events-none absolute top-1.5 left-1/2 ml-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-ink px-1 text-[11px] font-semibold text-ground"
+                >
                   {pending}
                 </span>
               ) : null}
@@ -187,7 +196,10 @@ export function SampleLine() {
       <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-gold" />
       <span className="min-w-0 truncate">Made-up names and numbers</span>
       {pathname === "/demo" ? null : (
-        <Link href="/demo" className="ml-auto inline-flex min-h-10 shrink-0 items-center font-medium whitespace-nowrap text-gold-deep hover:underline hover:underline-offset-4">
+        <Link
+          href="/demo"
+          className="ml-auto inline-flex min-h-10 shrink-0 items-center font-medium whitespace-nowrap text-gold-deep hover:underline hover:underline-offset-4"
+        >
           Reply as a karigar
         </Link>
       )}

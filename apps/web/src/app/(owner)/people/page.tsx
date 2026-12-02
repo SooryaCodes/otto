@@ -44,9 +44,7 @@ export default async function PeoplePage() {
         </p>
       </header>
 
-      {parties.length === 0 ? (
-        <EmptyState art="stools">No one yet. People show here once gold is given to them.</EmptyState>
-      ) : null}
+      {parties.length === 0 ? <EmptyState art="stools">No one yet. People show here once gold is given to them.</EmptyState> : null}
 
       {workers.length ? (
         <section aria-labelledby="karigars" className="space-y-4">
