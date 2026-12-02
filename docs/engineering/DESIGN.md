@@ -73,6 +73,52 @@ Weights always show three decimals and the unit with a thin space: `62.000 g`. T
 | Record (lender) | Can I trust this karigar? | Gold handled and on-time share | Wastage against terms, disputes, consent end date |
 | Landing | What is Otto? | The promise and a live piece of the product | The four steps, one line each; one action |
 
+## Illustrations
+
+Ten painted pieces in one series: gouache and gold leaf, one gold hue and ink brown, on a transparent ground, so they sit on the page ground or a white card alike. How they were made, and the prompts: `ART.md`. Web: `Art` and `EmptyState` in `apps/web/src/components/otto`. Android: `Art`, `ArtPiece` and the `art` slot on `EmptyState` in `ui/components`.
+
+**When to use art**
+- Empty: a list or section with nothing in it yet. The piece sits above the one sentence and its action.
+- Done: the moment a weighing locks (the confirm page after OK, the Weigh result once the other side says OK).
+- All clear: nothing needs you.
+- Sign-in: one piece to open on.
+- Errors and missing pages: the bead.
+
+**When not to**
+- Never next to a weight a person is checking: not on the confirm page before OK, not on the Weigh result while it waits, not beside the Checker.
+- Never above the screen's main number if it would push that number below the fold on a phone. Put it below, or make it a spot.
+- One piece per screen. When two empty states meet, the bigger one gets the art and the other stays a sentence.
+- Never as a background, a border or a pattern, never cropped (contain, not cover), never with new colours or a frame around it.
+- Decoration has an empty alt on the web and a null contentDescription on Android. Only a piece that says something the words do not gets a short alt, from the `art` messages in the reader's language. Today that is only the landing hero.
+
+**Sizes**
+
+| Step | Phone | 640 px and up | Android | Use |
+|---|---|---|---|---|
+| spot | 80 px | 96 px | 72 dp | beside one line: an all-clear row, the evidence card, the lender record |
+| empty | 168 px | 208 px | 160 dp | empty states, the confirm page after OK, the Weigh result once locked |
+| moment | 224 px | 288 px | 220 dp | not found, errors |
+| hero | full width | two of six masthead columns (from 1024 px) | 82% of the width, up to 300 dp | landing hero, Android sign-in |
+
+The web sign-in bench is 128 px on phones and 200 px from 640 px.
+
+**Which piece**
+
+| Piece | Where |
+|---|---|
+| hero-scale | Landing hero, Android sign-in |
+| bench | Web sign-in |
+| scale-rest | Board with no karigars yet, Android home with no weighings yet |
+| pouches | No lots (web and Android) |
+| slips | Otto AI with nothing to approve (web) |
+| chai | Nothing needs you (board), Needs you all clear (Android), bench and a karigar's account with nothing waiting |
+| stools | People with no one yet (Android) |
+| handover | Confirm page after OK, Weigh result once locked (Android) |
+| bead | Not found, errors, a link that does not work |
+| touchstone | Lot evidence download, the lender's record |
+
+**Motion.** Fade in and rise 10 px over 280 ms, ease out. Off for prefers-reduced-motion on the web, and when the phone has animations off on Android. Art never loops or moves after it lands.
+
 ## Copy
 - Plain words, short sentences, sentence case. No em dashes, no double hyphens.
 - Name things the way the trade does: "Gold out", "Given", "Back", "Scrap", "Due", "Settled".

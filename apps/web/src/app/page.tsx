@@ -2,6 +2,7 @@ import { ArrowRight, CircleCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { ApprovalCard } from "@/components/landing/approval";
 import { Checker } from "@/components/landing/checker";
 import { credits, pictures, repoUrl, team, type Picture } from "@/components/landing/data";
@@ -10,6 +11,7 @@ import { HeroConfirm } from "@/components/landing/hero-confirm";
 import styles from "@/components/landing/styles";
 import { Languages, type LanguageSheet } from "@/components/landing/languages";
 import { Reveal } from "@/components/landing/reveal";
+import { Art } from "@/components/otto/art";
 import { getSampleLinks } from "@/lib/demo";
 import { siteDescription, siteName, siteTitle } from "@/lib/site";
 import bn from "@/messages/bn.json";
@@ -136,6 +138,7 @@ function Photo({ picture, className, sizes, preload = false, eager = false }: { 
 
 export default async function Home({ searchParams }: PageProps<"/">) {
   const sampleLinks = await getSampleLinks();
+  const art = await getTranslations({ locale: "en", namespace: "art" });
   const params = await searchParams;
   const initialPhone = typeof params.phone === "string" ? params.phone.slice(0, 12) : "62.000";
   const initialCloud = typeof params.cloud === "string" ? params.cloud.slice(0, 12) : "62.000";
@@ -206,18 +209,14 @@ export default async function Home({ searchParams }: PageProps<"/">) {
               <div className={`${styles.cell} ${styles.cellA}`}>
                 <Photo picture={pictures.ringTools} sizes="(min-width: 1024px) 17vw, 1px" className={styles.cover} eager />
               </div>
-              <div className={`${styles.cell} ${styles.cellB} ${styles.drift}`}>
-                <Photo picture={pictures.engraving} sizes="(min-width: 1024px) 34vw, 67vw" className={styles.cover} preload />
+              <div className={`${styles.cell} ${styles.cellArt}`}>
+                <Art name="hero-scale" alt={art("heroScale")} fill preload sizes="(min-width: 1024px) 34vw, 100vw" delay={120} />
               </div>
               <div className={`${styles.cell} ${styles.cellC}`}>
                 <HeroConfirm />
               </div>
               <div className={`${styles.cell} ${styles.cellD} ${styles.fieldInk}`} />
               <div className={`${styles.cell} ${styles.cellE} ${styles.fieldGold}`} />
-              <div className={`${styles.cell} ${styles.cellF}`}>
-                <Photo picture={pictures.bangles} sizes="(min-width: 1024px) 17vw, 34vw" className={styles.cover} preload />
-              </div>
-              <div className={`${styles.cell} ${styles.cellG} ${styles.fieldStone}`} />
               <div className={`${styles.cell} ${styles.cellH}`}>
                 <Photo picture={pictures.tola} sizes="(min-width: 1024px) 17vw, 1px" className={styles.cover} eager />
               </div>

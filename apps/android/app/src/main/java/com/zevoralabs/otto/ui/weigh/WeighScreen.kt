@@ -40,6 +40,8 @@ import com.zevoralabs.otto.data.model.Kind
 import com.zevoralabs.otto.data.model.Lot
 import com.zevoralabs.otto.data.model.Weighing
 import com.zevoralabs.otto.data.model.WeighingStatus
+import com.zevoralabs.otto.ui.components.Art
+import com.zevoralabs.otto.ui.components.ArtPiece
 import com.zevoralabs.otto.ui.help.HelpButton
 import com.zevoralabs.otto.ui.components.Avatar
 import com.zevoralabs.otto.ui.components.CardHeading
@@ -204,6 +206,8 @@ private fun ResultStage(vm: WeighViewModel, stage: WeighStage.Result, onClose: (
                 weighing.status == WeighingStatus.BLOCKED -> BlockedBody(weighing)
                 else -> PassedBody(weighing, lot)
             }
+            // The handover: the other side said OK, so this weighing is locked for good.
+            if (weighing?.status == WeighingStatus.LOCKED) Art(ArtPiece.Handover, Modifier.align(Alignment.CenterHorizontally))
             local?.let { Photo(it, stage.usedDemoReading) }
         }
         Column(

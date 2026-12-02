@@ -45,6 +45,7 @@ import com.zevoralabs.otto.data.model.BoardKarigar
 import com.zevoralabs.otto.data.model.Lot
 import com.zevoralabs.otto.data.model.Risk
 import com.zevoralabs.otto.data.model.Weighing
+import com.zevoralabs.otto.ui.components.ArtPiece
 import com.zevoralabs.otto.ui.help.HelpButton
 import com.zevoralabs.otto.ui.components.Avatar
 import com.zevoralabs.otto.ui.components.CardHeading
@@ -315,7 +316,7 @@ private fun AtRiskCard(lots: List<Lot>, onLot: (String) -> Unit) {
 private fun RecentCard(recent: List<RecentItem>, onLot: (String) -> Unit) {
     OttoCard {
         CardHeading(stringResource(R.string.home_recent))
-        if (recent.isEmpty()) EmptyState(stringResource(R.string.home_recent_empty))
+        if (recent.isEmpty()) EmptyState(stringResource(R.string.home_recent_empty), art = ArtPiece.ScaleRest)
         recent.take(5).forEach { w ->
             val time = w.createdAtMillis?.let(Dates::updated) ?: Dates.dayTime(w.createdAt)
             WeighingRow(

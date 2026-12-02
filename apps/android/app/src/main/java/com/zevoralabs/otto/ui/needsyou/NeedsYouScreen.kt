@@ -44,6 +44,7 @@ import com.zevoralabs.otto.ui.help.HelpButton
 import com.zevoralabs.otto.data.model.MoneyEntry
 import com.zevoralabs.otto.ui.parties.MoneyStatusDot
 import com.zevoralabs.otto.ui.parties.moneyKindLabel
+import com.zevoralabs.otto.ui.components.ArtPiece
 import com.zevoralabs.otto.ui.components.CardHeading
 import com.zevoralabs.otto.ui.components.Disclosure
 import com.zevoralabs.otto.ui.components.EmptyState
@@ -170,7 +171,7 @@ fun NeedsYouScreen(onPerson: (String) -> Unit = {}) {
                     is LoadState.Ready -> {
                         val next = s.value.firstOrNull { it.id == vm.openId } ?: s.value.firstOrNull()
                         if (next == null) {
-                            item { OttoCard(Modifier.padding(horizontal = ScreenPadding)) { EmptyState(stringResource(R.string.otto_empty)) } }
+                            item { OttoCard(Modifier.padding(horizontal = ScreenPadding)) { EmptyState(stringResource(R.string.otto_empty), art = ArtPiece.Chai) } }
                         } else {
                             item(key = "next-" + next.id) {
                                 DraftCard(

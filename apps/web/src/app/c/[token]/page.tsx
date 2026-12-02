@@ -1,6 +1,7 @@
 import { CircleCheck, Lock, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import { confirmWeighing } from "@/app/actions";
+import { Art } from "@/components/otto/art";
 import { Dual, dualInline } from "@/components/otto/dual";
 import { Grams } from "@/components/otto/grams";
 import { LangSwitcher } from "@/components/otto/lang-switcher";
@@ -33,7 +34,7 @@ export default async function ConfirmPage({ params, searchParams }: PageProps<"/
     const invalid = res.error instanceof ApiError && res.error.status < 500 && res.error.code !== "NETWORK";
     return (
       <main lang={locale} className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center gap-4 px-5 text-center">
-        <Lock className="size-7 text-gold" aria-hidden />
+        <Art name="bead" preload />
         <p className="text-lg font-medium">{invalid ? c("linkInvalid") : c("tryAgain")}</p>
       </main>
     );
@@ -144,6 +145,18 @@ export default async function ConfirmPage({ params, searchParams }: PageProps<"/
 function Outcome({ status, text }: { status: "locked" | "disputed" | "blocked"; text: Record<"locked" | "disputed" | "blocked", string> }) {
   const ok = status === "locked";
   const Icon = ok ? CircleCheck : TriangleAlert;
+  if (ok) {
+    // The handover: both sides said OK, so the gold has changed hands for good.
+    return (
+      <div role="status" className="flex flex-col items-center rounded-[20px] bg-surface px-5 pt-5 pb-6 text-center">
+        <Art name="handover" delay={80} />
+        <p className="mt-3 max-w-[30ch] text-lg leading-snug font-medium">
+          <Icon className="mr-1.5 inline size-5 -translate-y-px align-middle text-good" aria-hidden />
+          {text.locked}
+        </p>
+      </div>
+    );
+  }
   return (
     <div role="status" className="flex items-start gap-3 rounded-[20px] bg-surface p-5">
       <Icon className={cn("mt-0.5 size-6 shrink-0", ok ? "text-good" : "text-bad")} aria-hidden />

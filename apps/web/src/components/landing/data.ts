@@ -18,28 +18,6 @@ export interface Picture {
 
 /** Real photographs of the trade from Wikimedia Commons. None shows Otto's own workshop or people. */
 export const pictures = {
-  engraving: {
-    src: "/landing/goldsmith-engraving-ring-goa.jpg",
-    width: 1280,
-    height: 720,
-    alt: "A goldsmith's hands engraving a gold ring at his bench in Goa",
-    title: "Traditional goldsmith engraving a ring, Goa, India",
-    creator: "SerChevalerie",
-    license: "CC0",
-    licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
-    page: "https://commons.wikimedia.org/wiki/File:Traditional_goldsmith_engraving_a_ring,_Goa,_India.jpg",
-  },
-  bangles: {
-    src: "/landing/bangles-916.jpg",
-    width: 1280,
-    height: 1158,
-    alt: "A stack of 22 karat gold bangles",
-    title: "916 Bangles",
-    creator: "Sri Veerabadra Jewellers",
-    license: "CC0",
-    licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
-    page: "https://commons.wikimedia.org/wiki/File:916_Bangles.jpg",
-  },
   tola: {
     src: "/landing/tola-weights-odisha.jpg",
     width: 1280,
