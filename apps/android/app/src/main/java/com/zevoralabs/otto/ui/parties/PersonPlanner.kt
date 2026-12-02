@@ -12,8 +12,6 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SelectableDates
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
@@ -23,7 +21,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -35,6 +32,7 @@ import com.zevoralabs.otto.data.model.AwayPeriod
 import com.zevoralabs.otto.data.model.AwayStatus
 import com.zevoralabs.otto.data.model.Party
 import com.zevoralabs.otto.ui.components.CardHeading
+import com.zevoralabs.otto.ui.components.OttoSwitch
 import com.zevoralabs.otto.ui.components.EmptyState
 import com.zevoralabs.otto.ui.components.ListRow
 import com.zevoralabs.otto.ui.components.LoadState
@@ -138,19 +136,7 @@ private fun VoiceCard(party: Party, vm: PartyViewModel, modifier: Modifier) {
                 Text(stringResource(R.string.party_voice_note), style = OttoType.Note)
             }
             Spacer(Modifier.width(12.dp))
-            Switch(
-                checked = party.voiceReceipts,
-                onCheckedChange = { vm.setVoiceReceipts(it) },
-                enabled = !vm.busy,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = OttoColors.Surface,
-                    checkedTrackColor = OttoColors.Gold,
-                    checkedBorderColor = Color.Transparent,
-                    uncheckedThumbColor = OttoColors.Surface,
-                    uncheckedTrackColor = OttoColors.Surface3,
-                    uncheckedBorderColor = Color.Transparent,
-                ),
-            )
+            OttoSwitch(checked = party.voiceReceipts, onCheckedChange = { vm.setVoiceReceipts(it) }, enabled = !vm.busy)
         }
     }
 }

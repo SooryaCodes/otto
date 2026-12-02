@@ -20,8 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,6 +42,7 @@ import com.zevoralabs.otto.R
 import com.zevoralabs.otto.data.OttoRepository
 import com.zevoralabs.otto.data.settings.SettingsStore
 import com.zevoralabs.otto.ui.components.Art
+import com.zevoralabs.otto.ui.components.OttoSwitch
 import com.zevoralabs.otto.ui.components.ArtPiece
 import com.zevoralabs.otto.ui.components.TextAction
 import com.zevoralabs.otto.ui.components.OttoCard
@@ -162,7 +161,7 @@ fun ServerDialog(store: SettingsStore, repo: OttoRepository, currentUrl: String,
                 if (BuildConfig.DEBUG) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.settings_fake_api), Modifier.weight(1f))
-                        Switch(fake, { fake = it }, colors = SwitchDefaults.colors(checkedTrackColor = OttoColors.Ink))
+                        OttoSwitch(fake, { fake = it })
                     }
                     if (fake != useFake) {
                         Text(stringResource(R.string.server_dialog_clears), style = OttoType.Note)

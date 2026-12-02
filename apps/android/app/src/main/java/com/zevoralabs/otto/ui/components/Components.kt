@@ -25,6 +25,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -64,6 +66,9 @@ import com.zevoralabs.otto.ui.theme.OttoType
 val ScreenPadding = 20.dp
 val SectionGap = 32.dp
 
+/** Round icon buttons (back, settings, "?"): 48 dp, the smallest comfortable tap on a cheap phone. */
+val RoundButtonSize = 48.dp
+
 /** Screen title on the ground: optional round back button, a serif title, at most one short note. */
 @Composable
 fun ScreenTitle(
@@ -99,7 +104,7 @@ fun ScreenTitle(
 fun RoundIconButton(@DrawableRes icon: Int, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier
-            .size(44.dp)
+            .size(RoundButtonSize)
             .clip(CircleShape)
             .background(OttoColors.Surface2)
             .clickable(role = Role.Button, onClick = onClick),
@@ -188,6 +193,9 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
     }
 }
 
+/** A text action's own side padding. Pull a left-aligned one back by this so its words line up with the text above. */
+val TextActionInset = 10.dp
+
 /** Gold-deep text, no fill: "See all", "Why?", "Edit". */
 @Composable
 fun TextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
@@ -196,7 +204,7 @@ fun TextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
             .heightIn(min = 48.dp)
             .clip(OttoShapes.Round)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = TextActionInset),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, style = OttoType.Label, color = if (enabled) OttoColors.GoldDeep else OttoColors.Ink3)
@@ -209,7 +217,7 @@ fun Disclosure(label: String, modifier: Modifier = Modifier, content: @Composabl
     var open by rememberSaveable { mutableStateOf(false) }
     Column(modifier) {
         // Pulled left by its own padding so the label lines up with the text above it.
-        TextAction(label, { open = !open }, Modifier.offset(x = (-10).dp))
+        TextAction(label, { open = !open }, Modifier.offset(x = -TextActionInset))
         AnimatedVisibility(open) { Column(Modifier.padding(top = 4.dp), content = content) }
     }
 }
@@ -406,6 +414,31 @@ fun OttoField(
             disabledIndicatorColor = Color.Transparent,
             disabledTextColor = OttoColors.Ink2,
             disabledLabelColor = OttoColors.Ink3,
+        ),
+    )
+}
+
+/**
+ * On: gold track, white thumb. Off: a stone track with an ink-3 thumb, so "off" still reads as a
+ * switch on a white card (a white thumb on a pale track all but disappeared).
+ */
+@Composable
+fun OttoSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        modifier = modifier,
+        enabled = enabled,
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = OttoColors.Surface,
+            checkedTrackColor = OttoColors.Gold,
+            checkedBorderColor = Color.Transparent,
+            uncheckedThumbColor = OttoColors.Ink3,
+            uncheckedTrackColor = OttoColors.Surface3,
+            uncheckedBorderColor = Color.Transparent,
+            disabledCheckedTrackColor = OttoColors.Gold.copy(alpha = 0.4f),
+            disabledUncheckedTrackColor = OttoColors.Surface2,
+            disabledUncheckedThumbColor = OttoColors.Ink3.copy(alpha = 0.5f),
         ),
     )
 }
