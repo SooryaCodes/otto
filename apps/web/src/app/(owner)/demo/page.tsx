@@ -1,4 +1,4 @@
-import { ArrowRight, Landmark, MessageCircle, RotateCcw, Smartphone, Tablet } from "lucide-react";
+import { ArrowRight, Landmark, MessageCircle, RotateCcw, Smartphone, Tablet, UserCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { resetDemo, simulateReply, startDemo } from "@/app/actions";
@@ -38,6 +38,7 @@ export default async function DemoPage({ searchParams }: PageProps<"/demo">) {
     { href: sampleLinks.account, label: "A karigar's account", icon: Smartphone },
     { href: "/bench", label: "The bench tablet", icon: Tablet },
     { href: sampleLinks.record, label: "A lender's view", icon: Landmark },
+    ...(sampleLinks.guardian ? [{ href: sampleLinks.guardian, label: "A parent's OK for a helper under 18", icon: UserCheck }] : []),
   ];
 
   return (

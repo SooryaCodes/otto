@@ -212,6 +212,8 @@ describe('Planner: away days, hallmarking turnaround, voice receipts (e2e)', () 
       // He can ask for them himself from his own page.
       const t = accountToken('pty_demo_manoj');
       expect((await http.patch(`/v1/account/settings?t=${t}`).send({ voiceReceipts: true }).expect(200)).body).toEqual({ voiceReceipts: true });
+      // A voice note is free-form, so it goes only inside his 24-hour window: he writes first.
+      await http.post('/v1/webhooks/whatsapp').send({ entry: [{ changes: [{ value: { messages: [{ from: '911000000003', id: 'wamid.planner.hello', type: 'text', text: { body: 'hello' } }] } }] }] }).expect(200);
       await weighLocked(manojLot.id, '1.500');
       const manoj = await voiceNotes('pty_demo_manoj');
       expect(manoj).toHaveLength(1);

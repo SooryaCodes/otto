@@ -1,24 +1,33 @@
 import { Body, Controller, Get, HttpStatus, Inject, Injectable, Module, Param, Post, Query } from '@nestjs/common';
-import { formatWeight, lotLoss } from '@otto/domain';
+import { formatWeight, lotLoss, shareWords } from '@otto/domain';
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { Public } from '../auth/auth.js';
 import { AppError, notFound } from '../common/errors.js';
 import { newId } from '../common/ids.js';
 import { DB, type Db } from '../db/db.module.js';
-import { consents, disputes, lots, parties, settlements, weighings, numberChanges } from '../db/schema.js';
+import { consents, disputes, grievances, lots, messages, parties, privacyAcks, settlements, weighings, numberChanges } from '../db/schema.js';
 import { moneyWithConfirmations } from '../money/money-read.js';
 import { EventsService } from '../events/events.service.js';
 import { LinksService } from '../links/links.js';
 import { lockedWeighings } from '../lots/ledger-read.js';
 import { todayIst } from '../lots/lots.js';
+import { trustId } from '../trust/ids.js';
+import { PrivacyService } from '../trust/privacy.service.js';
 
 /** Whole days from now to the end of `until` in India, at least one. */
 function daysUntil(until: string): number {
   return Math.max(1, Math.ceil((Date.parse(`${until}T23:59:59+05:30`) - Date.now()) / 86_400_000));
 }
 
-const consentSchema = z.object({ viewer: z.string().min(2).max(120), until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) });
+const consentSchema = z.object({
+  viewer: z.string().min(2).max(120),
+  until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /** The share words he was shown (shareWords in @otto/domain): their language, version and SHA-256. */
+  lang: z.enum(['en', 'ml', 'hi', 'bn', 'ta']).optional(),
+  textVersion: z.string().max(80).optional(),
+  textSha256: z.string().regex(/^[0-9a-fA-F]{64}$/).optional(),
+});
 
 /**
  * The karigar's signed record. Only he can share it (from his own account link), with one viewer,
@@ -30,6 +39,7 @@ export class RecordsService {
     @Inject(DB) private readonly db: Db,
     private readonly links: LinksService,
     private readonly events: EventsService,
+    private readonly privacy: PrivacyService,
   ) {}
 
   async summary(workshopId: string, partyId: string) {
@@ -73,10 +83,17 @@ export class RecordsService {
 
   async grant(workshopId: string, partyId: string, input: z.infer<typeof consentSchema>) {
     if (input.until <= todayIst()) throw new AppError('BAD_DATE', 'The end date must be after today');
+    // A guardian's OK for anyone under 18, then the privacy notice, before he shares anything.
+    await this.privacy.assertCanConfirm(partyId);
+    const p = await this.privacy.party(workshopId, partyId);
+    const words = shareWords(input.lang ?? p.language);
+    // Words sent back must be the ones this API shows; without them, the words in his own language are recorded.
+    if (input.textVersion || input.textSha256) this.privacy.verify(words, { version: input.textVersion ?? '', sha256: input.textSha256 ?? '' });
     const id = newId('cns');
     await this.db.transaction(async (tx) => {
-      await tx.insert(consents).values({ id, partyId, viewer: input.viewer, until: input.until });
-      await this.events.append(tx, workshopId, { type: 'consent.granted', data: { consentId: id, partyId, viewer: input.viewer, until: input.until } });
+      await tx.insert(consents).values({ id, partyId, viewer: input.viewer, until: input.until, lang: words.lang, textVersion: words.version, textSha256: words.sha256 });
+      await tx.insert(privacyAcks).values({ id: trustId('ack'), workshopId, partyId, kind: 'share', subject: 'self', decision: 'agreed', version: words.version, lang: words.lang, text: words.text, textSha256: words.sha256, channel: 'link' });
+      await this.events.append(tx, workshopId, { type: 'consent.granted', data: { consentId: id, partyId, viewer: input.viewer, until: input.until, textVersion: words.version, textSha256: words.sha256 } });
     });
     const token = this.links.sign({ kind: 'record', partyId, consentId: id, workshopId }, daysUntil(input.until));
     return { consentId: id, viewer: input.viewer, until: input.until, link: this.links.recordUrl(token) };
@@ -153,6 +170,10 @@ export class RecordsService {
       consents: (await this.listConsents(workshopId, partyId)).map(({ link: _link, ...c }) => c),
       money: (await moneyWithConfirmations(this.db, workshopId, { partyId })).map(({ party: _p, ...m }) => m),
       numberChanges: (await this.db.select().from(numberChanges).where(eq(numberChanges.partyId, partyId)).orderBy(numberChanges.createdAt)).map((c) => ({ id: c.id, from: c.fromNumber, to: c.toNumber, status: c.status, via: c.via, reason: c.reason, createdAt: c.createdAt.toISOString(), decidedAt: c.decidedAt?.toISOString() ?? null })),
+      // What he was shown and agreed to (notice, WhatsApp, guardian, shares), his complaints, and every message.
+      privacy: (await this.db.select().from(privacyAcks).where(eq(privacyAcks.partyId, partyId)).orderBy(privacyAcks.createdAt)).map((a) => ({ kind: a.kind, subject: a.subject, decision: a.decision, version: a.version, lang: a.lang, text: a.text, textSha256: a.textSha256, channel: a.channel, at: a.createdAt.toISOString() })),
+      grievances: (await this.db.select().from(grievances).where(and(eq(grievances.workshopId, workshopId), eq(grievances.partyId, partyId))).orderBy(grievances.createdAt)).map((g) => ({ id: g.id, text: g.text, via: g.via, status: g.status, dueDate: g.dueDate, answer: g.answer, raisedAt: g.createdAt.toISOString(), answeredAt: g.answeredAt?.toISOString() ?? null })),
+      messages: (await this.db.select().from(messages).where(and(eq(messages.workshopId, workshopId), eq(messages.partyId, partyId))).orderBy(messages.createdAt)).map((m) => ({ direction: m.direction, purpose: m.purpose, recipient: m.recipient, body: m.body, status: m.status, voiceSha256: m.mediaSha256, at: m.createdAt.toISOString() })),
       note: 'Entries are hash chained and the workshop must keep them for the period GST law requires, so this is a full copy rather than a deletion.',
     };
   }

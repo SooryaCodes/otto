@@ -317,6 +317,51 @@
     <string name="home_silver_out">बाहर की चाँदी (शुद्ध)</string>
     <string name="lot_item_type">काम का प्रकार</string>
     <string name="item_type_plain">सादा</string>
+    <!-- Trust: draft, needs native-speaker review -->
+    <string name="party_under18">18 साल से कम</string>
+    <string name="party_under18_note">पहले उनके अभिभावक की हाँ चाहिए।</string>
+    <string name="party_under18_lang">18 साल से कम · %1$s</string>
+    <string name="guardian_title">अभिभावक</string>
+    <string name="guardian_name">अभिभावक का नाम</string>
+    <string name="guardian_whatsapp">अभिभावक का WhatsApp नंबर</string>
+    <string name="guardian_number_needed">अभिभावक का नंबर डालें, जैसे %1$s</string>
+    <string name="guardian_same_number">इस व्यक्ति का नहीं, अभिभावक का अपना नंबर डालें।</string>
+    <string name="guardian_status_pending">अभिभावक की राह</string>
+    <string name="guardian_status_confirmed">अभिभावक ने हाँ कहा</string>
+    <string name="guardian_status_refused">अभिभावक ने मना किया</string>
+    <string name="guardian_asked_title">अभिभावक से पूछा गया</string>
+    <string name="guardian_asked_body">अभिभावक %1$s से पूछा गया है। जब तक %1$s हाँ नहीं कहते, %2$s को कुछ नहीं दिया जा सकता।</string>
+    <string name="optin_title">WhatsApp मैसेज</string>
+    <string name="optin_person">WhatsApp मैसेज के लिए हाँ कहा</string>
+    <string name="optin_guardian">अभिभावक ने WhatsApp मैसेज के लिए हाँ कहा</string>
+    <string name="optin_words_label">पहले ये शब्द उन्हें पढ़कर सुनाएँ</string>
+    <string name="optin_words_loading">शब्द ला रहे हैं…</string>
+    <string name="optin_words_failed">शब्द नहीं मिले। सेव करने से पहले फिर कोशिश करें।</string>
+    <string name="optin_how">उन्होंने कैसे हाँ कहा?</string>
+    <string name="optin_how_guardian">अभिभावक ने कैसे हाँ कहा?</string>
+    <string name="optin_in_person">आमने-सामने</string>
+    <string name="optin_paper">दस्तखत किए कागज़ पर</string>
+    <string name="complaints_title">शिकायतें</string>
+    <string name="complaints_empty">कोई खुली शिकायत नहीं।</string>
+    <string name="complaint_via_link">लिंक से</string>
+    <string name="complaint_via_whatsapp">WhatsApp पर</string>
+    <string name="complaint_via_voice">वॉइस नोट से</string>
+    <string name="complaint_via_in_person">आमने-सामने</string>
+    <string name="complaint_answer_by">%1$s तक जवाब दें</string>
+    <plurals name="complaint_days_left">
+        <item quantity="one">%1$s दिन बाकी</item>
+        <item quantity="other">%1$s दिन बाकी</item>
+    </plurals>
+    <plurals name="complaint_days_late">
+        <item quantity="one">%1$s दिन देर</item>
+        <item quantity="other">%1$s दिन देर</item>
+    </plurals>
+    <string name="complaint_answer">जवाब दें</string>
+    <string name="complaint_answer_title">%1$s को जवाब</string>
+    <string name="complaint_answer_label">आपका जवाब</string>
+    <string name="complaint_answer_send">जवाब भेजें</string>
+    <string name="complaint_answer_short">2 से 1000 अक्षर लिखें।</string>
+    <string name="complaint_answered">%1$s को जवाब दिया।</string>
     <!-- Planner: away days, hallmarking trips, the help button. Draft, needs native-speaker review. -->
     <string name="help_label">यह स्क्रीन क्या है?</string>
     <string name="help_no_voice">इस फ़ोन में इस भाषा की आवाज़ नहीं है, इसलिए यहाँ लिखकर दिखाया है।</string>

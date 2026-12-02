@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpStatus, Inject, Injectable, Logger, Module, Param, Patch, Post, Query } from '@nestjs/common';
-import { balancesByParty, formatWeight } from '@otto/domain';
+import { balancesByParty, formatWeight, guardianProblems } from '@otto/domain';
 import argon2 from 'argon2';
 import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -9,10 +9,11 @@ import { newId } from '../common/ids.js';
 import { DB, type Db } from '../db/db.module.js';
 import { lots, parties, workshops } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
-import { MESSENGER, type Messenger } from '../messaging/messenger.js';
+import { OutboxService } from '../messaging/outbox.js';
 import { termsChangedText } from '../messaging/texts.js';
 import { lockedWeighings } from '../lots/ledger-read.js';
 import { NumberChangeService, numberChangeView } from './number-change.js';
+import { PrivacyService, trustView } from '../trust/privacy.service.js';
 
 const wastageByType = z.object({ plain: z.int().min(0).max(5000), stone_set: z.int().min(0).max(5000), kundan: z.int().min(0).max(5000), enamel: z.int().min(0).max(5000) }).partial();
 
@@ -40,6 +41,19 @@ const createSchema = z.object({
   whatsapp: z.string().regex(/^\+?[0-9 ]{8,16}$/).nullable().default(null),
   benchPin: z.string().regex(/^[0-9]{4}$/).optional(),
   terms: termsSchema.default(termsSchema.parse({})),
+  /** Under 18: a guardian with their own WhatsApp number must agree before anything is issued or confirmed. */
+  under18: z.boolean().default(false),
+  guardian: z
+    .object({
+      name: z.string().trim().min(1).max(80),
+      whatsapp: z.string().regex(/^\+?[0-9 ]{8,16}$/),
+      optIn: z.object({ channel: z.enum(['in_person', 'paper']) }).optional(),
+    })
+    .optional(),
+  /** He agreed to WhatsApp messages in person or on a signed paper, after being shown the opt-in words. */
+  optIn: z.object({ channel: z.enum(['in_person', 'paper']) }).optional(),
+  /** The owner showed him the privacy notice in his language (on the phone or on paper) before adding him. */
+  noticeShown: z.object({ channel: z.enum(['in_person', 'paper']) }).optional(),
   /** Receipts after a lock also as a voice note in his language. */
   voiceReceipts: z.boolean().default(false),
 });
@@ -65,6 +79,11 @@ const patchSchema = z.object({
       wastageByTypeBp: wastageByType.nullable(),
     })
     .partial()
+    .optional(),
+  under18: z.boolean().optional(),
+  guardian: z
+    .object({ name: z.string().trim().min(1).max(80), whatsapp: z.string().regex(/^\+?[0-9 ]{8,16}$/) })
+    .nullable()
     .optional(),
   voiceReceipts: z.boolean().optional(),
 });
@@ -101,6 +120,8 @@ export function partyView(p: PartyRow, balance?: BalanceMg, silver?: BalanceMg) 
     },
     balance: balanceText(balance),
     silver: silver ? balanceText(silver) : null,
+    // Under 18 and the guardian, WhatsApp opt-in, the notice read, the 24-hour window.
+    ...trustView(p),
   };
 }
 
@@ -111,9 +132,22 @@ export class PartiesService {
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly events: EventsService,
-    @Inject(MESSENGER) private readonly messenger: Messenger,
+    private readonly outbox: OutboxService,
     private readonly numbers: NumberChangeService,
+    private readonly privacy: PrivacyService,
   ) {}
+
+  private assertGuardian(input: { under18: boolean; guardianName?: string | null; guardianWhatsapp?: string | null; whatsapp?: string | null }) {
+    const problems = guardianProblems(input);
+    if (problems.length) {
+      throw new AppError('GUARDIAN_NEEDED', "Someone under 18 needs a parent or guardian with their own WhatsApp number, who must agree first.", HttpStatus.BAD_REQUEST, { problems });
+    }
+  }
+
+  /** Asks the guardian; a failure leaves the person pending and is logged (the owner can ask again). */
+  private async askGuardian(workshopId: string, id: string) {
+    await this.privacy.requestGuardian(workshopId, id).catch((error: unknown) => this.log.warn(`guardian request for ${id} failed: ${error instanceof Error ? error.message : String(error)}`));
+  }
 
   async list(workshopId: string, type?: PartyRow['type']) {
     const where = type ? and(eq(parties.workshopId, workshopId), eq(parties.type, type)) : eq(parties.workshopId, workshopId);
@@ -140,7 +174,9 @@ export class PartiesService {
   }
 
   async create(workshopId: string, input: z.infer<typeof createSchema>, by?: string) {
+    this.assertGuardian({ under18: input.under18, guardianName: input.guardian?.name, guardianWhatsapp: input.guardian?.whatsapp, whatsapp: input.whatsapp });
     const id = newId('pty');
+    const guardian = input.under18 && input.guardian ? input.guardian : null;
     const row = await this.db.transaction(async (tx) => {
       const [r] = await tx
         .insert(parties)
@@ -154,12 +190,28 @@ export class PartiesService {
           benchPinHash: input.benchPin ? await argon2.hash(input.benchPin) : null,
           voiceReceipts: input.voiceReceipts,
           ...input.terms,
+          under18: input.under18,
+          guardianName: guardian?.name ?? null,
+          guardianWhatsapp: guardian?.whatsapp ?? null,
+          guardianStatus: guardian ? 'pending' : null,
         })
         .returning();
-      await this.events.append(tx, workshopId, { type: 'party.added', data: { partyId: id, name: input.name, type: input.type, whatsapp: input.whatsapp, terms: input.terms, by: by ?? null } });
+      await this.events.append(tx, workshopId, {
+        type: 'party.added',
+        data: { partyId: id, name: input.name, type: input.type, whatsapp: input.whatsapp, terms: input.terms, under18: input.under18, guardian: guardian ? { name: guardian.name, whatsapp: guardian.whatsapp } : null, by: by ?? null },
+      });
+      // An opt-in taken face to face or on paper, with the words he was shown, for the number he has now.
+      if (input.optIn && input.whatsapp) {
+        await this.privacy.recordOptIn(workshopId, id, { subject: 'self', decision: 'agreed', channel: input.optIn.channel, shown: await this.privacy.optInWordsFor(workshopId, input.language) }, tx);
+      }
+      if (input.noticeShown) await this.privacy.noticeShownInPerson(workshopId, id, input.noticeShown.channel, tx);
+      if (guardian?.optIn) {
+        await this.privacy.recordOptIn(workshopId, id, { subject: 'guardian', decision: 'agreed', channel: guardian.optIn.channel, shown: await this.privacy.optInWordsFor(workshopId, input.language) }, tx);
+      }
       return r!;
     });
-    return partyView(row);
+    if (guardian) await this.askGuardian(workshopId, id);
+    return partyView(guardian || input.optIn || input.noticeShown ? await this.privacy.party(workshopId, id) : row);
   }
 
   /**
@@ -177,6 +229,26 @@ export class PartiesService {
     if (input.language) values.language = input.language;
     if (input.benchPin) values.benchPinHash = await argon2.hash(input.benchPin);
     if (input.terms) Object.assign(values, input.terms);
+    // Under 18 and the guardian. A new guardian, or a new guardian number, must agree again.
+    const under18 = input.under18 ?? before.under18;
+    const guardianIn = input.guardian === undefined ? (before.guardianName ? { name: before.guardianName, whatsapp: before.guardianWhatsapp ?? '' } : null) : input.guardian;
+    let askGuardian = false;
+    if (input.under18 !== undefined || input.guardian !== undefined) {
+      this.assertGuardian({ under18, guardianName: guardianIn?.name, guardianWhatsapp: guardianIn?.whatsapp, whatsapp: before.whatsapp });
+      values.under18 = under18;
+      if (under18) {
+        values.guardianName = guardianIn!.name;
+        values.guardianWhatsapp = guardianIn!.whatsapp;
+        const sameGuardian = before.under18 && before.guardianWhatsapp?.replace(/[^0-9]/g, '') === guardianIn!.whatsapp.replace(/[^0-9]/g, '');
+        if (!sameGuardian) {
+          values.guardianStatus = 'pending';
+          values.guardianDecidedAt = null;
+          askGuardian = true;
+        }
+      } else {
+        values.guardianStatus = null;
+      }
+    }
     if (input.voiceReceipts !== undefined) values.voiceReceipts = input.voiceReceipts;
 
     const changes: Record<string, { from: unknown; to: unknown }> = {};
@@ -197,18 +269,18 @@ export class PartiesService {
       return r!;
     });
     await this.tell(workshopId, row, before, changes).catch((error: unknown) => this.log.warn(`change notice for ${id} failed: ${error instanceof Error ? error.message : String(error)}`));
+    if (askGuardian) await this.askGuardian(workshopId, id);
     if (input.whatsapp !== undefined) {
       const { change } = await this.numbers.propose(workshopId, id, input.whatsapp, by ?? null);
       const [after] = await this.db.select().from(parties).where(eq(parties.id, id));
       return { ...partyView(after!), numberChange: change && change.status === 'pending' ? numberChangeView(change) : null };
     }
-    return partyView(row);
+    return partyView(askGuardian ? await this.privacy.party(workshopId, id) : row);
   }
 
   private async tell(workshopId: string, after: PartyRow, before: PartyRow, changes: Record<string, { from: unknown; to: unknown }>) {
     const [ws] = await this.db.select({ name: workshops.name }).from(workshops).where(eq(workshops.id, workshopId));
     const name = ws?.name ?? 'Your workshop';
-    const who = (whatsapp: string | null) => ({ id: after.id, name: after.name, language: after.language, whatsapp });
     const pct = (bp: unknown) => `${(Number(bp) / 100).toFixed(2)}%`;
     const rupees = (p: unknown) => `₹${(Number(p) / 100).toFixed(2)}/g`;
     const lines: string[] = [];
@@ -222,7 +294,7 @@ export class PartiesService {
     if (changes.creditTouchBp) lines.push(`credited at ${touch(changes.creditTouchBp.from)} → ${touch(changes.creditTouchBp.to)}`);
     if (changes.wastageByTypeBp) lines.push(`wastage by item type ${JSON.stringify(changes.wastageByTypeBp.from ?? {})} → ${JSON.stringify(changes.wastageByTypeBp.to ?? {})}`);
     if (changes.wastageIsWage) lines.push(`wastage as wage ${changes.wastageIsWage.from ? 'yes' : 'no'} → ${changes.wastageIsWage.to ? 'yes' : 'no'}`);
-    if (lines.length && after.whatsapp) await this.messenger.sendText(workshopId, who(after.whatsapp), termsChangedText(after.language, name, lines));
+    if (lines.length && after.whatsapp) await this.outbox.toParty(after, { purpose: 'terms_changed', body: termsChangedText(after.language, name, lines), template: { params: [name, lines.join('; ')] } });
   }
 }
 

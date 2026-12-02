@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { apiBaseUrl, isFakeApi } from "@/lib/api";
+import { apiBaseUrl, isFakeApi, type DemoLinks } from "@/lib/api";
 
 /** Set when someone opens the sample workshop, so owner pages show the demo banner. */
 export const DEMO_COOKIE = "otto_demo";
@@ -13,12 +13,15 @@ export interface SampleLinks {
   account: string;
   confirm: string;
   record: string;
+  /** The guardian page for the sample under-18 helper, when the API has one. */
+  guardian?: string | null;
 }
 
 const FIXTURE_LINKS: SampleLinks = {
   account: "/a?t=demo-manoj",
   confirm: "/c/demo-w120",
   record: "/records/demo-record-biswajit",
+  guardian: "/g/demo-guardian-rahul",
 };
 
 /**
@@ -35,11 +38,12 @@ export async function getSampleLinks(): Promise<SampleLinks> {
   try {
     const res = await fetch(`${apiBaseUrl()}/demo/links`, { cache: "no-store" });
     if (!res.ok) throw new Error(String(res.status));
-    const links = (await res.json()) as { account: string; confirm: string | null; record: string };
+    const links = (await res.json()) as DemoLinks;
     return {
       account: env.account ?? links.account,
       confirm: env.confirm ?? links.confirm ?? "/demo",
       record: env.record ?? links.record,
+      guardian: links.guardian ?? null,
     };
   } catch {
     return { account: env.account ?? "/demo", confirm: env.confirm ?? "/demo", record: env.record ?? "/demo" };

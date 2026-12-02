@@ -6,6 +6,7 @@ import { ApiProblem } from "@/components/otto/api-problem";
 import { Art } from "@/components/otto/art";
 import { EvidencePdfLink, LotPapers } from "@/components/otto/lot-papers";
 import { Grams } from "@/components/otto/grams";
+import { MessageMeterCard, VoiceNotes } from "@/components/otto/lot-messages";
 import { Replay } from "@/components/otto/replay";
 import { ScalePhoto } from "@/components/otto/scale-photo";
 import { Simulated } from "@/components/otto/simulated";
@@ -29,6 +30,8 @@ export default async function LotPage({ params, searchParams }: PageProps<"/lots
     return <ApiProblem error={res.error} />;
   }
   const [lot, chain] = res.data;
+  // Messages and voice notes: their own call, so the lot still shows if it fails.
+  const messages = await load(() => api.getLotMessages(id));
   // Trips load on their own, so an older API without them still shows the lot.
   const trips = await load(() => api.listHallmarkTrips({ lotId: id }));
   const note = [
@@ -114,10 +117,13 @@ export default async function LotPage({ params, searchParams }: PageProps<"/lots
         ) : null}
       </div>
 
+      {messages.ok ? <VoiceNotes notes={messages.data.voiceNotes} /> : null}
       {trips.ok ? <LotTrips lotId={lot.id} trips={trips.data} /> : null}
       <LotPapers lot={lot} sp={await searchParams} />
 
       <Replay events={chain.events} server={chain.verify} />
+
+      {messages.ok ? <MessageMeterCard meter={messages.data.meter} /> : null}
 
       <a
         href={`/lots/${encodeURIComponent(lot.id)}/evidence`}

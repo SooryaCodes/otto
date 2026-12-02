@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -25,8 +26,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zevoralabs.otto.R
+import com.zevoralabs.otto.data.GuardianCheck
+import com.zevoralabs.otto.data.GuardianProblem
 import com.zevoralabs.otto.data.OttoRepository
+import com.zevoralabs.otto.data.model.NewGuardian
 import com.zevoralabs.otto.data.model.NewParty
+import com.zevoralabs.otto.data.model.OptInChannel
+import com.zevoralabs.otto.data.model.OptInChoice
+import com.zevoralabs.otto.data.model.Party
+import com.zevoralabs.otto.data.model.ShownText
 import com.zevoralabs.otto.data.model.PartyType
 import com.zevoralabs.otto.data.model.Terms
 import com.zevoralabs.otto.ui.components.OttoField
@@ -44,7 +52,16 @@ import com.zevoralabs.otto.ui.format.Units
 import com.zevoralabs.otto.ui.theme.OttoColors
 import com.zevoralabs.otto.ui.theme.OttoType
 import com.zevoralabs.otto.ui.nav.LocalContainer
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+
+/** The opt-in words for one language: loading, shown, or not reachable. */
+sealed interface OptInWordsState {
+    data object Loading : OptInWordsState
+    data class Ready(val text: ShownText) : OptInWordsState
+    data object Failed : OptInWordsState
+}
 
 class AddPartyViewModel(private val repo: OttoRepository) : ViewModel() {
     var name by mutableStateOf("")
@@ -63,6 +80,53 @@ class AddPartyViewModel(private val repo: OttoRepository) : ViewModel() {
     var error by mutableStateOf<UiText?>(null)
         private set
 
+    // Under 18: a guardian's name and their own number (GuardianCheck, same rule as the API).
+    var under18 by mutableStateOf(false)
+    var guardianName by mutableStateOf("")
+    var guardianWhatsapp by mutableStateOf("+91")
+
+    // WhatsApp opt-in, sent only when ticked.
+    var optInSelf by mutableStateOf(false)
+    var optInSelfChannel by mutableStateOf(OptInChannel.IN_PERSON)
+    var optInGuardian by mutableStateOf(false)
+    var optInGuardianChannel by mutableStateOf(OptInChannel.IN_PERSON)
+
+    /** The words, keyed by the language they were asked for. */
+    private var words by mutableStateOf<Pair<String, OptInWordsState>?>(null)
+    private var wordsJob: Job? = null
+
+    /** Set after an under-18 person is saved, to say their guardian has been asked. */
+    var created by mutableStateOf<Party?>(null)
+        private set
+
+    /** A shop is never under 18. */
+    val minor get() = under18 && type != PartyType.SHOP
+    val guardianProblems: List<GuardianProblem>
+        get() = GuardianCheck.problems(minor, guardianName, guardianWhatsapp.replace(" ", ""), whatsapp.replace(" ", ""))
+    val wantsOptIn get() = optInSelf || (minor && optInGuardian)
+
+    /** The opt-in words for the person's current language, or null before they are asked for. */
+    val wordsNow: OptInWordsState? get() = words?.takeIf { it.first == language }?.second
+
+    /** GET /whatsapp/opt-in-words in the person's language. Asked again when the language changes. */
+    fun loadWords(force: Boolean = false) {
+        val lang = language
+        val current = wordsNow
+        if (!force && (current is OptInWordsState.Ready || current == OptInWordsState.Loading)) return
+        wordsJob?.cancel()
+        words = lang to OptInWordsState.Loading
+        wordsJob = viewModelScope.launch {
+            val result = try {
+                OptInWordsState.Ready(repo.optInWords(lang))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                OptInWordsState.Failed
+            }
+            if (words?.first == lang) words = lang to result
+        }
+    }
+
     val nameOk get() = name.isNotBlank()
     val whatsappOk get() = Regex("^\\+\\d{10,15}$").matches(whatsapp.replace(" ", ""))
     val wastageBp get() = Units.percentToBp(wastage)
@@ -77,20 +141,36 @@ class AddPartyViewModel(private val repo: OttoRepository) : ViewModel() {
         val d = days
         val gap = gapMg
         if (!nameOk || !whatsappOk || bp == null || paise == null || d == null || gap == null || busy) return
+        // Opt-in counts only for words the person was shown.
+        if (guardianProblems.isNotEmpty() || (wantsOptIn && wordsNow !is OptInWordsState.Ready)) return
+        val minor = minor
         viewModelScope.launch {
             busy = true
             error = null
             try {
-                repo.createParty(
+                val party = repo.createParty(
                     NewParty(
                         name = name.trim(),
                         type = type,
                         language = language,
                         whatsapp = whatsapp.replace(" ", ""),
                         terms = Terms(bp, paise, d, whoHallmarks, gap, purity),
+                        under18 = minor,
+                        guardian = if (minor) {
+                            NewGuardian(
+                                name = guardianName.trim(),
+                                whatsapp = guardianWhatsapp.replace(" ", ""),
+                                optIn = if (optInGuardian) OptInChoice(optInGuardianChannel) else null,
+                            )
+                        } else {
+                            null
+                        },
+                        optIn = if (optInSelf) OptInChoice(optInSelfChannel) else null,
                     ),
                 )
-                onDone()
+                if (party.under18) created = party else onDone()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 error = UiText.of(e)
             } finally {
@@ -105,6 +185,12 @@ fun AddPartyScreen(onDone: () -> Unit) {
     val container = LocalContainer.current
     val vm: AddPartyViewModel = viewModel { AddPartyViewModel(container.repository) }
     val required = stringResource(R.string.field_required)
+    LaunchedEffect(vm.wantsOptIn, vm.language) { if (vm.wantsOptIn) vm.loadWords() }
+
+    vm.created?.let { party ->
+        GuardianAsked(party, onDone)
+        return
+    }
 
     Column(Modifier.fillMaxSize().background(OttoColors.Ground).imePadding()) {
         Column(
@@ -138,8 +224,16 @@ fun AddPartyScreen(onDone: () -> Unit) {
                 keyboardType = KeyboardType.Phone, placeholder = "+911000000000",
                 error = if (vm.showErrors && !vm.whatsappOk) stringResource(R.string.field_invalid, "+911000000000") else null,
             )
+            if (vm.type != PartyType.SHOP) {
+                ToggleRow(
+                    stringResource(R.string.party_under18), vm.under18, { vm.under18 = it },
+                    note = stringResource(R.string.party_under18_note),
+                )
+            }
             }
            }
+           if (vm.minor) GuardianCard(vm)
+           OptInCard(vm)
            OttoCard {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             CardHeading(stringResource(R.string.terms_title))
@@ -179,6 +273,25 @@ fun AddPartyScreen(onDone: () -> Unit) {
         }
         Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp).navigationBarsPadding()) {
             PrimaryButton(stringResource(R.string.action_save), onClick = { vm.save(onDone) }, loading = vm.busy)
+        }
+    }
+}
+
+/** After saving someone under 18: their guardian has been asked, and nothing can be given until they say OK. */
+@Composable
+private fun GuardianAsked(party: Party, onDone: () -> Unit) {
+    val guardian = party.guardian?.name.orEmpty()
+    Column(Modifier.fillMaxSize().background(OttoColors.Ground)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            ScreenTitle(stringResource(R.string.guardian_asked_title))
+            OttoCard(Modifier.padding(horizontal = ScreenPadding)) {
+                Text(stringResource(R.string.guardian_asked_body, guardian, party.name), style = OttoType.Body)
+                Spacer(Modifier.height(12.dp))
+                GuardianStatusDot(party.guardian?.status)
+            }
+        }
+        Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp).navigationBarsPadding()) {
+            PrimaryButton(stringResource(R.string.action_done), onClick = onDone)
         }
     }
 }

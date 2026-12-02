@@ -77,6 +77,14 @@ export interface Party {
   balance?: Balance;
   /** Running API: whether a bench PIN is set. */
   hasBenchPin?: boolean;
+  /** Trust batch: a person under 18 needs a guardian's OK first. */
+  under18?: boolean;
+  guardian?: PartyGuardian | null;
+  whatsappOptIn?: PartyOptIn;
+  /** version: the notice version this person last read; current: the version in force. */
+  notice?: { version: string | null; at: IsoDateTime | null; current: string };
+  /** Last message from this person plus 24 hours, while still open. */
+  windowOpenUntil?: IsoDateTime | null;
   /** Silver account, kept apart from gold. Null when the person has no silver lots. */
   silver?: Balance | null;
   /** Receipts after a lock also come as a voice note in his language. */
@@ -269,6 +277,9 @@ export interface ConfirmView {
   accountUrl?: string;
   /** Who weighed it, if the API sends it. */
   from?: { name: string };
+  /** Trust batch: whether this person may confirm now, and the notice version in force. */
+  gate?: ConfirmGate;
+  noticeVersion?: string;
 }
 
 /** GET /bench/:workshopId/waiting: one row per weighing waiting at the bench. */
@@ -279,6 +290,10 @@ export interface BenchWaiting {
   kind: WeighingKind;
   weight: WeightText | null;
   lot: { ref: string; item: string };
+  /** Trust batch: the person must read the privacy notice before this OK. */
+  noticeNeeded?: boolean;
+  /** Trust batch: under 18 and the guardian has not agreed yet. */
+  guardianPending?: boolean;
 }
 
 export type Decision = "ok" | "problem";
@@ -486,6 +501,161 @@ export interface AccuracyReport {
   runAt: IsoDate | null;
   rows: AccuracyRow[];
   sample: boolean;
+}
+
+// Trust: privacy notice, WhatsApp opt-in, guardians, complaints, message costs (feat/trust)
+
+/** A legal text exactly as shown, with its version and the SHA-256 of the words. From @otto/domain. */
+export interface ShownText {
+  version: string;
+  lang: Language;
+  text: string;
+  sha256: string;
+}
+
+/**
+ * The privacy notice. Show `lines` exactly: line 0 is the title, "" separates blocks,
+ * a line starting with "- " is a list item, every other line is a paragraph.
+ */
+export interface Notice extends ShownText {
+  lines: string[];
+  draft: true;
+}
+
+/** What a person posts back after reading a text: the version and hash of the words shown. */
+export interface TextAck {
+  version: string;
+  sha256: string;
+  lang: Language;
+}
+
+export interface TextAckResult {
+  version: string;
+  at: IsoDateTime;
+}
+
+export type GuardianStatus = "pending" | "confirmed" | "refused";
+export type OptInStatus = "in" | "out" | "none";
+export type OptInChannel = "in_person" | "paper" | "link" | "whatsapp";
+
+export interface PartyGuardian {
+  name: string;
+  whatsapp: string;
+  status: GuardianStatus;
+  decidedAt: IsoDateTime | null;
+  optIn: OptInStatus;
+}
+
+export interface PartyOptIn {
+  status: OptInStatus;
+  at: IsoDateTime | null;
+  channel: OptInChannel | null;
+  version: string | null;
+}
+
+/** GET /confirm/:token: may this person confirm now? */
+export interface ConfirmGate {
+  notice: "ok" | "needed";
+  guardian: "not_needed" | GuardianStatus;
+  ok: boolean;
+}
+
+/** GET /account/privacy. */
+export interface AccountPrivacy {
+  notice: { current: string; read: string | null; at: IsoDateTime | null; needed: boolean };
+  whatsapp: { status: OptInStatus; at: IsoDateTime | null; channel: string | null; words: ShownText };
+  under18: boolean;
+  guardian: { name: string; status: GuardianStatus } | null;
+  /** The words shown next to "Share my record". */
+  share: ShownText;
+  grievanceDays: number;
+}
+
+export type GrievanceVia = "link" | "whatsapp" | "voice" | "in_person";
+
+export interface Grievance {
+  id: string;
+  partyId: string;
+  lotId: string | null;
+  text: string;
+  via: GrievanceVia;
+  status: "open" | "answered";
+  state: "open" | "answered" | "overdue";
+  raisedAt: IsoDateTime;
+  dueDate: IsoDate;
+  /** Negative when late. */
+  daysLeft: number;
+  overdue: boolean;
+  answer: string | null;
+  answeredAt: IsoDateTime | null;
+  answeredLate: boolean;
+  /** When raised by voice note. */
+  audioUrl: string | null;
+}
+
+export interface OwnerGrievance extends Grievance {
+  party: { id: string; name: string; language: Language };
+}
+
+/** GET /guardian/:token: what a parent or guardian is asked to agree to. */
+export interface GuardianView {
+  minor: { id: string; name: string; language: Language };
+  workshop: { name: string };
+  guardian: { name: string; status: GuardianStatus };
+  words: ShownText;
+  notice: Notice;
+}
+
+/** WhatsApp messages and what they cost, for a lot or a month. */
+export interface MessageMeterView {
+  utility: { count: number; costPaise: number };
+  service: { count: number; freeCount: number; chargedCount: number; costPaise: number };
+  /** Not sent: no opt-in, or the window had closed. */
+  withheld: number;
+  totalPaise: number;
+  totalText: string;
+  totalWithGstPaise: number;
+  totalWithGstText: string;
+  simulated: boolean;
+  rates: { utilityPaisePer1000: number; servicePaisePer1000: number; serviceFreePerMonth: number; gstBp: number; source: string };
+}
+
+export interface MonthMeterView extends MessageMeterView {
+  /** YYYY-MM */
+  month: string;
+}
+
+export type VoiceIntent = "ok" | "problem" | "unclear" | "complaint" | "stop";
+
+export interface VoiceNote {
+  id: string;
+  at: IsoDateTime;
+  party: { id: string; name: string };
+  weighingId: string | null;
+  audioUrl: string | null;
+  sha256: string | null;
+  mime: string | null;
+  bytes: number | null;
+  transcript: string | null;
+  intent: VoiceIntent;
+  /** What Otto sent back to say what it heard. */
+  readBack: { body: string; at: IsoDateTime; status: string } | null;
+  simulated: boolean;
+}
+
+/** GET /lots/:id/messages. */
+export interface LotMessages {
+  meter: MessageMeterView;
+  voiceNotes: VoiceNote[];
+}
+
+/** GET /demo/links: signed web paths into the sample workshop. */
+export interface DemoLinks {
+  account: string;
+  confirm: string | null;
+  record: string;
+  /** The guardian page for the sample under-18 helper, when there is one. */
+  guardian?: string | null;
 }
 
 // Planner: away days and hallmarking trips

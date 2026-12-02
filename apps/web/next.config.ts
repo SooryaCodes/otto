@@ -13,7 +13,7 @@ const securityHeaders = [
 ];
 
 // Pages opened from a signed link carry the token in the URL; never send it on to another site.
-const tokenPages = ["/a", "/a/:path*", "/c/:path*", "/records/:path*"];
+const tokenPages = ["/a", "/a/:path*", "/c/:path*", "/records/:path*", "/g/:path*", "/n"];
 
 const nextConfig: NextConfig = {
   // Do not let `next dev` write AGENTS.md; the README carries the same note.

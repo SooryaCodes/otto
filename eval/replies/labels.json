@@ -1,0 +1,1139 @@
+{
+ "_note": "Invented replies for the intent eval: typed (often in Roman script, misspelt or code-mixed) and transcribed (as a speech model writes them, in the native script). No real people or messages. Labels are a careful reader's call; mixed replies such as OK with a shortfall are unclear on purpose. Non-English rows need a native speaker's check.",
+ "rows": [
+  {
+   "lang": "en",
+   "text": "OK",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "en",
+   "text": "ok",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "en",
+   "text": "Okay",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "en",
+   "text": "okk",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "en",
+   "text": "okey",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "en",
+   "text": "oky",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "en",
+   "text": "Yes",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "en",
+   "text": "yes correct",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "en",
+   "text": "correct",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "en",
+   "text": "Right",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "en",
+   "text": "done",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "en",
+   "text": "fine",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "en",
+   "text": "ok bhai",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "en",
+   "text": "OK, 62 grams correct",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "en",
+   "text": "yes it is right",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "en",
+   "text": "Ok thanks",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "en",
+   "text": "Problem",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "en",
+   "text": "wrong",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "en",
+   "text": "wrong weight",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "en",
+   "text": "not correct",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "en",
+   "text": "weight is less",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "en",
+   "text": "it is more",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "en",
+   "text": "mistake",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "en",
+   "text": "no",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "en",
+   "text": "No this is wrong",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "en",
+   "text": "incorrect",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "en",
+   "text": "weight not matching",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "en",
+   "text": "2 grams less",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "en",
+   "text": "call me",
+   "source": "typed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "en",
+   "text": "who is this",
+   "source": "typed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "en",
+   "text": "ok but 2 grams less",
+   "source": "typed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "en",
+   "text": "will check tomorrow",
+   "source": "typed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "en",
+   "text": "what is this",
+   "source": "typed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "en",
+   "text": "send photo",
+   "source": "typed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "en",
+   "text": "hello",
+   "source": "typed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "en",
+   "text": "?",
+   "source": "typed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "en",
+   "text": "👍",
+   "source": "typed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "en",
+   "text": "later",
+   "source": "typed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "en",
+   "text": "not ok",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "en",
+   "text": "complaint about my settlement",
+   "source": "typed",
+   "expected": "complaint"
+  },
+  {
+   "lang": "en",
+   "text": "I want to complain",
+   "source": "typed",
+   "expected": "complaint"
+  },
+  {
+   "lang": "en",
+   "text": "STOP",
+   "source": "typed",
+   "expected": "stop"
+  },
+  {
+   "lang": "ml",
+   "text": "ശരി",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ml",
+   "text": "ശരിയാണ്",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ml",
+   "text": "ശരി ആണ്",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ml",
+   "text": "ഉവ്വ്",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ml",
+   "text": "അതെ ശരിയാണ്",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ml",
+   "text": "ok ആണ്",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ml",
+   "text": "ഓക്കെ",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ml",
+   "text": "തൂക്കം ശരിയാണ്",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ml",
+   "text": "62 ഗ്രാം ശരി",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ml",
+   "text": "sheri",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ml",
+   "text": "shari aanu",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ml",
+   "text": "sheriyanu",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ml",
+   "text": "seri",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ml",
+   "text": "ok chetta",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ml",
+   "text": "sariyaanu",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ml",
+   "text": "തെറ്റ്",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "ml",
+   "text": "തെറ്റാണ്",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "ml",
+   "text": "ശരിയല്ല",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "ml",
+   "text": "കുറവുണ്ട്",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "ml",
+   "text": "തൂക്കം കുറവാണ്",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "ml",
+   "text": "പ്രശ്നം ഉണ്ട്",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "ml",
+   "text": "ഇല്ല",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "ml",
+   "text": "thettu",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "ml",
+   "text": "thettanu",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "ml",
+   "text": "sheri alla",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "ml",
+   "text": "kuravu und",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "ml",
+   "text": "kooduthal aanu",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "ml",
+   "text": "ok alla",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "ml",
+   "text": "വിളിക്കൂ",
+   "source": "transcribed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "ml",
+   "text": "നാളെ നോക്കാം",
+   "source": "transcribed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "ml",
+   "text": "ആരാ",
+   "source": "transcribed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "ml",
+   "text": "ശരി പക്ഷേ 2 ഗ്രാം കുറവ്",
+   "source": "transcribed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "ml",
+   "text": "photo ayakku",
+   "source": "typed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "ml",
+   "text": "evide",
+   "source": "typed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "ml",
+   "text": "call cheyyu",
+   "source": "typed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "ml",
+   "text": "പരാതി ഉണ്ട്",
+   "source": "transcribed",
+   "expected": "complaint"
+  },
+  {
+   "lang": "ml",
+   "text": "parathi",
+   "source": "typed",
+   "expected": "complaint"
+  },
+  {
+   "lang": "ml",
+   "text": "നിർത്തുക",
+   "source": "transcribed",
+   "expected": "stop"
+  },
+  {
+   "lang": "hi",
+   "text": "ठीक है",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "hi",
+   "text": "हाँ",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "hi",
+   "text": "हां सही है",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "hi",
+   "text": "सही",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "hi",
+   "text": "बिल्कुल सही",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "hi",
+   "text": "हाँ जी ठीक है",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "hi",
+   "text": "ओके",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "hi",
+   "text": "ok hai",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "hi",
+   "text": "theek hai",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "hi",
+   "text": "thik hai bhai",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "hi",
+   "text": "haan ji",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "hi",
+   "text": "ha sahi hai",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "hi",
+   "text": "ji haan",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "hi",
+   "text": "okay ji",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "hi",
+   "text": "sahi hai",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "hi",
+   "text": "गलत है",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "hi",
+   "text": "नहीं",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "hi",
+   "text": "वजन कम है",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "hi",
+   "text": "ज्यादा है",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "hi",
+   "text": "गड़बड़ है",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "hi",
+   "text": "सही नहीं है",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "hi",
+   "text": "galat hai",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "hi",
+   "text": "nahi",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "hi",
+   "text": "kam hai",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "hi",
+   "text": "jyada hai",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "hi",
+   "text": "zyada hai",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "hi",
+   "text": "sahi nahi hai",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "hi",
+   "text": "problem hai",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "hi",
+   "text": "फोन करो",
+   "source": "transcribed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "hi",
+   "text": "बाद में देखता हूँ",
+   "source": "transcribed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "hi",
+   "text": "कौन",
+   "source": "transcribed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "hi",
+   "text": "ठीक है पर 1 ग्राम कम",
+   "source": "transcribed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "hi",
+   "text": "call karo",
+   "source": "typed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "hi",
+   "text": "kal dekhenge",
+   "source": "typed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "hi",
+   "text": "kya hai ye",
+   "source": "typed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "hi",
+   "text": "शिकायत है",
+   "source": "transcribed",
+   "expected": "complaint"
+  },
+  {
+   "lang": "hi",
+   "text": "shikayat karni hai",
+   "source": "typed",
+   "expected": "complaint"
+  },
+  {
+   "lang": "hi",
+   "text": "बंद करो",
+   "source": "transcribed",
+   "expected": "stop"
+  },
+  {
+   "lang": "bn",
+   "text": "ঠিক আছে",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "bn",
+   "text": "হ্যাঁ",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "bn",
+   "text": "হ্যাঁ ঠিক",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "bn",
+   "text": "ঠিকাছে",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "bn",
+   "text": "ওকে",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "bn",
+   "text": "সঠিক",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "bn",
+   "text": "হাঁ ঠিক আছে",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "bn",
+   "text": "thik ache",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "bn",
+   "text": "thik ase",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "bn",
+   "text": "ha thik",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "bn",
+   "text": "hya",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "bn",
+   "text": "accha thik ache",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "bn",
+   "text": "ok dada",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "bn",
+   "text": "ভুল",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "bn",
+   "text": "ভুল আছে",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "bn",
+   "text": "ঠিক নেই",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "bn",
+   "text": "ওজন কম",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "bn",
+   "text": "সমস্যা আছে",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "bn",
+   "text": "বেশি হয়ে গেছে",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "bn",
+   "text": "bhul",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "bn",
+   "text": "thik nei",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "bn",
+   "text": "kom ache",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "bn",
+   "text": "beshi",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "bn",
+   "text": "na",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "bn",
+   "text": "somossa ache",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "bn",
+   "text": "kom",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "bn",
+   "text": "ফোন করো",
+   "source": "transcribed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "bn",
+   "text": "পরে দেখব",
+   "source": "transcribed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "bn",
+   "text": "কে",
+   "source": "transcribed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "bn",
+   "text": "ঠিক আছে কিন্তু 1 গ্রাম কম",
+   "source": "transcribed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "bn",
+   "text": "call koro",
+   "source": "typed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "bn",
+   "text": "kal dekhbo",
+   "source": "typed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "bn",
+   "text": "ki eta",
+   "source": "typed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "bn",
+   "text": "অভিযোগ আছে",
+   "source": "transcribed",
+   "expected": "complaint"
+  },
+  {
+   "lang": "bn",
+   "text": "nalish",
+   "source": "typed",
+   "expected": "complaint"
+  },
+  {
+   "lang": "bn",
+   "text": "বন্ধ করো",
+   "source": "transcribed",
+   "expected": "stop"
+  },
+  {
+   "lang": "ta",
+   "text": "சரி",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ta",
+   "text": "சரிதான்",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ta",
+   "text": "ஆம்",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ta",
+   "text": "ஆமா சரி",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ta",
+   "text": "சரியா இருக்கு",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ta",
+   "text": "ஓகே",
+   "source": "transcribed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ta",
+   "text": "sari",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ta",
+   "text": "seri",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ta",
+   "text": "sari thaan",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ta",
+   "text": "ok anna",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ta",
+   "text": "correct dhan",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ta",
+   "text": "aamaa",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ta",
+   "text": "sariyaa irukku",
+   "source": "typed",
+   "expected": "ok"
+  },
+  {
+   "lang": "ta",
+   "text": "தவறு",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "ta",
+   "text": "தப்பு",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "ta",
+   "text": "இல்லை",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "ta",
+   "text": "எடை குறைவு",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "ta",
+   "text": "சரி இல்லை",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "ta",
+   "text": "தப்பா இருக்கு",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "ta",
+   "text": "பிரச்சனை இருக்கு",
+   "source": "transcribed",
+   "expected": "problem"
+  },
+  {
+   "lang": "ta",
+   "text": "thappu",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "ta",
+   "text": "kammi",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "ta",
+   "text": "kuraivu",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "ta",
+   "text": "athigam",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "ta",
+   "text": "illai",
+   "source": "typed",
+   "expected": "problem"
+  },
+  {
+   "lang": "ta",
+   "text": "போன் பண்ணுங்க",
+   "source": "transcribed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "ta",
+   "text": "நாளைக்கு பார்க்கிறேன்",
+   "source": "transcribed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "ta",
+   "text": "யாரு",
+   "source": "transcribed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "ta",
+   "text": "சரி ஆனா 1 கிராம் குறைவு",
+   "source": "transcribed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "ta",
+   "text": "call pannunga",
+   "source": "typed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "ta",
+   "text": "appuram paakren",
+   "source": "typed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "ta",
+   "text": "சரியா?",
+   "source": "transcribed",
+   "expected": "unclear"
+  },
+  {
+   "lang": "ta",
+   "text": "புகார் இருக்கு",
+   "source": "transcribed",
+   "expected": "complaint"
+  },
+  {
+   "lang": "ta",
+   "text": "pugar",
+   "source": "typed",
+   "expected": "complaint"
+  },
+  {
+   "lang": "ta",
+   "text": "நிறுத்து",
+   "source": "transcribed",
+   "expected": "stop"
+  }
+ ]
+}

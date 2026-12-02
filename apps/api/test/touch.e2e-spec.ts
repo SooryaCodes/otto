@@ -26,7 +26,7 @@ describe('touch, stones and metals (e2e)', () => {
   };
   const ok = (weighingId: string, decision: 'ok' | 'problem' = 'ok') => http.post('/v1/demo/simulate-reply').send({ weighingId, decision }).expect(201);
   const party = async (name: string, terms: Record<string, unknown> = {}) =>
-    (await http.post('/v1/parties').set(auth).send({ name, type: 'karigar', language: 'en', whatsapp: `+9110000000${String(60 + seq).slice(-2)}`, terms }).expect(201)).body as { id: string };
+    (await http.post('/v1/parties').set(auth).send({ name, type: 'karigar', language: 'en', whatsapp: `+9110000000${String(60 + seq).slice(-2)}`, terms, noticeShown: { channel: 'in_person' } }).expect(201)).body as { id: string };
   const lot = async (body: Record<string, unknown>) => (await http.post('/v1/lots').set(auth).send({ item: 'Test piece', purityPpt: 916, ...body }).expect(201)).body as { id: string; agreedWastageBp: number; touch: string };
 
   beforeAll(async () => {
