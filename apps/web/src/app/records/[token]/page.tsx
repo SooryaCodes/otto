@@ -17,7 +17,7 @@ export default async function RecordPage({ params }: PageProps<"/records/[token]
     <main className="mx-auto w-full max-w-2xl px-5 pb-16">
       <div className="flex h-16 items-center justify-between gap-3">
         <Logo />
-        <Simulated>Simulated lender connection</Simulated>
+        <Simulated>Sample: no bank is connected yet</Simulated>
       </div>
 
       {!res.ok ? (

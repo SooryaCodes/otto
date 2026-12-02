@@ -39,7 +39,7 @@
       "link": "Web link",
       "bench": "Bench tablet",
       "owner": "Owner",
-      "simulated": "Simulated reply"
+      "simulated": "Sample reply"
     }
   },
   "account": {
@@ -282,6 +282,10 @@
     },
     "owner": {
       "goldWith": "Pure gold with him",
+      "givenPure": "Given, pure",
+      "backPure": "Back, pure",
+      "showNumber": "Show",
+      "hideNumber": "Hide",
       "settlement": "Settlement now",
       "settlementHint": "Labour on confirmed returns, less money he signed for.",
       "noLabour": "No confirmed returns to settle yet.",
@@ -335,7 +339,7 @@
     "lot": "Where this gold is and whether it is on time. Each weighing has its photo and who said OK.",
     "approvals": "Otto AI drafted these. Nothing is sent or changed until you tap Approve.",
     "hallmarking": "Trips to hallmarking centres. Otto measures each centre's real time from these and plans with it.",
-    "demo": "This is the sample workshop. Names and numbers are placeholders."
+    "demo": "This is the sample workshop. The names and numbers are made up. Here you can answer as a karigar would."
   },
   "papers": {
     "nav": "Papers",
@@ -463,7 +467,7 @@
       "NO_WEIGHT": "Add each piece's net weight from the receipt first.",
       "BACK_EXCEEDS_SENT": "More came back than was sent. Weigh again.",
       "BAD_AMOUNT": "Type the amount in rupees, like 11250.",
-      "PDF_NEEDS_API": "PDFs come from the Otto API. In sample mode, see the sample files."
+      "PDF_NEEDS_API": "The sample workshop does not make PDFs. Open the sample files instead."
     }
   },
   "art": {

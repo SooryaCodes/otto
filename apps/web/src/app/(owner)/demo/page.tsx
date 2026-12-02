@@ -46,7 +46,7 @@ export default async function DemoPage({ searchParams }: PageProps<"/demo">) {
       <header className="flex flex-wrap items-end justify-between gap-6">
         <div>
           <h1 className="title">Sample workshop</h1>
-          <p className="mt-2 text-ink-2">Placeholder names and numbers. Karigar replies are simulated here.</p>
+          <p className="mt-2 text-ink-2">Made-up names and numbers. Here you answer as the karigar would.</p>
         </div>
         <Button asChild>
           <Link href="/board">
@@ -58,7 +58,8 @@ export default async function DemoPage({ searchParams }: PageProps<"/demo">) {
       {reset ? <p className="text-good">The sample workshop is back to its start.</p> : null}
       {typeof error === "string" ? <p className="text-bad">That did not work ({error}). Try again.</p> : null}
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      {/* One column: the replies to make, then the other sides to look at. Two cards side by side left a hole under the shorter one. */}
+      <div className="space-y-6">
         <section aria-labelledby="simulate" className="rounded-[20px] bg-surface p-2 sm:p-3">
           <div className="flex items-center justify-between gap-3 px-3 pt-3 pb-2">
             <h2 id="simulate" className="text-lg font-semibold">
@@ -77,7 +78,7 @@ export default async function DemoPage({ searchParams }: PageProps<"/demo">) {
                     <p className="font-semibold">
                       <Grams value={w.weight} />
                     </p>
-                    <p className="truncate text-sm text-ink-2">
+                    <p className="text-sm text-ink-2">
                       {w.party.name} · {directionLabel[w.direction]}, {kindLabel[w.kind].toLowerCase()} · {w.lot.item}
                     </p>
                   </div>
@@ -100,7 +101,7 @@ export default async function DemoPage({ searchParams }: PageProps<"/demo">) {
           <h2 id="views" className="px-3 pt-3 pb-2 text-lg font-semibold">
             See it as
           </h2>
-          <ul>
+          <ul className="grid sm:grid-cols-2">
             {views.map(({ href, label, icon: Icon }) => (
               <li key={label}>
                 <Link href={href} className="flex min-h-14 items-center gap-3 rounded-[14px] px-3 py-2 transition-colors hover:bg-surface-2">
@@ -112,7 +113,7 @@ export default async function DemoPage({ searchParams }: PageProps<"/demo">) {
             ))}
           </ul>
           <form action={resetDemo} className="px-3 pt-2 pb-2">
-            <button className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-gold-deep hover:underline hover:underline-offset-4">
+            <button className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-gold-deep hover:underline hover:underline-offset-4">
               <RotateCcw className="size-3.5" /> Start over
             </button>
           </form>
@@ -126,7 +127,7 @@ function StartDemo({ error }: { error?: string }) {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center py-12 text-center">
       <h1 className="title">Try the sample workshop</h1>
-      <p className="mt-3 text-ink-2">Placeholder karigars, lots and weighings. You open it as its owner.</p>
+      <p className="mt-3 text-ink-2">Made-up karigars, lots and weighings. You open it as its owner.</p>
       {error ? <p className="mt-4 text-bad">The sample workshop is not available right now ({error}).</p> : null}
       <form action={startDemo} className="mt-8 w-full sm:w-auto">
         <Button type="submit" size="lg" className="w-full sm:w-auto">

@@ -13,7 +13,7 @@ export function GET(request: NextRequest) {
   <text x="30" y="130" font-family="ui-sans-serif, system-ui, sans-serif" font-size="16" fill="#5F574D">Gold (Au)</text>
   <text x="270" y="130" text-anchor="end" font-family="ui-sans-serif, system-ui, sans-serif" font-size="26" font-weight="700" fill="#1C140B">${touch}</text>
   <text x="30" y="180" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" fill="#5F574D">Method: XRF, surface</text>
-  <text x="16" y="386" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#7A5A16">Sample slip · Simulated</text>
+  <text x="16" y="386" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#7A5A16">Sample slip</text>
 </svg>`;
   return new Response(svg, {
     headers: { "content-type": "image/svg+xml; charset=utf-8", "cache-control": "public, max-age=86400" },

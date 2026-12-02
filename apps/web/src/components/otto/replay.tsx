@@ -64,7 +64,7 @@ function str(v: unknown): string | null {
   return typeof v === "string" || typeof v === "number" ? String(v) : null;
 }
 
-const VIA: Record<string, string> = { whatsapp: "WhatsApp", link: "the web link", bench: "the bench tablet", demo: "a simulated reply", app: "the owner app" };
+const VIA: Record<string, string> = { whatsapp: "WhatsApp", link: "the web link", bench: "the bench tablet", demo: "a sample reply", app: "the owner app" };
 const LANGUAGE: Record<string, string> = { ml: "Malayalam", bn: "Bengali", hi: "Hindi", ta: "Tamil", en: "English" };
 
 /** One plain line per step, from whatever the payload carries. */
