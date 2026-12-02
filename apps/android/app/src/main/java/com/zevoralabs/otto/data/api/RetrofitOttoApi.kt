@@ -120,10 +120,10 @@ class RetrofitOttoApi(
         )
     }
 
-    override suspend fun hallmarkBack(tripId: String, receivedAt: String?, receiptJpeg: ByteArray?): HallmarkTrip = call {
+    override suspend fun hallmarkBack(tripId: String, receivedAt: String?, receiptJpeg: ByteArray?, weight: String?): HallmarkTrip = call {
         service.hallmarkBack(
             tripId,
-            HallmarkMultipart.dataPart(HallmarkReceived.serializer(), HallmarkReceived(receivedAt), json),
+            HallmarkMultipart.dataPart(HallmarkReceived.serializer(), HallmarkReceived(receivedAt, weight), json),
             receiptJpeg?.let { HallmarkMultipart.photoPart(it) },
         )
     }

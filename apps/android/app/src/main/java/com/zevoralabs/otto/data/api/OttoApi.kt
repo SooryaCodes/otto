@@ -96,7 +96,7 @@ interface OttoApi {
     suspend fun sendToHallmarking(trip: NewHallmarkTrip, receiptJpeg: ByteArray? = null): HallmarkTrip
 
     /** Multipart POST /hallmarking/trips/:id/received with an optional photo of the centre's receipt. */
-    suspend fun hallmarkBack(tripId: String, receivedAt: String? = null, receiptJpeg: ByteArray? = null): HallmarkTrip
+    suspend fun hallmarkBack(tripId: String, receivedAt: String? = null, receiptJpeg: ByteArray? = null, weight: String? = null): HallmarkTrip
 
     /** GET /hallmarking/centres: measured turnaround per centre, and what the Planner uses. */
     suspend fun hallmarkCentres(): HallmarkCentres

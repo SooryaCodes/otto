@@ -392,4 +392,9 @@
     <string name="huid_status_sold">விற்கப்பட்டது</string>
     <string name="huid_status_melted">உருக்கப்பட்டது</string>
     <string name="huid_status_returned">திரும்பி வந்தது</string>
+    <!-- Hallmarking trips carry grams: sent, back and what the centre kept (draft). -->
+    <string name="hallmark_weight">அனுப்பிய எடை (g)</string>
+    <string name="hallmark_weight_back">திரும்பிய எடை (g)</string>
+    <string name="hallmark_grams_sent">%1$s g அனுப்பப்பட்டது</string>
+    <string name="hallmark_grams_back">%1$s g திரும்பியது, மையம் %2$s g வைத்துக்கொண்டது</string>
 </resources>
