@@ -185,7 +185,7 @@
     <string name="server_dialog_title">Server</string>
     <string name="settings_demo_reading">Demo display text (used when the camera reads nothing)</string>
     <string name="settings_developer">Developer</string>
-    <string name="settings_fake_api">Use sample data (fake API)</string>
+    <string name="settings_fake_api">Use sample data</string>
     <string name="settings_fake_result">Sample checker result</string>
     <string name="settings_language">Language</string>
     <string name="settings_name_invalid">Enter 2 to 80 characters</string>
@@ -215,7 +215,7 @@
     <string name="signin_button">Sign in</string>
     <string name="signin_demo">Use the sample workshop</string>
     <string name="signin_error">Could not sign in. %1$s</string>
-    <string name="signin_fake_note">Sample data (fake API). Any phone number and password work.</string>
+    <string name="signin_fake_note">A sample workshop on this phone. Any number and password work.</string>
     <string name="signin_password">Password</string>
     <string name="signin_phone">Phone</string>
     <string name="signin_server_hint">Long-press the logo to change the server.</string>

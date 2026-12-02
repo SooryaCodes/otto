@@ -50,10 +50,9 @@ fun EwayWarningStage(result: EwayResult, onSaveAnyway: () -> Unit, onCancel: () 
                 result.partA.fields.forEach { f ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
                         Text("${f.code} ${f.label}", style = OttoType.Note, modifier = Modifier.weight(1f))
-                        Text(
-                            if (f.toFill) stringResource(R.string.eway_fill_in) else f.value,
-                            style = OttoType.Body.copy(color = if (f.toFill) OttoColors.Watch else OttoColors.Ink),
-                        )
+                        // "Fill in" is a status: a watch dot and the word in ink (watch-coloured text was too faint).
+                        if (f.toFill) StatusDot(OttoColors.Watch, stringResource(R.string.eway_fill_in))
+                        else Text(f.value, style = OttoType.Body)
                     }
                 }
                 Text(stringResource(R.string.eway_part_a_note), style = OttoType.Note, modifier = Modifier.padding(top = 8.dp))

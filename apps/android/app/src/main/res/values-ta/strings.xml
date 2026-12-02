@@ -179,7 +179,7 @@
     <string name="server_dialog_title">சர்வர்</string>
     <string name="settings_demo_reading">டெமோ திரை உரை (கேமரா எதையும் படிக்காதபோது)</string>
     <string name="settings_developer">டெவலப்பர்</string>
-    <string name="settings_fake_api">மாதிரித் தரவைப் பயன்படுத்து (போலி API)</string>
+    <string name="settings_fake_api">மாதிரித் தரவைப் பயன்படுத்து</string>
     <string name="settings_fake_result">மாதிரிச் சரிபார்ப்பு முடிவு</string>
     <string name="settings_language">மொழி</string>
     <string name="settings_name_invalid">2 முதல் 80 எழுத்துகள் இடவும்</string>
@@ -209,7 +209,7 @@
     <string name="signin_button">உள்நுழை</string>
     <string name="signin_demo">மாதிரிப் பட்டறையைப் பயன்படுத்து</string>
     <string name="signin_error">உள்நுழைய முடியவில்லை. %1$s</string>
-    <string name="signin_fake_note">மாதிரித் தரவு (போலி API). எந்த போன் எண்ணும் கடவுச்சொல்லும் போதும்.</string>
+    <string name="signin_fake_note">இந்த போனில் ஒரு மாதிரிப் பட்டறை. எந்த எண்ணும் கடவுச்சொல்லும் போதும்.</string>
     <string name="signin_password">கடவுச்சொல்</string>
     <string name="signin_phone">போன்</string>
     <string name="signin_server_hint">சர்வரை மாற்ற லோகோவை அழுத்திப் பிடிக்கவும்.</string>

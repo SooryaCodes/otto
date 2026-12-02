@@ -179,7 +179,7 @@
     <string name="server_dialog_title">സെർവർ</string>
     <string name="settings_demo_reading">ഡെമോ ഡിസ്പ്ലേ ടെക്സ്റ്റ് (ക്യാമറ ഒന്നും വായിക്കാത്തപ്പോൾ)</string>
     <string name="settings_developer">ഡെവലപ്പർ</string>
-    <string name="settings_fake_api">സാമ്പിൾ ഡാറ്റ ഉപയോഗിക്കുക (ഫേക്ക് API)</string>
+    <string name="settings_fake_api">സാമ്പിൾ ഡാറ്റ ഉപയോഗിക്കുക</string>
     <string name="settings_fake_result">സാമ്പിൾ ചെക്കർ ഫലം</string>
     <string name="settings_language">ഭാഷ</string>
     <string name="settings_name_invalid">2 മുതൽ 80 വരെ അക്ഷരങ്ങൾ നൽകുക</string>
@@ -209,7 +209,7 @@
     <string name="signin_button">സൈൻ ഇൻ</string>
     <string name="signin_demo">സാമ്പിൾ പണിശാല ഉപയോഗിക്കുക</string>
     <string name="signin_error">സൈൻ ഇൻ ചെയ്യാനായില്ല. %1$s</string>
-    <string name="signin_fake_note">സാമ്പിൾ ഡാറ്റ (ഫേക്ക് API). ഏത് ഫോൺ നമ്പറും പാസ്‌വേഡും മതി.</string>
+    <string name="signin_fake_note">ഈ ഫോണിൽ ഒരു സാമ്പിൾ പണിശാല. ഏത് നമ്പറും പാസ്‌വേഡും മതി.</string>
     <string name="signin_password">പാസ്‌വേഡ്</string>
     <string name="signin_phone">ഫോൺ</string>
     <string name="signin_server_hint">സെർവർ മാറ്റാൻ ലോഗോയിൽ അമർത്തിപ്പിടിക്കുക.</string>

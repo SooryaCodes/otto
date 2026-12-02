@@ -179,7 +179,7 @@
     <string name="server_dialog_title">সার্ভার</string>
     <string name="settings_demo_reading">ডেমো ডিসপ্লে লেখা (ক্যামেরা কিছু না পড়লে)</string>
     <string name="settings_developer">ডেভেলপার</string>
-    <string name="settings_fake_api">নমুনা ডেটা ব্যবহার করুন (ফেক API)</string>
+    <string name="settings_fake_api">নমুনা ডেটা ব্যবহার করুন</string>
     <string name="settings_fake_result">নমুনা চেকারের ফল</string>
     <string name="settings_language">ভাষা</string>
     <string name="settings_name_invalid">2 থেকে 80 অক্ষর লিখুন</string>
@@ -209,7 +209,7 @@
     <string name="signin_button">সাইন ইন</string>
     <string name="signin_demo">নমুনা কারখানা ব্যবহার করুন</string>
     <string name="signin_error">সাইন ইন হয়নি। %1$s</string>
-    <string name="signin_fake_note">নমুনা ডেটা (ফেক API)। যেকোনো ফোন নম্বর ও পাসওয়ার্ড চলবে।</string>
+    <string name="signin_fake_note">এই ফোনে একটি নমুনা কারখানা। যেকোনো নম্বর ও পাসওয়ার্ড চলবে।</string>
     <string name="signin_password">পাসওয়ার্ড</string>
     <string name="signin_phone">ফোন</string>
     <string name="signin_server_hint">সার্ভার বদলাতে লোগো চেপে ধরে রাখুন।</string>
