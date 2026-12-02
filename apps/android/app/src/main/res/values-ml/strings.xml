@@ -449,4 +449,9 @@
     <string name="event_document_created">രേഖ തയ്യാറാക്കി</string>
     <string name="event_agent_drafted">Otto AI തയ്യാറാക്കി</string>
     <string name="event_agent_approved">നിങ്ങൾ അംഗീകരിച്ചു</string>
+    <!-- Hallmarking trips carry grams: sent, back and what the centre kept (draft). -->
+    <string name="hallmark_weight">അയച്ച തൂക്കം (g)</string>
+    <string name="hallmark_weight_back">തിരിച്ചുവന്ന തൂക്കം (g)</string>
+    <string name="hallmark_grams_sent">%1$s g അയച്ചു</string>
+    <string name="hallmark_grams_back">%1$s g തിരിച്ചുവന്നു, സെന്റർ %2$s g എടുത്തു</string>
 </resources>

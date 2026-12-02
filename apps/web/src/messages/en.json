@@ -443,8 +443,8 @@
       "billMade": "Sale bill {number} made: {total}"
     },
     "trip": {
-      "title": "Weight at hallmarking",
-      "send": "Record weight sent",
+      "title": "Hallmarking",
+      "send": "Send for hallmarking",
       "pieces": "Pieces",
       "sent": "Sent {weight} g on {date}",
       "atCentre": "At the centre",
@@ -463,7 +463,36 @@
       "NO_WEIGHT": "Add each piece's net weight from the receipt first.",
       "BACK_EXCEEDS_SENT": "More came back than was sent. Weigh again.",
       "BAD_AMOUNT": "Type the amount in rupees, like 11250.",
-      "PDF_NEEDS_API": "PDFs come from the Otto API. In sample mode, see the sample files."
+      "PDF_NEEDS_API": "PDFs come from the Otto API. In sample mode, see the sample files.",
+      "WEIGHT_BACK_NEEDED": "Weigh what came back from the centre.",
+      "ALREADY_BACK": "That trip is already marked as back.",
+      "BACK_BEFORE_SENT": "It cannot come back before it was sent.",
+      "IN_THE_FUTURE": "That time is in the future.",
+      "BAD_DATA": "Name the centre, and give the lot or the number of pieces. Loose pieces with a weight need a purity."
+    },
+    "tripForm": {
+      "title": "Record a trip",
+      "centre": "Centre",
+      "centrePlaceholder": "Hallmarking centre",
+      "lot": "Lot",
+      "noLot": "Pieces only, no lot",
+      "pieces": "Pieces",
+      "piecesPlaceholder": "If not the whole lot",
+      "weight": "Weight sent (g)",
+      "weightHint": "With a weight the trip counts as gold at the centre until it is weighed back. Otto checks Kerala's e-way limit before it saves.",
+      "purity": "Purity, for pieces with no lot",
+      "fromLot": "From the lot",
+      "sentAt": "Sent (leave empty for now)",
+      "photo": "Photo of the centre's receipt",
+      "save": "Record trip",
+      "photoAgain": "Add the receipt photo again, then save.",
+      "back": "Back from hallmarking",
+      "receivedAt": "Came back (leave empty for now)",
+      "weightBack": "Weight back (g)",
+      "markBack": "Mark as back",
+      "sentLine": "{weight} g sent",
+      "backLine": "{weight} g back, the centre kept {kept} g",
+      "none": "Not sent for hallmarking yet."
     }
   },
   "art": {

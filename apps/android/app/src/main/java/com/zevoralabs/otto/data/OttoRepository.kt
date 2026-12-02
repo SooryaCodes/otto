@@ -234,12 +234,12 @@ class OttoRepository(
 
     suspend fun hallmarkCentres(): Loaded<HallmarkCentres> = cached("centres", HallmarkCentres.serializer()) { api().hallmarkCentres() }
 
-    suspend fun sendToHallmarking(lotId: String, centre: String, pieces: Int?, receiptJpeg: ByteArray?): HallmarkTrip = withContext(Dispatchers.IO) {
-        api().sendToHallmarking(NewHallmarkTrip(centre = centre.trim(), lotId = lotId, pieces = pieces), receiptJpeg)
+    suspend fun sendToHallmarking(lotId: String, centre: String, pieces: Int?, receiptJpeg: ByteArray?, weight: String? = null): HallmarkTrip = withContext(Dispatchers.IO) {
+        api().sendToHallmarking(NewHallmarkTrip(centre = centre.trim(), lotId = lotId, pieces = pieces, weight = weight), receiptJpeg)
     }
 
-    suspend fun hallmarkBack(tripId: String, receiptJpeg: ByteArray?): HallmarkTrip = withContext(Dispatchers.IO) {
-        api().hallmarkBack(tripId, receivedAt = null, receiptJpeg = receiptJpeg)
+    suspend fun hallmarkBack(tripId: String, receiptJpeg: ByteArray?, weight: String? = null): HallmarkTrip = withContext(Dispatchers.IO) {
+        api().hallmarkBack(tripId, receivedAt = null, receiptJpeg = receiptJpeg, weight = weight)
     }
 
     // Money given: advances and part payments he signs for

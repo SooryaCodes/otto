@@ -449,4 +449,9 @@
     <string name="event_document_created">কাগজ তৈরি হলো</string>
     <string name="event_agent_drafted">Otto AI খসড়া করেছে</string>
     <string name="event_agent_approved">আপনি অনুমোদন দিলেন</string>
+    <!-- Hallmarking trips carry grams: sent, back and what the centre kept (draft). -->
+    <string name="hallmark_weight">পাঠানো ওজন (g)</string>
+    <string name="hallmark_weight_back">ফেরত আসা ওজন (g)</string>
+    <string name="hallmark_grams_sent">%1$s g পাঠানো</string>
+    <string name="hallmark_grams_back">%1$s g ফেরত, সেন্টার %2$s g রেখেছে</string>
 </resources>

@@ -449,4 +449,9 @@
     <string name="event_document_created">ஆவணம் தயாரானது</string>
     <string name="event_agent_drafted">Otto AI வரைவு செய்தது</string>
     <string name="event_agent_approved">நீங்கள் ஒப்புதல் தந்தீர்கள்</string>
+    <!-- Hallmarking trips carry grams: sent, back and what the centre kept (draft). -->
+    <string name="hallmark_weight">அனுப்பிய எடை (g)</string>
+    <string name="hallmark_weight_back">திரும்பிய எடை (g)</string>
+    <string name="hallmark_grams_sent">%1$s g அனுப்பப்பட்டது</string>
+    <string name="hallmark_grams_back">%1$s g திரும்பியது, மையம் %2$s g வைத்துக்கொண்டது</string>
 </resources>

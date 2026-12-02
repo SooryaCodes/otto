@@ -1,6 +1,6 @@
 /**
  * Fixtures mode (OTTO_FAKE_API=1) for the papers endpoints: the owner's rate, HUIDs from a
- * hallmarking receipt, hallmarking trips, the e-way check and the files for a CA.
+ * hallmarking receipt, the e-way check and the files for a CA. Trips are the Planner's fixtures.
  *
  * Like fixtures.ts it plays the API's part, so it uses @otto/domain for every sum. Every code,
  * name and number is a placeholder. PDFs come only from the running API.
@@ -36,7 +36,8 @@ import {
 } from "@otto/domain";
 import { ApiError } from "./client";
 import { papersFixtureView } from "./fixtures";
-import type { DownloadFile, EwayRequest, EwayResult, Huid, HuidStatus, PaperSettings, PapersApi, SaleBillResult, Trip } from "./papers";
+import { plannerTripsWithGrams } from "./fixtures-planner";
+import type { DownloadFile, EwayRequest, EwayResult, Huid, HuidStatus, PaperSettings, PapersApi, SaleBillResult } from "./papers";
 
 const TODAY = "2026-11-30";
 const CENTRE = "Sample Hallmarking Centre";
@@ -47,7 +48,6 @@ interface PapersStore {
   silver: number | null;
   rateDate: string | null;
   huids: Huid[];
-  trips: Trip[];
   bills: { number: string; date: string; buyer: string; plan: ReturnType<typeof saleBillPlan> }[];
   n: number;
 }
@@ -58,7 +58,7 @@ function seed(): PapersStore {
     huid: code,
     lotId: "lot-12",
     lotRef: "L-0012",
-    tripId: "trip-1",
+    tripId: "hmt-3",
     metal: "gold",
     purityPpt: 916,
     purity: purityMark("gold", 916),
@@ -79,10 +79,6 @@ function seed(): PapersStore {
     silver: 15_000,
     rateDate: TODAY,
     huids: [huid("h-1", "A1B2C3", "15.360"), huid("h-2", "D4E5F6", "15.370"), huid("h-3", "G7H8J9", "15.380"), huid("h-4", "K1L2M3", "15.360", "sold")],
-    trips: [
-      { id: "trip-1", lotId: "lot-12", lotRef: "L-0012", centre: CENTRE, metal: "gold", purity: purityMark("gold", 916), pieces: 4, sent: "61.470", sentOn: "2026-11-19", back: "61.470", backOn: "2026-11-20", kept: "0.000", status: "back" },
-      { id: "trip-2", lotId: "lot-26", lotRef: "L-0026", centre: CENTRE, metal: "gold", purity: purityMark("gold", 916), pieces: 1, sent: "45.400", sentOn: "2026-11-30", back: null, backOn: null, kept: null, status: "sent" },
-    ],
     bills: [],
     n: 0,
   };
@@ -192,13 +188,13 @@ function movements(): StockMovement[] {
     const last = lockedWeighings.filter((w) => w.lotId === lot.id).map((w) => w.createdAt.slice(0, 10)).sort().at(-1) ?? TODAY;
     out.push({ on: last, metal: lot.metal, kind: "making_loss", weightMg: loss.lossMg, fineMg: loss.lossFineMg, purityPpt: lot.purityPpt, partyId: lot.karigarId });
   }
-  for (const t of ps().trips) {
-    const sent = parseWeight(t.sent);
-    out.push({ on: t.sentOn, metal: t.metal, kind: "hallmark_out", weightMg: sent, fineMg: fineFromTouch(sent, 9160), purityPpt: 916, centre: t.centre });
-    if (t.back && t.backOn) {
-      const back = parseWeight(t.back);
-      out.push({ on: t.backOn, metal: t.metal, kind: "hallmark_back", weightMg: back, fineMg: fineFromTouch(back, 9160), purityPpt: 916, centre: t.centre });
-      if (sent !== back) out.push({ on: t.backOn, metal: t.metal, kind: "hallmark_loss", weightMg: sent - back, purityPpt: 916, centre: t.centre });
+  // Hallmarking trips with grams: the Planner's trip record (one record carries times and grams).
+  for (const t of plannerTripsWithGrams()) {
+    const base = { metal: t.metal, purityPpt: t.purityPpt, centre: t.centre };
+    out.push({ ...base, on: t.sentAt.slice(0, 10), kind: "hallmark_out", weightMg: t.sentMg, fineMg: fineFromTouch(t.sentMg, t.purityPpt * 10) });
+    if (t.receivedAt && t.backMg != null) {
+      out.push({ ...base, on: t.receivedAt.slice(0, 10), kind: "hallmark_back", weightMg: t.backMg, fineMg: fineFromTouch(t.backMg, t.purityPpt * 10) });
+      if (t.sentMg !== t.backMg) out.push({ ...base, on: t.receivedAt.slice(0, 10), kind: "hallmark_loss", weightMg: t.sentMg - t.backMg });
     }
   }
   return out;
@@ -344,29 +340,6 @@ export function createFakePapersApi(): PapersApi {
         h.next = [...nextHuidStatuses("sold")];
       }
       return { id: `doc-${number}`, number, total: plan.invoiceTotal, totalText: formatRupees(plan.invoiceTotal), url: "", huids: picked.map((h) => h.huid) };
-    },
-    async listTrips() {
-      return ps().trips;
-    },
-    async sendTrip(body) {
-      const view = papersFixtureView();
-      const lot = view.lots.find((l) => l.id === body.lotId);
-      if (!lot) throw new ApiError(404, "NOT_FOUND", "Lot not found");
-      const s = ps();
-      s.n += 1;
-      const trip: Trip = { id: `trip-new-${s.n}`, lotId: lot.id, lotRef: lot.ref, centre: body.centre, metal: lot.metal, purity: purityMark(lot.metal, lot.purityPpt), pieces: body.pieces, sent: body.weight, sentOn: TODAY, back: null, backOn: null, kept: null, status: "sent" };
-      s.trips.unshift(trip);
-      return { ...trip, eway: check({ purpose: "hallmarking", items: [{ lotId: lot.id, weight: body.weight }] }) };
-    },
-    async tripBack(id, body) {
-      const t = ps().trips.find((x) => x.id === id);
-      if (!t) throw new ApiError(404, "NOT_FOUND", "Hallmarking trip not found");
-      if (t.status !== "sent") throw new ApiError(400, "TRIP_CLOSED", "These pieces are already back");
-      const sent = parseWeight(t.sent);
-      const back = parseWeight(body.weight);
-      if (back > sent) throw new ApiError(400, "BACK_EXCEEDS_SENT", "More came back than was sent. Weigh again.");
-      Object.assign(t, { status: "back", back: body.weight, backOn: TODAY, kept: formatWeight(sent - back) });
-      return t;
     },
     async holdings(q) {
       const { record, names } = holdings(q);

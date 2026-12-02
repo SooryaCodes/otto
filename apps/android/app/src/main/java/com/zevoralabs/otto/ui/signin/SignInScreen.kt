@@ -137,7 +137,7 @@ fun SignInScreen(onSignedIn: () -> Unit) {
                 style = OttoType.Small,
                 textAlign = TextAlign.Center,
             )
-            if (BuildConfig.DEBUG) {
+            if (BuildConfig.ALLOW_SAMPLE) {
                 TextAction(stringResource(R.string.signin_demo), { vm.signInDemo(onSignedIn) })
             }
         }
@@ -158,7 +158,7 @@ fun ServerDialog(store: SettingsStore, repo: OttoRepository, currentUrl: String,
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OttoField(url, { url = it }, stringResource(R.string.settings_server), keyboardType = KeyboardType.Uri)
-                if (BuildConfig.DEBUG) {
+                if (BuildConfig.ALLOW_SAMPLE) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.settings_fake_api), Modifier.weight(1f))
                         OttoSwitch(fake, { fake = it })

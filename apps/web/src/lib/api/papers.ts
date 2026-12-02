@@ -2,7 +2,7 @@ import { ApiError, apiBaseUrl } from "./client";
 import type { IsoDate, Metal } from "./types";
 
 /**
- * The papers endpoints: the owner's rate, HUIDs, hallmarking trips, the Kerala e-way check and the
+ * The papers endpoints: the owner's rate, HUIDs, the Kerala e-way check and the
  * files for a CA. Kept apart from OttoApi so this feature stays in its own files.
  */
 
@@ -92,23 +92,6 @@ export interface HuidItem {
   weight?: string;
 }
 
-export interface Trip {
-  id: string;
-  lotId: string | null;
-  lotRef: string | null;
-  centre: string;
-  metal: Metal;
-  purity: string;
-  pieces: number;
-  sent: string;
-  sentOn: IsoDate;
-  back: string | null;
-  backOn: IsoDate | null;
-  kept: string | null;
-  status: "sent" | "back";
-  eway?: EwayResult;
-}
-
 export interface SaleBillResult {
   id: string;
   number: string;
@@ -161,9 +144,6 @@ export interface PapersApi {
   addHuids(lotId: string, body: { centre?: string; tripId?: string; items: HuidItem[] }, photo: Blob): Promise<Huid[]>;
   setHuidStatus(id: string, body: { status: HuidStatus; soldTo?: "consumer" | "jeweller"; note?: string }): Promise<Huid>;
   createSaleBill(body: { huidIds: string[]; shopId?: string; hallmarkingPaise?: number }): Promise<SaleBillResult>;
-  listTrips(): Promise<Trip[]>;
-  sendTrip(body: { lotId: string; centre: string; pieces: number; weight: string }): Promise<Trip>;
-  tripBack(id: string, body: { weight: string }): Promise<Trip>;
   holdings(query?: { on?: IsoDate; openingGold?: string; openingSilver?: string }): Promise<HoldingsView>;
   download(req: DownloadRequest): Promise<DownloadFile>;
 }
@@ -228,9 +208,6 @@ export function createHttpPapersApi(options: { token?: string | null; baseUrl?: 
     },
     setHuidStatus: (id, body) => json("POST", `/huids/${enc(id)}/status`, body),
     createSaleBill: (body) => json("POST", "/papers/sale-bills", body),
-    listTrips: () => json("GET", "/papers/hallmarking"),
-    sendTrip: (body) => json("POST", "/papers/hallmarking", body),
-    tripBack: (id, body) => json("POST", `/papers/hallmarking/${enc(id)}/back`, body),
     holdings: (q) => json("GET", `/papers/holdings${query({ on: q?.on, openingGold: q?.openingGold, openingSilver: q?.openingSilver })}`),
     async download(req) {
       let res: Response;
