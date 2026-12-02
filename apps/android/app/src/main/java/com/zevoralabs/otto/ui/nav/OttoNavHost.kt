@@ -26,7 +26,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -148,7 +147,10 @@ fun OttoNavHost(container: AppContainer) {
 
 private fun NavHostController.navigateTab(route: Any) {
     navigate(route) {
-        popUpTo(graph.findStartDestination().id) { saveState = true }
+        // Today is the root once signed in. The graph's start is Sign in when the app opened signed out,
+        // and popping up to that (not on the stack) popped nothing: tabs piled up, Back walked through
+        // every tab ever opened, and tapping Lots could bring back Needs you.
+        popUpTo<HomeRoute> { saveState = true }
         launchSingleTop = true
         restoreState = true
     }
