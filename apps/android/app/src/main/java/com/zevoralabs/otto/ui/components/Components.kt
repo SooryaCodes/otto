@@ -38,6 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -127,12 +129,48 @@ fun OttoCard(modifier: Modifier = Modifier, padding: Boolean = true, content: @C
     )
 }
 
-/** A card's heading with an optional text button on the right. */
+/**
+ * A card's heading with an optional text button on the right. When both do not fit on one line
+ * (long Malayalam or Tamil labels), the action drops under the heading instead of squeezing the
+ * heading into a narrow column that breaks inside words.
+ */
 @Composable
 fun CardHeading(text: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = OttoType.Heading, modifier = Modifier.weight(1f))
-        if (actionLabel != null && onAction != null) TextAction(actionLabel, onAction)
+    if (actionLabel == null || onAction == null) {
+        Text(text, style = OttoType.Heading, modifier = Modifier.fillMaxWidth())
+        return
+    }
+    val gap = 12.dp
+    Layout(
+        content = {
+            Text(text, style = OttoType.Heading)
+            TextAction(actionLabel, onAction)
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val gapPx = gap.roundToPx()
+        val inset = TextActionInset.roundToPx()
+        val (heading, action) = measurables
+        val actionWidth = action.maxIntrinsicWidth(constraints.maxHeight)
+        val headingWidth = heading.maxIntrinsicWidth(constraints.maxHeight)
+        if (headingWidth + gapPx + actionWidth <= width) {
+            val h = heading.measure(Constraints(maxWidth = width - actionWidth - gapPx))
+            val a = action.measure(Constraints(maxWidth = actionWidth))
+            val height = maxOf(h.height, a.height)
+            layout(width, height) {
+                h.placeRelative(0, (height - h.height) / 2)
+                a.placeRelative(width - a.width, (height - a.height) / 2)
+            }
+        } else {
+            val h = heading.measure(Constraints(maxWidth = width))
+            val a = action.measure(Constraints(maxWidth = width + inset))
+            layout(width, h.height + a.height) {
+                h.placeRelative(0, 0)
+                // Pulled back by its own padding so the words line up with the heading.
+                a.placeRelative(-inset, h.height)
+            }
+        }
     }
 }
 
