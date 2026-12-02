@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ApiProblem } from "@/components/otto/api-problem";
+import { LotHallmarking } from "@/components/otto/hallmark-trip";
 import { EvidencePdfLink, LotPapers } from "@/components/otto/lot-papers";
 import { Grams } from "@/components/otto/grams";
 import { Replay } from "@/components/otto/replay";
@@ -10,8 +11,8 @@ import { ScalePhoto } from "@/components/otto/scale-photo";
 import { Simulated } from "@/components/otto/simulated";
 import { Status } from "@/components/otto/status";
 import { WeighingFacts, ownerFactLabels } from "@/components/otto/weighing-facts";
-import { ApiError, type HallmarkTrip, type LotDetail, type Weighing } from "@/lib/api";
-import { formatDate, formatDateTime, formatDay, formatTurnaround, gramsNumber, karat, percentFromBp } from "@/lib/format";
+import { ApiError, type LotDetail, type Weighing } from "@/lib/api";
+import { formatDate, formatDateTime, formatDay, gramsNumber, karat, percentFromBp } from "@/lib/format";
 import { directionLabel, kindLabel, riskLabel, riskTone, statusTone, verdictLabel, verdictTone, viaLabel, weighingStatusLabel } from "@/lib/labels";
 import { load } from "@/lib/load";
 import { orLogin, ownerApi } from "@/lib/session";
@@ -30,6 +31,7 @@ export default async function LotPage({ params, searchParams }: PageProps<"/lots
   const [lot, chain] = res.data;
   // Trips load on their own, so an older API without them still shows the lot.
   const trips = await load(() => api.listHallmarkTrips({ lotId: id }));
+  const sp = await searchParams;
   const note = [
     lot.ref,
     lot.karigar.name,
@@ -113,8 +115,8 @@ export default async function LotPage({ params, searchParams }: PageProps<"/lots
         ) : null}
       </div>
 
-      {trips.ok ? <LotTrips lotId={lot.id} trips={trips.data} /> : null}
-      <LotPapers lot={lot} sp={await searchParams} />
+      {trips.ok ? <LotHallmarking lot={lot} trips={trips.data} sp={sp} /> : null}
+      <LotPapers lot={lot} sp={sp} />
 
       <Replay events={chain.events} server={chain.verify} />
 
@@ -132,39 +134,6 @@ export default async function LotPage({ params, searchParams }: PageProps<"/lots
 
       <EvidencePdfLink lotId={lot.id} />
     </div>
-  );
-}
-
-function LotTrips({ lotId, trips }: { lotId: string; trips: HallmarkTrip[] }) {
-  return (
-    <section aria-labelledby="hallmarking" className="rounded-[20px] bg-surface p-2 sm:p-3">
-      <div className="flex items-center justify-between gap-3 px-3 pt-3 pb-2">
-        <h2 id="hallmarking" className="text-lg font-semibold">
-          Hallmarking
-        </h2>
-        <Link href={`/hallmarking?lot=${encodeURIComponent(lotId)}#record`} className="inline-flex min-h-10 items-center rounded-full px-3 text-sm font-medium text-gold-deep hover:bg-surface-2">
-          Record a trip
-        </Link>
-      </div>
-      {trips.length === 0 ? <p className="px-3 pb-4 text-ink-2">Not sent for hallmarking yet.</p> : null}
-      <ul>
-        {trips.map((t) => (
-          <li key={t.id} className="flex min-h-16 items-center gap-4 rounded-[14px] px-3 py-3">
-            {t.receiptPhotoUrl ? (
-              <a href={t.receiptPhotoUrl} target="_blank" rel="noreferrer" className="shrink-0" aria-label="Open the receipt photo">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={t.receiptPhotoUrl} alt="Receipt photo" className="size-14 rounded-[14px] bg-surface-2 object-cover" />
-              </a>
-            ) : null}
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-medium">{t.centre}</p>
-              <p className="text-sm text-ink-2">Sent {formatDateTime(t.sentAt)}</p>
-            </div>
-            {t.receivedAt ? <p className="num shrink-0 font-semibold">{formatTurnaround(t.turnaroundMinutes)}</p> : <Status tone="watch">At the centre</Status>}
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 

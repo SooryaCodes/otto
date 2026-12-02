@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { parseRupees } from "@otto/domain";
 import { ApiError, getApi, type Decision } from "@/lib/api";
+import { getPapersApi } from "@/lib/api/papers-api";
 import { clearSession, getSessionToken, orLogin, ownerApi, setSessionToken } from "@/lib/session";
 import { DEMO_COOKIE } from "@/lib/demo";
 
@@ -273,33 +274,64 @@ function receiptPhoto(form: FormData): File | null {
   return photo instanceof File && photo.size > 0 ? photo : null;
 }
 
+/** "gold:916" from the purity select, for loose pieces with no lot. */
+function loosePurity(form: FormData): { metal?: "gold" | "silver"; purityPpt?: number } {
+  const m = /^(gold|silver):(\d{3})$/.exec(text(form, "purity"));
+  return m ? { metal: m[1] as "gold" | "silver", purityPpt: Number(m[2]) } : {};
+}
+
+function withQuery(path: string, query: string): string {
+  const [base, hash = ""] = path.split("#");
+  return `${base}${base!.includes("?") ? "&" : "?"}${query}${hash ? `#${hash}` : ""}`;
+}
+
+/**
+ * One hallmarking trip: centre, lot or pieces, the grams sent and the receipt photo. With a weight,
+ * Kerala's e-way limit is checked first; at the limit the form comes back with the warning, and the
+ * trip is saved only when the owner confirms.
+ */
 export async function recordHallmarkTrip(form: FormData): Promise<void> {
   const back = text(form, "back") || "/hallmarking";
   const pieces = Number(text(form, "pieces"));
+  const weight = text(form, "weight");
+  const lotId = text(form, "lotId") || undefined;
   const data = {
     centre: text(form, "centre"),
-    lotId: text(form, "lotId") || undefined,
+    lotId,
     pieces: Number.isInteger(pieces) && pieces > 0 ? pieces : undefined,
     sentAt: istTime(text(form, "sentAt")),
+    ...(weight ? { weight, ...(lotId ? {} : loosePurity(form)) } : {}),
   };
-  const body = new FormData();
-  body.set("data", JSON.stringify(data));
-  const photo = receiptPhoto(form);
-  if (photo) body.set("photo", photo, photo.name || "receipt.jpg");
-  let failed: string | null = null;
+  const token = await getSessionToken();
+  let target: string | null = null;
   try {
-    await getApi(await getSessionToken()).sendHallmarkTrip(body);
+    if (weight && text(form, "confirm") !== "1") {
+      const check = await getPapersApi(token).checkEway({ purpose: "hallmarking", items: [lotId ? { lotId, weight } : { weight, ...loosePurity(form) }] });
+      if (check.warn) {
+        const q = new URLSearchParams({ ewayCheck: check.level, ewayTotal: check.totalText, centre: data.centre, weight, lotId: lotId ?? "", pieces: text(form, "pieces"), purity: text(form, "purity"), sentAt: text(form, "sentAt") });
+        target = withQuery(back.includes("#") ? back : `${back}#record`, q.toString());
+      }
+    }
+    if (!target) {
+      const body = new FormData();
+      body.set("data", JSON.stringify(data));
+      const photo = receiptPhoto(form);
+      if (photo) body.set("photo", photo, photo.name || "receipt.jpg");
+      await getApi(token).sendHallmarkTrip(body);
+      target = back;
+    }
   } catch (error) {
-    failed = errorCode(error);
+    target = withQuery(back, `error=${errorCode(error)}`);
   }
   revalidatePath("/hallmarking");
-  redirect(failed ? `${back}${back.includes("?") ? "&" : "?"}error=${failed}` : back);
+  if (lotId) revalidatePath(`/lots/${lotId}`);
+  redirect(target);
 }
 
 export async function markHallmarkBack(id: string, form: FormData): Promise<void> {
   const back = text(form, "back") || "/hallmarking";
   const body = new FormData();
-  body.set("data", JSON.stringify({ receivedAt: istTime(text(form, "receivedAt")) }));
+  body.set("data", JSON.stringify({ receivedAt: istTime(text(form, "receivedAt")), weight: text(form, "weight") || undefined }));
   const photo = receiptPhoto(form);
   if (photo) body.set("photo", photo, photo.name || "receipt.jpg");
   let failed: string | null = null;
@@ -309,7 +341,8 @@ export async function markHallmarkBack(id: string, form: FormData): Promise<void
     failed = errorCode(error);
   }
   revalidatePath("/hallmarking");
-  redirect(failed ? `${back}${back.includes("?") ? "&" : "?"}error=${failed}` : back);
+  revalidatePath(back.split(/[?#]/)[0]!);
+  redirect(failed ? withQuery(back, `error=${failed}`) : back);
 }
 
 // Owner: money given to a karigar, and his WhatsApp number
