@@ -15,3 +15,6 @@ export * from './trust.js';
 export * from './whatsapp.js';
 export * from './away.js';
 export * from './turnaround.js';
+export * from './huid.js';
+export * from './trade-rules.js';
+export * from './exports.js';

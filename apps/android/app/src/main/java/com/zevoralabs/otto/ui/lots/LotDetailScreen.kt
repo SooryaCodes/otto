@@ -59,6 +59,7 @@ import com.zevoralabs.otto.ui.components.weighingTitle
 import com.zevoralabs.otto.ui.format.Dates
 import com.zevoralabs.otto.ui.format.WeightText
 import com.zevoralabs.otto.ui.nav.LocalContainer
+import com.zevoralabs.otto.ui.papers.LotHuidsCard
 import com.zevoralabs.otto.ui.theme.InstrumentSerif
 import com.zevoralabs.otto.ui.theme.OttoColors
 import com.zevoralabs.otto.ui.theme.OttoType
@@ -104,7 +105,7 @@ class LotDetailViewModel(private val repo: OttoRepository, private val lotId: St
 }
 
 @Composable
-fun LotDetailScreen(lotId: String, onBack: () -> Unit, onWeigh: () -> Unit) {
+fun LotDetailScreen(lotId: String, onBack: () -> Unit, onWeigh: () -> Unit, onAddHuid: () -> Unit = {}) {
     val container = LocalContainer.current
     val vm: LotDetailViewModel = viewModel(key = "lot-$lotId") { LotDetailViewModel(container.repository, lotId) }
     var askClose by remember { mutableStateOf(false) }
@@ -142,6 +143,7 @@ fun LotDetailScreen(lotId: String, onBack: () -> Unit, onWeigh: () -> Unit) {
                     item { WeightsCard(lot, Modifier.padding(horizontal = ScreenPadding)) }
                     item { StepsCard(lot, Modifier.padding(horizontal = ScreenPadding)) }
                     item { HallmarkingCard(lot.id, Modifier.padding(horizontal = ScreenPadding)) }
+                    item { LotHuidsCard(lot.id, onAdd = onAddHuid, Modifier.padding(horizontal = ScreenPadding)) }
                     item { ChainCard(vm.events, Modifier.padding(horizontal = ScreenPadding)) }
                     lot.plan?.let { plan -> item { PlanCard(plan, Modifier.padding(horizontal = ScreenPadding)) } }
                     vm.error?.let { e -> item { Text(e.asString(), style = OttoType.Note.copy(color = OttoColors.Bad), modifier = Modifier.padding(horizontal = ScreenPadding)) } }

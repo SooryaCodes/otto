@@ -37,6 +37,7 @@ import { TrustModule } from './trust/trust.module.js';
 import { AwayModule } from './planner/away.js';
 import { HallmarkingModule } from './planner/hallmarking.js';
 import { TtsModule } from './voice/tts.js';
+import { CompliancePapersModule } from './papers/compliance.module.js';
 
 const env = loadEnv();
 
@@ -88,6 +89,7 @@ const env = loadEnv();
     TtsModule,
     AwayModule,
     HallmarkingModule,
+    CompliancePapersModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ErrorFilter },

@@ -1370,3 +1370,17 @@ function touchAction(): AgentAction {
     createdAt: at("2026-11-30", "10:41"),
   };
 }
+
+// Papers (appended): a read-only view of the sample workshop for fixtures-papers.ts.
+
+/** Lots, people, weighings and the locked ledger of the sample store, for the fake papers API. */
+export function papersFixtureView() {
+  const s = store();
+  return {
+    workshopName: WORKSHOP.name,
+    parties: s.parties,
+    lots: s.lots.map((l) => ({ id: l.id, ref: l.ref, item: l.item, karigarId: l.karigarId, metal: l.metal ?? ("gold" as const), purityPpt: l.purityPpt, status: l.status, touchBp: lotTouchBp(l) })),
+    weighings: s.weighings,
+    locked: lockedFor(s),
+  };
+}

@@ -17,6 +17,7 @@ export type Purpose =
   | 'money_receipt'
   | 'number_change_ask'
   | 'reminder'
+  | 'away_proposed'
   | 'receipt'
   | 'read_back'
   | 'settlement_ready'
@@ -44,6 +45,7 @@ export const TEMPLATES: Record<Purpose, string | null> = {
   money_receipt: 'otto_money_receipt',
   number_change_ask: 'otto_confirm_number',
   reminder: 'otto_confirm_reminder',
+  away_proposed: 'otto_away_dates',
   receipt: 'otto_receipt',
   settlement_ready: 'otto_settlement_ready',
   number_changed: 'otto_number_changed',
@@ -62,13 +64,14 @@ export const TEMPLATES: Record<Purpose, string | null> = {
 };
 
 /** When these cannot go on WhatsApp, the owner is told and given the signed link to hand over. */
-const NEEDS_AN_ANSWER: ReadonlySet<Purpose> = new Set(['confirm_weighing', 'confirm_money', 'number_change_ask', 'reminder', 'settlement_ready', 'guardian_consent', 'grievance_answer']);
+const NEEDS_AN_ANSWER: ReadonlySet<Purpose> = new Set(['confirm_weighing', 'confirm_money', 'number_change_ask', 'reminder', 'away_proposed', 'settlement_ready', 'guardian_consent', 'grievance_answer']);
 
 const PURPOSE_WORDS: Partial<Record<Purpose, string>> = {
   confirm_weighing: 'the weight to confirm',
   confirm_money: 'the money to confirm',
   number_change_ask: 'the number change to confirm (it can also be confirmed at the bench)',
   reminder: 'the reminder',
+  away_proposed: 'the away dates to confirm',
   settlement_ready: 'the settlement',
   guardian_consent: "the guardian's consent request",
   grievance_answer: 'the answer to the complaint',

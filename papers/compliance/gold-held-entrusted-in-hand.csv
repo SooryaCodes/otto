@@ -1,0 +1,21 @@
+Metal,Line,Gross (g),Fine (g)
+gold,Opening stock (entered by the owner),300.000,
+gold,Received,0.000,
+gold,Delivered,0.000,
+gold,Lost in making and hallmarking,0.377,
+gold,Held,299.623,
+gold,Entrusted for job work,142.720,
+gold,Entrusted for hallmarking,0.000,
+gold,Balance in hand,156.903,
+gold,With job worker: Biswajit,62.000,56.792
+gold,With job worker: Ravi,50.120,45.910
+gold,With job worker: Selvam,30.600,28.060
+silver,Opening stock (entered by the owner),0.000,
+silver,Received,0.000,
+silver,Delivered,0.000,
+silver,Lost in making and hallmarking,0.000,
+silver,Held,0.000,
+silver,Entrusted for job work,250.000,
+silver,Entrusted for hallmarking,0.000,
+silver,Balance in hand,-250.000,
+silver,With job worker: Selvam,250.000,231.250

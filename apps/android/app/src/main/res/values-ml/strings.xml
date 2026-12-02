@@ -411,4 +411,30 @@
     <string name="trip_turnaround_h">%1$s മ</string>
     <string name="plan_hallmark_measured">ഹാൾമാർക്കിംഗ് %1$s ദിവസം, %2$s ൽ %3$s യാത്രകളിൽ നിന്ന് അളന്നത്.</string>
     <string name="plan_hallmark_default">ഹാൾമാർക്കിംഗ് %1$s ദിവസം, ഒരു സെന്ററിൽ 3 യാത്രകൾ തിരികെ വരുന്നതുവരെ ഉള്ള നിശ്ചിത സമയം.</string>
+    <!-- Papers: the Kerala e-way warning and HUIDs from the hallmarking receipt (draft until a native speaker from the trade checks it). -->
+    <string name="eway_needed">ഇ-വേ ബിൽ വേണം</string>
+    <string name="eway_total">ഇന്നത്തെ നിങ്ങളുടെ വിലയിൽ %1$s g, GST ഉൾപ്പെടെ. ₹10 ലക്ഷം മുതൽ കേരളത്തിൽ ഇ-വേ ബിൽ വേണം.</string>
+    <string name="eway_part_a">ഇ-വേ ബിൽ പോർട്ടലിനുള്ള പാർട്ട് A</string>
+    <string name="eway_part_a_note">കേരളത്തിൽ പാർട്ട് A മാത്രം മതി. സ്വർണം നീങ്ങും മുമ്പ് പോർട്ടലിൽ നൽകുക. CA പരിശോധിക്കണം.</string>
+    <string name="eway_fill_in">പൂരിപ്പിക്കുക</string>
+    <string name="eway_save_anyway">എന്നാലും സേവ് ചെയ്യുക</string>
+    <string name="eway_do_not_save">സേവ് ചെയ്യരുത്</string>
+    <string name="huid_title">HUID</string>
+    <string name="huid_none">ഇതുവരെ HUID ഇല്ല. ഹാൾമാർക്കിങ് രസീതിൽ നിന്ന് ചേർക്കുക.</string>
+    <string name="huid_add">രസീതിൽ നിന്ന് HUID ചേർക്കുക</string>
+    <string name="huid_code">HUID</string>
+    <string name="huid_code_bad">ആറ് അക്ഷരങ്ങളോ അക്കങ്ങളോ, ഉദാ. AB12CD</string>
+    <string name="huid_weight">നെറ്റ് തൂക്കം (g)</string>
+    <string name="huid_weight_bad">മൂന്ന് ദശാംശം, ഉദാ. 14.320</string>
+    <string name="huid_article">എന്താണ്</string>
+    <string name="huid_centre">ഹാൾമാർക്കിങ് സെന്റർ</string>
+    <string name="huid_photo">രസീതിന്റെ ഫോട്ടോ</string>
+    <string name="huid_photo_retake">ഫോട്ടോ വീണ്ടും എടുക്കുക</string>
+    <string name="huid_photo_taken">രസീതിന്റെ ഫോട്ടോ എടുത്തു</string>
+    <string name="huid_photo_title">രസീതിന്റെ ഫോട്ടോ എടുക്കുക</string>
+    <string name="huid_save">HUID സേവ് ചെയ്യുക</string>
+    <string name="huid_status_in_stock">സ്റ്റോക്കിൽ</string>
+    <string name="huid_status_sold">വിറ്റു</string>
+    <string name="huid_status_melted">ഉരുക്കി</string>
+    <string name="huid_status_returned">തിരിച്ചുവന്നു</string>
 </resources>

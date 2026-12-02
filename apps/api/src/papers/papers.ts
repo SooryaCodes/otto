@@ -1,5 +1,5 @@
 import { Controller, Get, Inject, Injectable, Logger, Module, type OnApplicationShutdown, Param, Res } from '@nestjs/common';
-import { financialYear, formatRupees, formatWeight, labourBill, rupeesInWords } from '@otto/domain';
+import { financialYear, formatRupees, formatWeight, labourBill, purityMark, rupeesInWords } from '@otto/domain';
 import { and, eq } from 'drizzle-orm';
 import type { Response } from 'express';
 import puppeteer, { type Browser } from 'puppeteer';
@@ -10,7 +10,6 @@ import { DB, type Db, type DbOrTx } from '../db/db.module.js';
 import { documents, lots, orders, parties, workshops } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
 import { lockedWeighings } from '../lots/ledger-read.js';
-import { purityLabel } from '../messaging/texts.js';
 import { FILE_STORE, type FileStore } from '../storage/storage.js';
 import { type PaperData, renderPaper } from './templates.js';
 import { todayIst } from '../lots/lots.js';
@@ -78,7 +77,7 @@ export class PapersService implements OnApplicationShutdown {
       date,
       seller,
       buyer,
-      lines: [{ item: lot!.item, sub: `Lot ${lot!.ref} · ${purityLabel(lot!.purityPpt)}`, qty: '1', weight: `${weight} g`, rate: '-', amount: '-' }],
+      lines: [{ item: lot!.item, sub: `Lot ${lot!.ref} · ${purityMark(lot!.metal, lot!.purityPpt)}`, qty: '1', weight: `${weight} g`, rate: '-', amount: '-' }],
       totals: [{ label: 'Net weight returned', value: `${weight} g`, grand: true }],
       notes: ['Goods returned after job work on the principal\'s own metal. Weights confirmed by both sides at handover.'],
       footer: challanNo,
@@ -116,11 +115,25 @@ export class PapersService implements OnApplicationShutdown {
     return out;
   }
 
-  async pdf(html: string): Promise<Buffer> {
+  /** One fixed A4 page by default; `flow` lets long papers (evidence, records) run over pages with margins and page numbers. */
+  async pdf(html: string, opts: { flow?: boolean; footer?: string } = {}): Promise<Buffer> {
     this.browser ??= puppeteer.launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
     const page = await (await this.browser).newPage();
     try {
       await page.setContent(html, { waitUntil: 'load', timeout: 15_000 }).catch(() => this.log.warn('fonts did not load in time; using fallbacks'));
+      if (opts.flow) {
+        const footer = (opts.footer ?? '').replace(/[&<>"]/g, '');
+        return Buffer.from(
+          await page.pdf({
+            format: 'A4',
+            printBackground: true,
+            margin: { top: '14mm', bottom: '16mm', left: '14mm', right: '14mm' },
+            displayHeaderFooter: true,
+            headerTemplate: '<span></span>',
+            footerTemplate: `<div style="font-size:7pt;color:#8A8172;width:100%;padding:0 14mm;display:flex;justify-content:space-between"><span>${footer}</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`,
+          }),
+        );
+      }
       return Buffer.from(await page.pdf({ format: 'A4', printBackground: true }));
     } finally {
       await page.close();
