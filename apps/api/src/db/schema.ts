@@ -66,6 +66,26 @@ export const parties = pgTable(
     /** He asked for receipts as a voice note in his language too, not only as text. */
     voiceReceipts: boolean('voice_receipts').notNull().default(false),
     createdAt: created(),
+    /** Under 18: nothing is issued or confirmed until the guardian agrees (DPDP verifiable parental consent). */
+    under18: boolean('under_18').notNull().default(false),
+    guardianName: text('guardian_name'),
+    guardianWhatsapp: text('guardian_whatsapp'),
+    guardianStatus: text('guardian_status', { enum: ['pending', 'confirmed', 'refused'] }),
+    guardianDecidedAt: timestamp('guardian_decided_at', { withTimezone: true }),
+    guardianLastInboundAt: timestamp('guardian_last_inbound_at', { withTimezone: true }),
+    guardianOptInStatus: text('guardian_opt_in_status', { enum: ['in', 'out'] }),
+    guardianOptInPhone: text('guardian_opt_in_phone'),
+    /** WhatsApp opt-in, valid only for the number in opt_in_phone. The words shown are in privacy_acks. */
+    optInStatus: text('opt_in_status', { enum: ['in', 'out'] }),
+    optInPhone: text('opt_in_phone'),
+    optInAt: timestamp('opt_in_at', { withTimezone: true }),
+    optInChannel: text('opt_in_channel'),
+    optInVersion: text('opt_in_version'),
+    /** The privacy notice version this person last read. */
+    noticeVersion: text('notice_version'),
+    noticeAt: timestamp('notice_at', { withTimezone: true }),
+    /** Opens the 24-hour WhatsApp service window. */
+    lastInboundAt: timestamp('last_inbound_at', { withTimezone: true }),
     /** How far apart two touch tests of the same gold may be before a return is flagged (basis points). */
     touchToleranceBp: integer('touch_tolerance_bp').notNull().default(40),
     /** Touch-based settlement: returns are credited at this touch whatever the test says. Null: tested touch. */
@@ -271,6 +291,10 @@ export const consents = pgTable('consents', {
   until: text('until').notNull(),
   revokedAt: timestamp('revoked_at', { withTimezone: true }),
   createdAt: created(),
+  /** The share words shown when he agreed: language, version and SHA-256. */
+  lang: text('lang'),
+  textVersion: text('text_version'),
+  textSha256: text('text_sha256'),
 });
 
 export const messages = pgTable('messages', {
@@ -286,6 +310,20 @@ export const messages = pgTable('messages', {
   providerId: text('provider_id'),
   status: text('status').notNull().default('queued'),
   createdAt: created(),
+  /** Meta's pricing category: utility (template) or service (free-form in the 24-hour window). Null: not charged. */
+  category: text('category', { enum: ['utility', 'service'] }),
+  /** Why it was sent: confirm_weighing, reminder, receipt, read_back, notice, guardian_consent, ... */
+  purpose: text('purpose'),
+  template: text('template'),
+  lotId: text('lot_id'),
+  inReplyTo: text('in_reply_to'),
+  /** self, or guardian when the message went to a minor's guardian. */
+  recipient: text('recipient', { enum: ['self', 'guardian'] }).notNull().default('self'),
+  /** An inbound voice note kept as evidence in the FileStore, with its SHA-256. */
+  mediaKey: text('media_key'),
+  mediaSha256: text('media_sha256'),
+  mediaMime: text('media_mime'),
+  mediaBytes: integer('media_bytes'),
 });
 
 /** Every model call, for the audit trail and debugging. */
@@ -454,4 +492,50 @@ export const huids = pgTable(
     createdAt: created(),
   },
   (t) => [uniqueIndex('huids_workshop_huid').on(t.workshopId, t.huid), index('huids_lot').on(t.lotId)],
+);
+
+/**
+ * Every text a person was shown and what they did with it: the privacy notice read, a WhatsApp
+ * opt-in or opt-out, a guardian's consent, a record share. Stores the exact words and their SHA-256.
+ */
+export const privacyAcks = pgTable(
+  'privacy_acks',
+  {
+    id: text('id').primaryKey(),
+    workshopId: text('workshop_id').notNull().references(() => workshops.id),
+    partyId: text('party_id').notNull().references(() => parties.id),
+    kind: text('kind', { enum: ['notice', 'whatsapp', 'guardian', 'share'] }).notNull(),
+    subject: text('subject', { enum: ['self', 'guardian'] }).notNull().default('self'),
+    decision: text('decision', { enum: ['read', 'agreed', 'refused', 'withdrawn'] }).notNull(),
+    version: text('version').notNull(),
+    lang: text('lang').notNull(),
+    text: text('text').notNull(),
+    textSha256: text('text_sha256').notNull(),
+    channel: text('channel', { enum: ['link', 'whatsapp', 'bench', 'in_person', 'paper', 'demo'] }).notNull(),
+    /** For WhatsApp opt-ins: the number the agreement was given on. */
+    phone: text('phone'),
+    createdAt: created(),
+  },
+  (t) => [index('privacy_acks_party').on(t.partyId)],
+);
+
+/** A complaint (DPDP grievance). The workshop must answer within 90 days. */
+export const grievances = pgTable(
+  'grievances',
+  {
+    id: text('id').primaryKey(),
+    workshopId: text('workshop_id').notNull().references(() => workshops.id),
+    partyId: text('party_id').notNull().references(() => parties.id),
+    lotId: text('lot_id'),
+    text: text('text').notNull(),
+    via: text('via', { enum: ['link', 'whatsapp', 'voice', 'in_person'] }).notNull(),
+    messageId: text('message_id'),
+    status: text('status', { enum: ['open', 'answered'] }).notNull().default('open'),
+    dueDate: text('due_date').notNull(),
+    answer: text('answer'),
+    answeredAt: timestamp('answered_at', { withTimezone: true }),
+    answeredBy: text('answered_by'),
+    createdAt: created(),
+  },
+  (t) => [index('grievances_workshop_status').on(t.workshopId, t.status)],
 );

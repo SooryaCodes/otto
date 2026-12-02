@@ -8,6 +8,7 @@ import { ApiError, getApi, type Decision } from "@/lib/api";
 import { getPapersApi } from "@/lib/api/papers-api";
 import { clearSession, getSessionToken, orLogin, ownerApi, setSessionToken } from "@/lib/session";
 import { DEMO_COOKIE } from "@/lib/demo";
+import { isLocale } from "@/i18n/locales";
 
 /**
  * Server actions. They pass what a person chose to the API and nothing more:
@@ -179,11 +180,14 @@ export async function shareRecord(t: string, form: FormData): Promise<void> {
   const months = [1, 3, 6].includes(Number(text(form, "months"))) ? Number(text(form, "months")) : 3;
   const lang = text(form, "lang");
   let failed: string | null = null;
+  // The share words shown beside the button, so the consent records exactly what he read.
+  const textLang = text(form, "textLang");
+  const words = isLocale(textLang) ? { lang: textLang, textVersion: text(form, "textVersion"), textSha256: text(form, "textSha256") } : {};
   if (viewer.length < 2) {
     failed = "VIEWER";
   } else {
     try {
-      await getApi().grantConsent(t, { viewer, until: monthsFromToday(months) });
+      await getApi().grantConsent(t, { viewer, until: monthsFromToday(months), ...words });
     } catch (error) {
       failed = errorCode(error);
     }

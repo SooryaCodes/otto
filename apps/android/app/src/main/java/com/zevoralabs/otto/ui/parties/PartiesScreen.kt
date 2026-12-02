@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -25,6 +26,7 @@ import com.zevoralabs.otto.R
 import com.zevoralabs.otto.data.OttoRepository
 import com.zevoralabs.otto.data.model.Party
 import com.zevoralabs.otto.data.model.PartyType
+import com.zevoralabs.otto.ui.components.ArtPiece
 import com.zevoralabs.otto.ui.components.Avatar
 import com.zevoralabs.otto.ui.components.Chips
 import com.zevoralabs.otto.ui.components.EmptyState
@@ -105,13 +107,25 @@ fun PartiesScreen(onAdd: () -> Unit, onPerson: (String) -> Unit = {}) {
                             val shown = s.value.filter { it.type == type }
                             OttoCard(padding = false) {
                                 Column(Modifier.padding(8.dp)) {
-                                    if (shown.isEmpty()) EmptyState(stringResource(R.string.parties_empty), actionLabel = stringResource(R.string.party_add), onAction = onAdd)
+                                    if (shown.isEmpty()) EmptyState(stringResource(R.string.parties_empty), actionLabel = stringResource(R.string.party_add), onAction = onAdd, art = ArtPiece.Stools)
                                     shown.forEach { party ->
+                                        val language = languageLabel(party.language)
                                         ListRow(
                                             title = party.name,
-                                            note = languageLabel(party.language),
+                                            note = if (party.under18) stringResource(R.string.party_under18_lang, language) else language,
                                             leading = { Avatar(party.name) },
-                                            trailing = { Weight(party.balance?.heldFine, style = OttoType.BodyStrong) },
+                                            trailing = {
+                                                if (party.under18) {
+                                                    // An under-18 person's guardian decides first, so their status sits under what they hold.
+                                                    Column(horizontalAlignment = Alignment.End) {
+                                                        Weight(party.balance?.heldFine, style = OttoType.BodyStrong)
+                                                        Spacer(Modifier.height(4.dp))
+                                                        GuardianStatusDot(party.guardian?.status)
+                                                    }
+                                                } else {
+                                                    Weight(party.balance?.heldFine, style = OttoType.BodyStrong)
+                                                }
+                                            },
                                             onClick = { onPerson(party.id) },
                                         )
                                     }

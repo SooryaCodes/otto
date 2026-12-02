@@ -3,9 +3,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ApiProblem } from "@/components/otto/api-problem";
+import { Art } from "@/components/otto/art";
 import { LotHallmarking } from "@/components/otto/hallmark-trip";
 import { EvidencePdfLink, LotPapers } from "@/components/otto/lot-papers";
 import { Grams } from "@/components/otto/grams";
+import { MessageMeterCard, VoiceNotes } from "@/components/otto/lot-messages";
 import { Replay } from "@/components/otto/replay";
 import { ScalePhoto } from "@/components/otto/scale-photo";
 import { Simulated } from "@/components/otto/simulated";
@@ -29,6 +31,8 @@ export default async function LotPage({ params, searchParams }: PageProps<"/lots
     return <ApiProblem error={res.error} />;
   }
   const [lot, chain] = res.data;
+  // Messages and voice notes: their own call, so the lot still shows if it fails.
+  const messages = await load(() => api.getLotMessages(id));
   // Trips load on their own, so an older API without them still shows the lot.
   const trips = await load(() => api.listHallmarkTrips({ lotId: id }));
   const sp = await searchParams;
@@ -115,21 +119,25 @@ export default async function LotPage({ params, searchParams }: PageProps<"/lots
         ) : null}
       </div>
 
+      {messages.ok ? <VoiceNotes notes={messages.data.voiceNotes} /> : null}
       {trips.ok ? <LotHallmarking lot={lot} trips={trips.data} sp={sp} /> : null}
       <LotPapers lot={lot} sp={sp} />
 
       <Replay events={chain.events} server={chain.verify} />
+
+      {messages.ok ? <MessageMeterCard meter={messages.data.meter} /> : null}
 
       <a
         href={`/lots/${encodeURIComponent(lot.id)}/evidence`}
         download
         className="flex items-center gap-4 rounded-[20px] bg-surface p-5 hover:bg-surface-2 sm:p-6"
       >
-        <FileDown className="size-5 shrink-0 text-gold-deep" aria-hidden />
+        <Art name="touchstone" size="spot" className="-my-2 hidden shrink-0 sm:block" />
         <span className="min-w-0">
           <span className="block font-semibold">Download evidence file</span>
           <span className="block text-sm text-ink-2">The lot, its photo hashes and its chain, with a SHA-256 anyone can check.</span>
         </span>
+        <FileDown className="ml-auto size-5 shrink-0 text-gold-deep" aria-hidden />
       </a>
 
       <EvidencePdfLink lotId={lot.id} />

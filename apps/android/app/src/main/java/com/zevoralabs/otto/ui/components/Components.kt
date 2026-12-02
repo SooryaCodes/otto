@@ -422,11 +422,15 @@ fun LoadingBox(modifier: Modifier = Modifier) {
     }
 }
 
-/** One sentence of what will appear here, and the action that makes it appear. */
+/** One sentence of what will appear here, and the action that makes it appear, with the piece of art for the moment. */
 @Composable
-fun EmptyState(text: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
+fun EmptyState(text: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: (() -> Unit)? = null, art: ArtPiece? = null) {
     Column(modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text, style = OttoType.Note, textAlign = TextAlign.Center)
+        if (art != null) {
+            Art(art)
+            Spacer(Modifier.height(12.dp))
+        }
+        Text(text, style = if (art != null) OttoType.Body else OttoType.Note, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 16.dp))
         if (actionLabel != null && onAction != null) TextAction(actionLabel, onAction)
     }
 }

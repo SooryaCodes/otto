@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ApiProblem } from "@/components/otto/api-problem";
 import { BenchPin } from "@/components/otto/bench-pin";
 import { Dual } from "@/components/otto/dual";
+import { EmptyState } from "@/components/otto/empty-state";
 import { LangSwitcher } from "@/components/otto/lang-switcher";
 import { HelpButton } from "@/components/otto/help-button";
 import { helpCopy } from "@/i18n/help";
@@ -57,6 +58,10 @@ export default async function BenchPage({ searchParams }: PageProps<"/bench">) {
   const people = new Map<string, { id: string; name: string; hasPin: boolean }>();
   if (res?.ok) for (const row of [...res.data, ...moneyRows, ...numberRows]) people.set(row.party.id, row.party);
   const person = p ? people.get(p) : undefined;
+  // Before a first OK: the privacy notice, after the PIN. Not while a guardian's OK is still missing.
+  const rows = res?.ok && person ? res.data.filter((row) => row.party.id === person.id) : [];
+  const needsNotice = rows.some((row) => row.noticeNeeded && !row.guardianPending);
+  const notice = needsNotice ? await load(() => getApi().getNotice(locale)) : null;
   const base = (extra: Record<string, string | undefined>) => {
     const params = new URLSearchParams();
     for (const [k, v] of Object.entries({ w, lang: sp.lang === locale ? locale : undefined, ...extra })) if (v) params.set(k, v);
@@ -100,6 +105,7 @@ export default async function BenchPage({ searchParams }: PageProps<"/bench">) {
             partyId={person.id}
             name={person.name}
             backHref={base({})}
+            notice={notice?.ok ? notice.data : null}
             items={[
               ...res.data
                 .filter((row) => row.party.id === person.id)
@@ -110,6 +116,7 @@ export default async function BenchPage({ searchParams }: PageProps<"/bench">) {
                   unit: "g" as const,
                   what: `${c(`direction.${row.direction}`)} · ${c(`kind.${row.kind}`)}`,
                   lot: `${c("lot", { ref: row.lot.ref })} · ${row.lot.item}`,
+                  guardianPending: row.guardianPending,
                 })),
               ...moneyRows
                 .filter((row) => row.party.id === person.id)
@@ -145,10 +152,16 @@ export default async function BenchPage({ searchParams }: PageProps<"/bench">) {
               delete: t("delete"),
               tryAgain: c("tryAgain"),
               samplePin: demo ? `${t("samplePin", { pin: SAMPLE_PIN })} · Simulated` : undefined,
+              noticeIntro: tr.notice("beforeOk"),
+              noticeRead: tr.notice("read"),
+              noticeChanged: tr.notice("changed"),
+              guardianWaiting: tr.privacy("guardianWaiting"),
             }}
           />
         ) : people.size === 0 ? (
-          <p className="mx-auto max-w-md rounded-[20px] bg-surface p-6 text-center text-ink-2">{t("nothingWaiting")}</p>
+          <EmptyState art="chai" className="mx-auto max-w-md">
+            {t("nothingWaiting")}
+          </EmptyState>
         ) : (
           <ul className="mx-auto flex max-w-2xl flex-wrap justify-center gap-4">
             {[...people.values()].map((person) => (

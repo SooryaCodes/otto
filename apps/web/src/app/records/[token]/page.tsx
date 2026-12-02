@@ -1,5 +1,5 @@
-import { Lock, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
+import { Art } from "@/components/otto/art";
 import { Grams } from "@/components/otto/grams";
 import { Logo } from "@/components/otto/logo";
 import { Simulated } from "@/components/otto/simulated";
@@ -21,8 +21,8 @@ export default async function RecordPage({ params }: PageProps<"/records/[token]
       </div>
 
       {!res.ok ? (
-        <div className="mt-24 flex flex-col items-center gap-4 text-center">
-          <Lock className="size-7 text-gold" aria-hidden />
+        <div className="mt-16 flex flex-col items-center gap-4 text-center">
+          <Art name="bead" preload />
           <p className="text-lg font-medium">
             {res.error instanceof ApiError && res.error.code === "CONSENT_ENDED"
               ? "This record link has ended. The karigar's consent is over."
@@ -85,8 +85,8 @@ function RecordBody({ data }: { data: RecordView }) {
       </dl>
 
       {data.everyEntrySignedByBothSides ? (
-        <p className="mt-6 flex items-center gap-2 text-ink-2">
-          <ShieldCheck aria-hidden className="size-5 shrink-0 text-good" />
+        <p className="mt-6 flex items-center gap-4 text-ink-2">
+          <Art name="touchstone" size="spot" className="shrink-0" />
           Every entry was confirmed by both sides.
         </p>
       ) : null}

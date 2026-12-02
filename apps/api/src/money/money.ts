@@ -14,13 +14,10 @@ import { confirmations, moneyEntries, parties, workshops } from '../db/schema.js
 import { EventsService } from '../events/events.service.js';
 import { LinksService } from '../links/links.js';
 import { todayIst } from '../lots/lots.js';
-import { MESSENGER, type Messenger } from '../messaging/messenger.js';
+import { OutboxService } from '../messaging/outbox.js';
+import { PrivacyService } from '../trust/privacy.service.js';
 import { moneyConfirmText, moneyKindText, moneyReadBackText, moneyReceiptText } from '../messaging/texts.js';
 import { moneyWithConfirmations, unsettledMoney } from './money-read.js';
-
-type PartyRow = typeof parties.$inferSelect;
-
-const contact = (p: PartyRow) => ({ id: p.id, name: p.name, language: p.language, whatsapp: p.whatsapp });
 
 export interface NewMoneyEntry {
   partyId: string;
@@ -45,8 +42,9 @@ export class MoneyService {
     @Inject(ENV) private readonly env: Env,
     private readonly events: EventsService,
     private readonly links: LinksService,
-    @Inject(MESSENGER) private readonly messenger: Messenger,
+    private readonly outbox: OutboxService,
     private readonly actions: AgentActionsService,
+    private readonly privacy: PrivacyService,
   ) {}
 
   /** The entry, the karigar it belongs to, and the workshop's name for his messages. */
@@ -86,36 +84,40 @@ export class MoneyService {
     const token = this.links.sign({ kind: 'money', partyId: party.id, moneyId, workshopId: entry.workshopId }, 7);
     const amount = formatRupees(entry.amountPaise);
     const body = moneyConfirmText(party.language, { workshop: workshopName, kind: entry.kind, amount, date: entry.date, note: entry.note, link: this.links.confirmUrl(token) });
-    try {
-      return await this.messenger.sendButtons({
-        workshopId: entry.workshopId,
-        party: contact(party),
-        subjectId: moneyId,
-        body,
-        template: { name: this.env.WHATSAPP_TEMPLATE_MONEY, params: [moneyKindText(party.language, entry.kind), amount, entry.date] },
-      });
-    } catch (error) {
-      // The entry stays pending; the link and the bench still work.
-      this.log.warn(`money confirm request for ${moneyId} failed: ${error instanceof Error ? error.message : String(error)}`);
-      return null;
-    }
+    // The entry stays pending whatever happens here; the link and the bench still work.
+    return this.outbox.toParty(party, {
+      purpose: 'confirm_money',
+      body,
+      buttons: [
+        { id: `ok:${moneyId}`, title: 'OK' },
+        { id: `problem:${moneyId}`, title: 'Problem' },
+      ],
+      template: { params: [moneyKindText(party.language, entry.kind), amount, entry.date], quickReplies: [`ok:${moneyId}`, `problem:${moneyId}`] },
+      link: this.links.confirmUrl(token),
+    });
   }
 
   /** A voice reply about money is read back with buttons; only the tap locks. */
-  async sendReadBack(moneyId: string, heard: string, intent: 'ok' | 'problem') {
+  async sendReadBack(moneyId: string, heard: string, intent: 'ok' | 'problem', inReplyTo: string | null = null) {
     const { entry, party } = await this.counterparty(moneyId);
     if (entry.status !== 'pending') return null;
     const body = moneyReadBackText(party.language, heard, intent, entry.kind, formatRupees(entry.amountPaise));
-    try {
-      return await this.messenger.sendButtons({ workshopId: entry.workshopId, party: contact(party), subjectId: moneyId, body });
-    } catch (error) {
-      this.log.warn(`money read-back for ${moneyId} failed: ${error instanceof Error ? error.message : String(error)}`);
-      return null;
-    }
+    return this.outbox.toParty(party, {
+      purpose: 'read_back',
+      body,
+      buttons: [
+        { id: `ok:${moneyId}`, title: 'OK' },
+        { id: `problem:${moneyId}`, title: 'Problem' },
+      ],
+      inReplyTo,
+    });
   }
 
   /** The second signature. OK locks the entry; Problem marks it disputed and tells the owner. Deciding twice changes nothing. */
   async decide(moneyId: string, d: Decision) {
+    // A guardian's OK for anyone under 18, then the privacy notice, before any confirmation.
+    const { entry: current, party: who } = await this.counterparty(moneyId);
+    if (current.status === 'pending') await this.privacy.assertCanConfirm(who.id);
     let changedTo: 'locked' | 'disputed' | null = null;
     const row = await this.db.transaction(async (tx) => {
       const [e] = await tx.select().from(moneyEntries).where(eq(moneyEntries.id, moneyId)).for('update');
@@ -145,7 +147,7 @@ export class MoneyService {
     const { entry, party, workshopName } = await this.counterparty(moneyId);
     const open = netMoney(0, await unsettledMoney(this.db, entry.workshopId, party.id));
     const body = moneyReceiptText(party.language, entry.kind, formatRupees(entry.amountPaise), entry.date, formatRupees(open.deductedPaise), workshopName);
-    await this.messenger.sendText(entry.workshopId, contact(party), body);
+    await this.outbox.toParty(party, { purpose: 'money_receipt', body, template: { params: [moneyKindText(party.language, entry.kind), formatRupees(entry.amountPaise), entry.date, formatRupees(open.deductedPaise), workshopName] } });
   }
 
   /** A disputed entry is never netted; the owner sees it in Otto AI and records a corrected one. */

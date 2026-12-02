@@ -10,7 +10,8 @@ import { lots, parties, settlements } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
 import { LinksService } from '../links/links.js';
 import { lockedWeighings } from '../lots/ledger-read.js';
-import { MESSENGER, type Messenger } from '../messaging/messenger.js';
+import { OutboxService } from '../messaging/outbox.js';
+import { PrivacyService } from '../trust/privacy.service.js';
 import { settlementReadyText } from '../messaging/texts.js';
 import { moneyLineView, unsettledMoney } from '../money/money-read.js';
 
@@ -77,7 +78,8 @@ export class SettlementsService {
     @Inject(DB) private readonly db: Db,
     private readonly events: EventsService,
     private readonly links: LinksService,
-    @Inject(MESSENGER) private readonly messenger: Messenger,
+    private readonly outbox: OutboxService,
+    private readonly privacy: PrivacyService,
   ) {}
 
   /** Lots with a confirmed returned piece that are not in any settlement yet (questioned ones are redone). */
@@ -166,11 +168,13 @@ export class SettlementsService {
     const link = this.links.accountUrl(this.links.sign({ kind: 'account', partyId: s.partyId, workshopId }, 90));
     const view = settlementView({ ...s, status: 'sent' });
     const body = settlementReadyText(p!.language, formatRupees(s.labourPaise), view.money.lines.length ? view.money.deducted : null, view.net, link);
-    await this.messenger.sendText(workshopId, { id: p!.id, name: p!.name, language: p!.language, whatsapp: p!.whatsapp }, body);
+    await this.outbox.toParty(p!, { purpose: 'settlement_ready', body, template: { params: [formatRupees(s.labourPaise), view.net] }, link });
     return view;
   }
 
   async decideByKarigar(workshopId: string, partyId: string, settlementId: string, decision: 'approve' | 'question', note?: string) {
+    // A guardian's OK for anyone under 18, then the privacy notice, before he approves anything.
+    await this.privacy.assertCanConfirm(partyId);
     return this.db.transaction(async (tx) => {
       const [s] = await tx.select().from(settlements).where(and(eq(settlements.workshopId, workshopId), eq(settlements.id, settlementId), eq(settlements.partyId, partyId))).for('update');
       if (!s) throw notFound('Settlement');

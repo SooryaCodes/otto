@@ -339,33 +339,21 @@
 }
 
 .lp-cellA,
+.lp-cellD,
+.lp-cellE,
 .lp-cellH {
   display: none;
 }
 
-.lp-cellB {
-  grid-column: 1 / span 2;
-  grid-row: 1;
+/* The painted hero: hands, the scale and the phone. Contained, never cropped, on the page ground. */
+.lp-cellArt {
+  grid-column: 1 / -1;
+  grid-row: 1 / span 2;
 }
 
-.lp-cellE {
-  grid-column: 3;
-  grid-row: 1;
-}
-
-.lp-cellD {
-  grid-column: 1;
-  grid-row: 2;
-}
-
-.lp-cellF {
-  grid-column: 2;
-  grid-row: 2;
-}
-
-.lp-cellG {
-  grid-column: 3;
-  grid-row: 2;
+.lp-cellArt img {
+  padding: 12px var(--m) 0;
+  object-position: center bottom;
 }
 
 .lp-cellC {
@@ -454,9 +442,13 @@
     grid-column: 1;
     grid-row: 1;
   }
-  .lp-cellB {
+  .lp-cellArt {
     grid-column: 2 / span 2;
-    grid-row: 1;
+    grid-row: 1 / span 2;
+  }
+  .lp-cellArt img {
+    padding: clamp(16px, 2vw, 32px);
+    object-position: center;
   }
   .lp-cellC {
     grid-column: 4 / span 2;
@@ -464,19 +456,13 @@
     padding: 24px;
   }
   .lp-cellD {
+    display: block;
     grid-column: 6;
     grid-row: 1;
   }
   .lp-cellE {
+    display: block;
     grid-column: 1;
-    grid-row: 2;
-  }
-  .lp-cellF {
-    grid-column: 2;
-    grid-row: 2;
-  }
-  .lp-cellG {
-    grid-column: 3;
     grid-row: 2;
   }
   .lp-cellH {
@@ -1982,17 +1968,12 @@
   .lp-cellA {
     animation-delay: 0ms;
   }
-  .lp-cellB {
-    animation-delay: 50ms;
+  /* The painted hero does not open like the tiles; it fades and rises on its own (art.css). */
+  .lp-cellArt {
+    animation: none;
   }
   .lp-cellE {
     animation-delay: 100ms;
-  }
-  .lp-cellF {
-    animation-delay: 150ms;
-  }
-  .lp-cellG {
-    animation-delay: 200ms;
   }
   .lp-cellC {
     animation-delay: 250ms;
@@ -2003,11 +1984,6 @@
   .lp-cellH {
     animation-delay: 350ms;
   }
-
-  .lp-drift img {
-    animation: drift 24s var(--ease-soft) 1.2s infinite alternate;
-  }
-
 
   .lp-verdictWord {
     animation: settle 360ms var(--ease-out);
@@ -2055,15 +2031,6 @@
   }
   to {
     clip-path: inset(0);
-  }
-}
-
-@keyframes drift {
-  from {
-    transform: scale(1);
-  }
-  to {
-    transform: scale(1.08) translate(-1.5%, -1%);
   }
 }
 

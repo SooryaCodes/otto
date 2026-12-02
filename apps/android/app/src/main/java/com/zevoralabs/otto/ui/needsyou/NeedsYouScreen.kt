@@ -44,6 +44,7 @@ import com.zevoralabs.otto.ui.help.HelpButton
 import com.zevoralabs.otto.data.model.MoneyEntry
 import com.zevoralabs.otto.ui.parties.MoneyStatusDot
 import com.zevoralabs.otto.ui.parties.moneyKindLabel
+import com.zevoralabs.otto.ui.components.ArtPiece
 import com.zevoralabs.otto.ui.components.CardHeading
 import com.zevoralabs.otto.ui.components.Disclosure
 import com.zevoralabs.otto.ui.components.EmptyState
@@ -129,6 +130,7 @@ class NeedsYouViewModel(private val repo: OttoRepository) : ViewModel() {
 fun NeedsYouScreen(onPerson: (String) -> Unit = {}) {
     val container = LocalContainer.current
     val vm: NeedsYouViewModel = viewModel { NeedsYouViewModel(container.repository) }
+    val complaints: ComplaintsViewModel = viewModel { ComplaintsViewModel(container.repository) }
     val snackbar = remember { SnackbarHostState() }
     var editing by remember { mutableStateOf<AgentAction?>(null) }
     var rejecting by remember { mutableStateOf<AgentAction?>(null) }
@@ -144,9 +146,19 @@ fun NeedsYouScreen(onPerson: (String) -> Unit = {}) {
             )
         }
     }
+    LaunchedEffect(Unit) {
+        complaints.messages.collect { msg ->
+            snackbar.showSnackbar(
+                when (msg) {
+                    is UiText.Raw -> msg.text
+                    is UiText.Res -> context.getString(msg.id, *msg.args.toTypedArray())
+                },
+            )
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
-        PullToRefreshBox(vm.refreshing, { vm.refresh(true) }, Modifier.fillMaxSize()) {
+        PullToRefreshBox(vm.refreshing || complaints.refreshing, { vm.refresh(true); complaints.refresh(true) }, Modifier.fillMaxSize()) {
             LazyColumn(
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 32.dp),
@@ -170,7 +182,7 @@ fun NeedsYouScreen(onPerson: (String) -> Unit = {}) {
                     is LoadState.Ready -> {
                         val next = s.value.firstOrNull { it.id == vm.openId } ?: s.value.firstOrNull()
                         if (next == null) {
-                            item { OttoCard(Modifier.padding(horizontal = ScreenPadding)) { EmptyState(stringResource(R.string.otto_empty)) } }
+                            item { OttoCard(Modifier.padding(horizontal = ScreenPadding)) { EmptyState(stringResource(R.string.otto_empty), art = ArtPiece.Chai) } }
                         } else {
                             item(key = "next-" + next.id) {
                                 DraftCard(
@@ -204,9 +216,11 @@ fun NeedsYouScreen(onPerson: (String) -> Unit = {}) {
                         if (vm.moneyWaiting.isNotEmpty()) {
                             item { MoneyWaitingCard(vm.moneyWaiting, onPerson, Modifier.padding(horizontal = ScreenPadding)) }
                         }
-                        item { UpdatedNote(s) }
                     }
                 }
+                // Complaints have their own 90-day clock, so they show whatever the drafts did.
+                item(key = "complaints") { ComplaintsCard(complaints, Modifier.padding(horizontal = ScreenPadding)) }
+                (vm.state as? LoadState.Ready)?.let { s -> item { UpdatedNote(s) } }
             }
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
@@ -225,6 +239,7 @@ fun NeedsYouScreen(onPerson: (String) -> Unit = {}) {
             },
         )
     }
+    AnswerSheet(complaints)
     rejecting?.let { action ->
         TextDialog(
             title = stringResource(R.string.otto_reject_title),

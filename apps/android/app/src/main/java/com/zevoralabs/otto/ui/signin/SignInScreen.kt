@@ -3,6 +3,7 @@ package com.zevoralabs.otto.ui.signin
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,14 +14,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -33,8 +31,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -47,6 +43,8 @@ import com.zevoralabs.otto.BuildConfig
 import com.zevoralabs.otto.R
 import com.zevoralabs.otto.data.OttoRepository
 import com.zevoralabs.otto.data.settings.SettingsStore
+import com.zevoralabs.otto.ui.components.Art
+import com.zevoralabs.otto.ui.components.ArtPiece
 import com.zevoralabs.otto.ui.components.TextAction
 import com.zevoralabs.otto.ui.components.OttoCard
 import com.zevoralabs.otto.ui.components.OttoField
@@ -110,18 +108,15 @@ fun SignInScreen(onSignedIn: () -> Unit) {
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Long-press the mark for the server setting (local testing).
-            Box(
+            // The painted scale and phone. Long-press it for the server setting (local testing).
+            Art(
+                ArtPiece.HeroScale,
                 Modifier
-                    .size(80.dp)
-                    .clip(CircleShape)
-                    .background(OttoColors.Surface)
-                    .combinedClickable(onClick = {}, onLongClick = { showServer = true }),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(painterResource(R.drawable.ic_scale), contentDescription = stringResource(R.string.app_name), tint = OttoColors.Ink, modifier = Modifier.size(40.dp))
-            }
-            Spacer(Modifier.height(20.dp))
+                    .fillMaxWidth(0.82f)
+                    .combinedClickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}, onLongClick = { showServer = true }),
+                width = 300.dp,
+            )
+            Spacer(Modifier.height(12.dp))
             Text(stringResource(R.string.app_name), style = OttoType.Figure)
             Spacer(Modifier.height(4.dp))
             Text(stringResource(R.string.signin_subtitle), style = OttoType.Body.copy(color = OttoColors.Ink2), textAlign = TextAlign.Center)

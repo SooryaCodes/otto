@@ -60,6 +60,17 @@ import com.zevoralabs.otto.ui.format.Carats
 import com.zevoralabs.otto.ui.format.TouchText
 import com.zevoralabs.otto.ui.format.Units
 import com.zevoralabs.otto.data.settings.FakeScenario
+import com.zevoralabs.otto.data.GuardianCheck
+import com.zevoralabs.otto.data.model.Guardian
+import com.zevoralabs.otto.data.model.GuardianStatus
+import com.zevoralabs.otto.data.model.GrievanceParty
+import com.zevoralabs.otto.data.model.GrievanceVia
+import com.zevoralabs.otto.data.model.NoticeState
+import com.zevoralabs.otto.data.model.OptInChannel
+import com.zevoralabs.otto.data.model.OptInStatus
+import com.zevoralabs.otto.data.model.OwnerGrievance
+import com.zevoralabs.otto.data.model.ShownText
+import com.zevoralabs.otto.data.model.WhatsAppOptIn
 import com.zevoralabs.otto.data.model.AwayPeriod
 import com.zevoralabs.otto.data.model.AwayResult
 import com.zevoralabs.otto.data.model.AwayStatus
@@ -110,6 +121,7 @@ class FakeOttoApi(
     private val byClientId = mutableMapOf<String, String>()
     private val seenHashes = mutableSetOf<String>()
     private val actions = mutableListOf<AgentAction>()
+    private val grievances = FakeGrievances(today = { today }, now = ::now)
     private val awayPeriods = mutableListOf<AwayPeriod>()
     private val trips = mutableListOf<HallmarkTrip>()
     private var nextId = 100
@@ -197,8 +209,14 @@ class FakeOttoApi(
         parties.filter { type == null || it.type == type }
     }
 
+    /** Same guardian rule as the API (GUARDIAN_NEEDED). An under-18 person's guardian is asked at once, so it starts pending. */
     override suspend fun createParty(party: NewParty): Party = io {
         if (party.name.isBlank()) throw ApiException(400, "VALIDATION", "Name is required.")
+        val problems = GuardianCheck.problems(party.under18, party.guardian?.name, party.guardian?.whatsapp, party.whatsapp)
+        if (problems.isNotEmpty()) {
+            throw ApiException(400, "GUARDIAN_NEEDED", "A person under 18 needs a guardian's name and their own WhatsApp number (${problems.joinToString { it.code }}).")
+        }
+        val at = nowIso()
         val created = Party(
             id = "p-${nextId++}",
             name = party.name.trim(),
@@ -207,8 +225,15 @@ class FakeOttoApi(
             whatsapp = party.whatsapp,
             terms = party.terms,
             balance = Balance("0.000", "0.000", "0.000"),
+            under18 = party.under18,
+            guardian = party.guardian?.takeIf { party.under18 }?.let { g ->
+                Guardian(g.name.trim(), g.whatsapp, GuardianStatus.PENDING, null, if (g.optIn != null) OptInStatus.IN else OptInStatus.NONE)
+            },
+            whatsappOptIn = party.optIn?.let { WhatsAppOptIn(OptInStatus.IN, at, it.channel, FakeOptInWords.VERSION) } ?: WhatsAppOptIn(),
+            notice = NoticeState(current = FakeOptInWords.NOTICE_VERSION),
         )
         parties += created
+        if (created.under18) Log.i(TAG, "Guardian of ${created.name} asked for their OK (simulated)")
         created
     }
 
@@ -231,6 +256,13 @@ class FakeOttoApi(
     override suspend fun createLot(lot: NewLot): Lot = io {
         val karigar = parties.firstOrNull { it.id == lot.karigarId }
             ?: throw ApiException(404, "PARTY_NOT_FOUND", "No karigar with this id.")
+        // As the API's issueGate: nothing is issued to someone under 18 until their guardian says OK.
+        if (karigar.under18 && karigar.guardian?.status != GuardianStatus.CONFIRMED) {
+            if (karigar.guardian?.status == GuardianStatus.REFUSED) {
+                throw ApiException(403, "GUARDIAN_REFUSED", "The guardian said no. Nothing can be confirmed for this person.")
+            }
+            throw ApiException(403, "GUARDIAN_PENDING", "This person is under 18. Their guardian's OK is needed first.")
+        }
         val occasion = lot.orderId?.let { orders[it]?.occasionDate }
         val plan = occasion?.let { planBack(LocalDate.parse(it)) }
         val ref = (lots.values.maxOfOrNull { it.ref.toIntOrNull() ?: 0 } ?: 0) + 1
@@ -405,6 +437,15 @@ class FakeOttoApi(
     override suspend fun rejectAction(id: String, reason: String?): AgentAction = io {
         update(id) { it.copy(status = "rejected") }
     }
+
+    // Trust
+
+    /** The opt-in words for this workshop's name, as `optInWords(lang, workshop.name)` in the domain. */
+    override suspend fun optInWords(lang: String): ShownText = io { FakeOptInWords.words(lang, workshop.name) }
+
+    override suspend fun grievances(status: String?): List<OwnerGrievance> = io { grievances.list(status) }
+
+    override suspend fun answerGrievance(id: String, answer: String): OwnerGrievance = io { grievances.answer(id, answer) }
 
     private fun update(id: String, change: (AgentAction) -> AgentAction): AgentAction {
         val index = actions.indexOfFirst { it.id == id }
@@ -685,8 +726,9 @@ class FakeOttoApi(
         return mutex.withLock { block() }
     }
 
-    private fun nowIso(): String =
-        OffsetDateTime.ofInstant(java.time.Instant.ofEpochMilli(clock()), ist).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
+    private fun now(): OffsetDateTime = OffsetDateTime.ofInstant(java.time.Instant.ofEpochMilli(clock()), ist)
+
+    private fun nowIso(): String = now().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
 
     private fun isoDaysAgo(days: Long, hour: Int, minute: Int): String =
         today.minusDays(days).atTime(hour, minute).atOffset(ist).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
@@ -698,12 +740,40 @@ class FakeOttoApi(
     private fun seed() {
         val karigarTerms = Terms(wastageBp = 100, labourPaisePerGram = 35_000, paymentDays = 14, whoHallmarks = "shop", scaleGapMg = 250, purityPpt = 916)
         val shopTerms = Terms(wastageBp = 80, labourPaisePerGram = 45_000, paymentDays = 14, whoHallmarks = "shop", scaleGapMg = 300, purityPpt = 916)
-        parties += Party("p-ravi", "Ravi", PartyType.KARIGAR, "ml", "+911000000001", karigarTerms, Balance("92.450", "148.720", "56.270"))
-        parties += Party("p-biswajit", "Biswajit", PartyType.KARIGAR, "bn", "+911000000002", karigarTerms, Balance("56.792", "56.792", "0.000"))
-        parties += Party("p-manoj", "Manoj", PartyType.KARIGAR, "hi", "+911000000003", karigarTerms, Balance("44.426", "44.426", "0.000"), silver = Balance("78.625", "78.625", "0.000"))
-        parties += Party("p-ruby", "Ruby Jewellers", PartyType.SHOP, "en", "+911000000004", shopTerms, Balance("99.780", "99.780", "0.000"))
-        parties += Party("p-pearl", "Pearl Gold House", PartyType.SHOP, "ml", "+911000000005", shopTerms, Balance("85.000", "85.000", "0.000"))
-        parties += Party("p-hallmark", "City Hallmarking Centre", PartyType.SPECIALIST, "en", "+911000000006", null, Balance("0.000"))
+        // Every adult has read the current notice. Everyone but the hallmarking centre agreed to WhatsApp
+        // messages, so messages to it would go as a link only. Rahul is under 18: his guardian has not said OK yet.
+        fun optIn(days: Long, channel: String) = WhatsAppOptIn(OptInStatus.IN, isoDaysAgo(days, 11, 0), channel, FakeOptInWords.VERSION)
+        val read = NoticeState(FakeOptInWords.NOTICE_VERSION, isoDaysAgo(20, 11, 0), FakeOptInWords.NOTICE_VERSION)
+        parties += Party(
+            "p-ravi", "Ravi", PartyType.KARIGAR, "ml", "+911000000001", karigarTerms, Balance("92.450", "148.720", "56.270"),
+            whatsappOptIn = optIn(20, OptInChannel.IN_PERSON), notice = read,
+        )
+        parties += Party(
+            "p-biswajit", "Biswajit", PartyType.KARIGAR, "bn", "+911000000002", karigarTerms, Balance("56.792", "56.792", "0.000"),
+            whatsappOptIn = optIn(18, OptInChannel.PAPER), notice = read,
+        )
+        parties += Party(
+            "p-manoj", "Manoj", PartyType.KARIGAR, "hi", "+911000000003", karigarTerms, Balance("44.426", "44.426", "0.000"),
+            whatsappOptIn = optIn(15, OptInChannel.LINK), notice = read, silver = Balance("78.625", "78.625", "0.000"),
+        )
+        parties += Party(
+            "p-ruby", "Ruby Jewellers", PartyType.SHOP, "en", "+911000000004", shopTerms, Balance("99.780", "99.780", "0.000"),
+            whatsappOptIn = optIn(30, OptInChannel.IN_PERSON), notice = read,
+        )
+        parties += Party(
+            "p-pearl", "Pearl Gold House", PartyType.SHOP, "ml", "+911000000005", shopTerms, Balance("85.000", "85.000", "0.000"),
+            whatsappOptIn = optIn(30, OptInChannel.PAPER), notice = read,
+        )
+        parties += Party(
+            "p-hallmark", "City Hallmarking Centre", PartyType.SPECIALIST, "en", "+911000000008", null, Balance("0.000"),
+            notice = read,
+        )
+        parties += Party(
+            "p-rahul", "Rahul", PartyType.KARIGAR, "bn", "+911000000006", karigarTerms, Balance("0.000", "0.000", "0.000"),
+            under18 = true,
+            guardian = Guardian("Tapan", "+911000000007", GuardianStatus.PENDING, null, OptInStatus.NONE),
+            notice = NoticeState(current = FakeOptInWords.NOTICE_VERSION),
+        )
 
         val ravi = PartyRef("p-ravi", "Ravi")
         val biswajit = PartyRef("p-biswajit", "Biswajit")
@@ -804,6 +874,19 @@ class FakeOttoApi(
             "The chain is ready to deliver. Amounts come from the API's paper rules, not from a model.",
             3, ActionSource.RULE,
         )
+        // Complaints: one open from Biswajit by WhatsApp 10 days ago, one from Ravi already answered.
+        grievances.add(
+            "g-1", GrievanceParty("p-biswajit", "Biswajit", "bn"),
+            "The weight on my receipt for lot 16 is not what I saw on the scale. Please check the photo.",
+            GrievanceVia.WHATSAPP, today.minusDays(10).atTime(19, 20).atOffset(ist), lotId = "l-16",
+        )
+        grievances.add(
+            "g-2", GrievanceParty("p-ravi", "Ravi", "ml"),
+            "I did not get the receipt for lot 9.",
+            GrievanceVia.LINK, today.minusDays(20).atTime(9, 5).atOffset(ist), lotId = "l-9",
+        )
+        grievances.answer("g-2", "Sent it again on WhatsApp. Sorry for the delay.", today.minusDays(18).atTime(10, 30).atOffset(ist))
+
         seedPlanner()
         draft(
             "a-4", "payment_match", null, "p-pearl", "Payment from Pearl Gold House",

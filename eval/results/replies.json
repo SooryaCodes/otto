@@ -1,0 +1,53 @@
+{
+  "generatedAt": "2026-12-01T14:23:11.528Z",
+  "set": "labels.json",
+  "rows": 189,
+  "report": {
+    "en": {
+      "replies": 39,
+      "accuracyPercent": 100,
+      "unclearSharePercent": 25.6,
+      "falseOk": 0,
+      "typedAccuracyPercent": 100,
+      "transcribedAccuracyPercent": 100,
+      "complaintAndStop": "3/3"
+    },
+    "ml": {
+      "replies": 35,
+      "accuracyPercent": 100,
+      "unclearSharePercent": 20,
+      "falseOk": 0,
+      "typedAccuracyPercent": 100,
+      "transcribedAccuracyPercent": 100,
+      "complaintAndStop": "3/3"
+    },
+    "hi": {
+      "replies": 35,
+      "accuracyPercent": 100,
+      "unclearSharePercent": 20,
+      "falseOk": 0,
+      "typedAccuracyPercent": 100,
+      "transcribedAccuracyPercent": 100,
+      "complaintAndStop": "3/3"
+    },
+    "bn": {
+      "replies": 33,
+      "accuracyPercent": 100,
+      "unclearSharePercent": 21.2,
+      "falseOk": 0,
+      "typedAccuracyPercent": 100,
+      "transcribedAccuracyPercent": 100,
+      "complaintAndStop": "3/3"
+    },
+    "ta": {
+      "replies": 32,
+      "accuracyPercent": 100,
+      "unclearSharePercent": 21.9,
+      "falseOk": 0,
+      "typedAccuracyPercent": 100,
+      "transcribedAccuracyPercent": 100,
+      "complaintAndStop": "3/3"
+    }
+  },
+  "misses": []
+}

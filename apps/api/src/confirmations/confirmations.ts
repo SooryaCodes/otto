@@ -19,7 +19,15 @@ import { newId } from '../common/ids.js';
 import { FILE_STORE, type FileStore } from '../storage/storage.js';
 import { WeighingsModule } from '../weighings/weighings.js';
 import { ConfirmationsService } from './confirmations.service.js';
-import { classifyReply, formatRupees, sameNumber } from '@otto/domain';
+import { NOTICE_VERSION, classifyMessage, formatRupees, sameNumber } from '@otto/domain';
+import { createHash } from 'node:crypto';
+import { EventsService } from '../events/events.service.js';
+import { MessageLog } from '../messaging/messenger.js';
+import { OutboxService } from '../messaging/outbox.js';
+import { complaintAckText } from '../messaging/texts.js';
+import { GrievancesService } from '../trust/grievances.service.js';
+import { PrivacyService, type PartyRow } from '../trust/privacy.service.js';
+import { WhatsAppTrustService } from '../trust/whatsapp-trust.service.js';
 import { MoneyModule, MoneyService } from '../money/money.js';
 import { NumberChangeService } from '../parties/number-change.js';
 import { PartiesModule } from '../parties/parties.js';
@@ -56,7 +64,36 @@ export class ConfirmationsController {
     @Inject(SPEECH) private readonly speech: SpeechToText,
     private readonly money: MoneyService,
     private readonly numbers: NumberChangeService,
+    private readonly privacy: PrivacyService,
+    private readonly trust: WhatsAppTrustService,
+    private readonly grievances: GrievancesService,
+    private readonly outbox: OutboxService,
+    private readonly messageLog: MessageLog,
+    private readonly events: EventsService,
   ) {}
+
+  /** Whether this person may confirm now: the guardian (under 18), then the notice. */
+  private gateView(p: PartyRow) {
+    const g = this.privacy.gate(p);
+    return {
+      gate: { notice: p.noticeVersion === NOTICE_VERSION ? ('ok' as const) : ('needed' as const), guardian: p.under18 ? (p.guardianStatus ?? 'pending') : ('not_needed' as const), ok: g.ok },
+      noticeVersion: NOTICE_VERSION,
+    };
+  }
+
+  /** A decision the gate stopped is explained on WhatsApp (the notice, or why nothing locked) and not retried. */
+  private async gated(party: PartyRow, subjectId: string | null, run: () => Promise<unknown>) {
+    try {
+      await run();
+    } catch (error) {
+      const code = error instanceof AppError ? error.code : null;
+      if (code === 'NOTICE_NEEDED' || code === 'GUARDIAN_PENDING' || code === 'GUARDIAN_REFUSED') {
+        await this.trust.explainGate(party, code, subjectId?.startsWith('wgh_') ? subjectId : null);
+        return;
+      }
+      throw error;
+    }
+  }
 
   /** What the karigar sees when he opens the confirm link: a weighing, or money he was given. */
   @Public()
@@ -82,6 +119,7 @@ export class ConfirmationsController {
       },
       lot: { id: lot.id, ref: lot.ref, item: lot.item, purity: purityLabel(lot.purityPpt), dueDate: lot.dueDate, metal: lot.metal, itemType: lot.itemType },
       accountUrl: this.links.accountUrl(this.links.sign({ kind: 'account', partyId: party.id, workshopId: lot.workshopId }, 90)),
+      ...this.gateView(party),
     };
   }
 
@@ -94,6 +132,7 @@ export class ConfirmationsController {
       money: { id: entry.id, kind: entry.kind, amountPaise: entry.amountPaise, amountText: formatRupees(entry.amountPaise), date: entry.date, note: entry.note, status: entry.status, createdAt: entry.createdAt },
       workshop: { name: workshopName },
       accountUrl: this.links.accountUrl(this.links.sign({ kind: 'account', partyId: party.id, workshopId: entry.workshopId }, 90)),
+      ...this.gateView(party),
     };
   }
 
@@ -183,6 +222,9 @@ export class ConfirmationsController {
       kind: r.weighing.kind,
       weight: r.weighing.weightMg == null ? null : formatWeight(r.weighing.weightMg),
       lot: { ref: r.lot.ref, item: r.lot.item },
+      // Before his OK: the notice (read at the tablet after his PIN), and a guardian's OK if he is under 18.
+      noticeNeeded: r.party.noticeVersion !== NOTICE_VERSION,
+      guardianPending: r.party.under18 && r.party.guardianStatus !== 'confirmed',
     }));
   }
 
@@ -213,7 +255,11 @@ export class ConfirmationsController {
     const body = req.body as { entry?: { changes?: { value?: { messages?: Msg[] } }[] }[] };
     const msgs = body.entry?.flatMap((e) => e.changes?.flatMap((c) => c.value?.messages ?? []) ?? []) ?? [];
     for (const m of msgs) {
+      // Any message opens that number's 24-hour service window.
+      await this.trust.touchWindow(m.from);
       const payload = m.button?.payload ?? m.interactive?.button_reply?.id;
+      // Notice read, WhatsApp yes or no, a guardian's answer.
+      if (payload && (await this.trust.handleTap(m.from, payload, m.id))) continue;
       const parsed = payload ? parseConfirmPayload(payload) : null;
       if (!parsed) {
         await this.freeReply(m);
@@ -228,8 +274,8 @@ export class ConfirmationsController {
         continue;
       }
       await this.db.insert(messages).values({ id: newId('msg'), workshopId: target.workshopId, partyId: target.party.id, weighingId: parsed.subject === 'weighing' ? parsed.id : null, direction: 'in', channel: 'whatsapp', body: m.button?.text ?? parsed.decision, providerId: m.id, status: 'received' });
-      if (parsed.subject === 'weighing') await this.confirmations.decide(parsed.id, { decision: parsed.decision, via: 'whatsapp', partyId: target.party.id });
-      else if (parsed.subject === 'money') await this.money.decide(parsed.id, { decision: parsed.decision, via: 'whatsapp', partyId: target.party.id });
+      if (parsed.subject === 'weighing') await this.gated(target.party, parsed.id, () => this.confirmations.decide(parsed.id, { decision: parsed.decision, via: 'whatsapp', partyId: target.party.id }));
+      else if (parsed.subject === 'money') await this.gated(target.party, parsed.id, () => this.money.decide(parsed.id, { decision: parsed.decision, via: 'whatsapp', partyId: target.party.id }));
       else await this.numbers.decide(parsed.id, { via: 'whatsapp', decision: parsed.decision, fromNumber: m.from }, { partyId: target.party.id }).catch((error: unknown) => this.log.warn(`number change tap for ${parsed.id} ignored: ${error instanceof Error ? error.message : String(error)}`));
     }
     return { ok: true };
@@ -250,27 +296,25 @@ export class ConfirmationsController {
   }
 
   /**
-   * A typed or spoken reply instead of a tap. If the sender has exactly one weighing waiting and a
-   * typed reply is a clear OK or Problem, it counts. A spoken one is read back with buttons and only
-   * the tap counts. Anything else goes to the owner. Nothing is guessed.
+   * A typed or spoken reply instead of a tap. A complaint becomes a grievance with its 90-day clock;
+   * "STOP" ends WhatsApp messages. Otherwise, if the sender has exactly one thing waiting and a typed
+   * reply is a clear OK or Problem, it counts; a spoken one is read back with buttons and only the tap
+   * counts. Anything else goes to the owner. Nothing is guessed, and an unclear reply never counts as OK.
+   * Every voice note is kept as evidence: the audio in the file store, its SHA-256 on the message and in the chain.
    */
   private async freeReply(m: { from: string; id: string; type: string; text?: { body: string }; audio?: { id: string; mime_type?: string } }) {
     if (m.type !== 'text' && m.type !== 'audio') return;
-    const senders = (await this.db.select().from(parties)).filter((p) => p.whatsapp && p.whatsapp.replace(/[^0-9]/g, '') === m.from);
+    const senders = (await this.db.select().from(parties)).filter((p) => sameNumber(p.whatsapp, m.from));
+    const media = m.type === 'audio' && m.audio?.id && this.messenger.downloadMedia ? await this.messenger.downloadMedia(m.audio.id).catch(() => null) : null;
     for (const party of senders) {
+      const via: 'whatsapp' | 'voice' = m.type === 'audio' ? 'voice' : 'whatsapp';
       let text = m.text?.body ?? null;
-      let via: 'whatsapp' | 'voice' = 'whatsapp';
-      if (m.type === 'audio' && m.audio?.id) {
-        via = 'voice';
-        if (!this.messenger.downloadMedia) {
-          text = null;
-        } else {
-          const media = await this.messenger.downloadMedia(m.audio.id).catch(() => null);
-          const t = media ? await this.speech.transcribe(media.body, media.mime, party.language, party.workshopId) : null;
-          text = t?.text ?? null;
-        }
+      let heard: { model: string; simulated: boolean } | null = null;
+      if (media) {
+        const t = await this.speech.transcribe(media.body, media.mime, party.language, party.workshopId);
+        text = t.text;
+        heard = { model: t.model, simulated: t.simulated };
       }
-      await this.db.insert(messages).values({ id: newId('msg'), workshopId: party.workshopId, partyId: party.id, weighingId: null, direction: 'in', channel: 'whatsapp', body: text ?? `[${m.type}]`, providerId: m.id, status: 'received' });
       const weighingsWaiting = await this.db
         .select({ id: weighings.id, lotId: weighings.lotId })
         .from(weighings)
@@ -279,27 +323,72 @@ export class ConfirmationsController {
       // Money he was given waits for him too. A number change does not: only a tap or his PIN decides it.
       const moneyWaiting = await this.db.select({ id: moneyEntries.id }).from(moneyEntries).where(and(eq(moneyEntries.partyId, party.id), eq(moneyEntries.status, 'pending')));
       const waiting = [...weighingsWaiting.map((w) => ({ ...w, subject: 'weighing' as const })), ...moneyWaiting.map((e) => ({ id: e.id, lotId: null, subject: 'money' as const }))];
-      const intent = classifyReply(text);
-      if (waiting.length === 1 && intent !== 'unclear') {
-        const only = waiting[0]!;
-        if (only.subject === 'money') {
-          if (via === 'voice') await this.money.sendReadBack(only.id, text!, intent);
-          else await this.money.decide(only.id, { decision: intent, via, partyId: party.id, note: text });
-        } else if (via === 'voice') await this.confirmations.sendReadBack(only.id, text!, intent);
-        else await this.confirmations.decide(only.id, { decision: intent, via, partyId: party.id, note: text });
+      const only = waiting.length === 1 ? waiting[0]! : null;
+      const messageId = await this.logInbound(party, m, text, media, heard, only);
+      const intent = classifyMessage(text);
+
+      if (intent === 'complaint') {
+        const g = await this.grievances.raise(party.workshopId, party.id, { text: text!, lotId: only?.lotId ?? null, via, messageId });
+        await this.outbox.toParty(party.id, { purpose: 'complaint_ack', body: complaintAckText(party.language, await this.privacy.workshopName(party.workshopId), g.dueDate), inReplyTo: messageId });
         continue;
       }
-      await this.actions.draft(party.workshopId, {
-        kind: 'alert',
-        lotId: waiting[0]?.lotId ?? null,
-        partyId: party.id,
-        title: `${party.name} replied${via === 'voice' ? ' by voice' : ''}`,
-        body: text ? `"${text}"` : 'A voice note that could not be transcribed.',
-        reason: waiting.length > 1 ? `${waiting.length} ${moneyWaiting.length ? 'entries' : 'weighings'} are waiting; the reply does not say which` : waiting.length === 0 ? 'Nothing is waiting for this person' : 'The reply is not a clear OK or Problem',
-        data: { key: `reply:${m.id}`, messageId: m.id },
-        source: 'rule',
-      });
+      if (intent === 'stop') {
+        await this.trust.stop(party, text!);
+        continue;
+      }
+      if (only && (intent === 'ok' || intent === 'problem')) {
+        if (only.subject === 'money') {
+          if (via === 'voice') await this.money.sendReadBack(only.id, text!, intent, messageId);
+          else await this.gated(party, only.id, () => this.money.decide(only.id, { decision: intent, via, partyId: party.id, note: text }));
+        } else if (via === 'voice') await this.confirmations.sendReadBack(only.id, text!, intent, messageId);
+        else await this.gated(party, only.id, () => this.confirmations.decide(only.id, { decision: intent, via, partyId: party.id, note: text }));
+      } else {
+        await this.actions.draft(party.workshopId, {
+          kind: 'alert',
+          lotId: waiting[0]?.lotId ?? null,
+          partyId: party.id,
+          title: `${party.name} replied${via === 'voice' ? ' by voice' : ''}`,
+          body: text ? `"${text}"` : 'A voice note that could not be transcribed.',
+          reason: waiting.length > 1 ? `${waiting.length} ${moneyWaiting.length ? 'entries' : 'weighings'} are waiting; the reply does not say which` : waiting.length === 0 ? 'Nothing is waiting for this person' : 'The reply is not a clear OK or Problem',
+          data: { key: `reply:${m.id}`, messageId: m.id },
+          source: 'rule',
+        });
+      }
+      // Inside the window: someone with no WhatsApp choice on record is asked once, with the exact words.
+      await this.trust.maybeAskOptIn(party.id);
     }
+  }
+
+  /** The inbound message row. A voice note's audio goes to the file store; its SHA-256 goes on the row and into the chain. */
+  private async logInbound(
+    party: PartyRow,
+    m: { id: string; type: string },
+    text: string | null,
+    media: { body: Buffer; mime: string } | null,
+    heard: { model: string; simulated: boolean } | null,
+    only: { id: string; lotId: string | null; subject: 'weighing' | 'money' } | null,
+  ) {
+    const weighingId = only?.subject === 'weighing' ? only.id : null;
+    const lotId = only?.lotId ?? null;
+    if (!media) {
+      return this.messageLog.record({ workshopId: party.workshopId, partyId: party.id, weighingId, lotId, direction: 'in', channel: 'whatsapp', body: text ?? `[${m.type}]`, providerId: m.id, status: 'received' });
+    }
+    const sha256 = createHash('sha256').update(media.body).digest('hex');
+    const ext = media.mime.includes('ogg') ? 'ogg' : media.mime.includes('mp4') || media.mime.includes('m4a') ? 'm4a' : media.mime.includes('wav') ? 'wav' : media.mime.includes('mpeg') ? 'mp3' : 'bin';
+    const key = `${party.workshopId}/voice/${m.id.replace(/[^A-Za-z0-9_.-]/g, '_')}-${party.id}.${ext}`;
+    await this.files.put(key, media.body, media.mime);
+    return this.db.transaction(async (tx) => {
+      const id = await this.messageLog.record(
+        { workshopId: party.workshopId, partyId: party.id, weighingId, lotId, direction: 'in', channel: 'whatsapp', body: text ?? '[voice note]', providerId: m.id, status: 'received', media: { key, sha256, mime: media.mime, bytes: media.body.length } },
+        tx,
+      );
+      await this.events.append(tx, party.workshopId, {
+        type: 'voice.received',
+        lotId,
+        data: { messageId: id, partyId: party.id, weighingId, moneyId: only?.subject === 'money' ? only.id : null, sha256, bytes: media.body.length, mime: media.mime, transcript: text, model: heard?.model ?? null, simulated: heard?.simulated ?? null },
+      });
+      return id;
+    });
   }
 }
 

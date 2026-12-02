@@ -50,6 +50,7 @@
     "returned": "Returned by me (pure)",
     "openLots": "Open lots",
     "noOpenLots": "No open lots.",
+    "nothingWaiting": "Nothing needs your OK right now.",
     "settlements": "Settlements",
     "settlementCheck": "Check it, then say OK.",
     "youReceive": "You receive",
@@ -154,6 +155,73 @@
     "phoneNote": "No phone of his own needed. His WhatsApp gets a copy if he has one.",
     "samplePin": "Sample PIN for every worker: {pin}",
     "done": "Done"
+  },
+  "notice": {
+    "link": "How your data is used",
+    "read": "I have read this",
+    "readOn": "You read this on {date}.",
+    "firstTitle": "Please read this first",
+    "first": "Read how your data is used before your first OK.",
+    "readIt": "Read it",
+    "beforeOk": "Before your first OK, please read how your data is used.",
+    "back": "Back to my account",
+    "changed": "The words changed. Please read them again."
+  },
+  "privacy": {
+    "guardianTitle": "Your parent or guardian",
+    "guardianPending": "Your parent or guardian has not said OK yet. Nothing can be confirmed until they do.",
+    "guardianRefused": "Your parent or guardian said no. Nothing can be confirmed.",
+    "guardianConfirmed": "Your parent or guardian said OK.",
+    "guardianWaiting": "Waiting for the guardian's OK. Nothing can be confirmed yet.",
+    "guardianStatus": {
+      "pending": "Waiting",
+      "confirmed": "Said OK",
+      "refused": "Said no"
+    },
+    "whatsappTitle": "WhatsApp messages",
+    "whatsappStatus": {
+      "in": "You get messages",
+      "out": "You stopped messages",
+      "none": "Not agreed yet"
+    },
+    "whatsappSince": "Since {date}",
+    "agree": "I agree",
+    "stop": "Stop messages"
+  },
+  "grievance": {
+    "title": "Complaints",
+    "why": "The workshop must answer each one within {days} days.",
+    "raise": "Raise a complaint",
+    "label": "What is wrong?",
+    "placeholder": "Write it here. You can also send a voice note on WhatsApp.",
+    "send": "Send complaint",
+    "sent": "Complaint sent. The workshop must answer it.",
+    "tooShort": "Write a few more words.",
+    "none": "No complaints.",
+    "raisedOn": "Raised {date}",
+    "answerBy": "Answer by {date}",
+    "daysLeft": "{n, plural, one {# day left} other {# days left}}",
+    "daysLate": "{n, plural, one {# day late} other {# days late}}",
+    "status": {
+      "open": "Open",
+      "overdue": "Late",
+      "answered": "Answered"
+    },
+    "answer": "Answer from the workshop",
+    "answeredOn": "Answered {date}"
+  },
+  "guardian": {
+    "title": "Your OK for {name}",
+    "subtitle": "{workshop} asks a parent or guardian before {name} can take gold or confirm anything.",
+    "under18": "Under 18",
+    "words": "What you agree to",
+    "readNotice": "Read the privacy notice",
+    "agree": "I agree",
+    "refuse": "I do not agree",
+    "agreed": "Thank you. {name} can now confirm weights.",
+    "refused": "You said no. {name} cannot take gold or confirm anything at {workshop}.",
+    "change": "To change this later, tell {workshop}.",
+    "already": "This was already answered."
   },
   "touch": {
     "touch": "Touch",
@@ -426,5 +494,25 @@
       "backLine": "{weight} g back, the centre kept {kept} g",
       "none": "Not sent for hallmarking yet."
     }
+  },
+  "art": {
+    "heroScale": "Hands laying a gold chain on a scale while a phone photographs it",
+    "bench": "A goldsmith's bench with a blowpipe, gold wire and a touchstone",
+    "scaleRest": "A balance scale at rest with an empty pan",
+    "pouches": "Small cloth pouches of gold, tied with thread",
+    "handover": "One hand passing a packet of gold to another",
+    "slips": "Blank slips under a brass weight, with a gold seal",
+    "stools": "Two empty stools at a goldsmith's bench",
+    "chai": "A glass of chai on the bench, the tools laid down",
+    "bead": "A single gold bead on its own",
+    "touchstone": "A touchstone with gold streaks beside a ring"
+  },
+  "oops": {
+    "notFoundTitle": "This page is not here",
+    "notFoundBody": "The link may be old or not complete.",
+    "errorTitle": "Something went wrong",
+    "errorBody": "This page did not load. Try again in a moment.",
+    "retry": "Try again",
+    "home": "Back to Otto"
   }
 }
