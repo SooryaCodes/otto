@@ -11,8 +11,8 @@ Android app (owner, counter staff, delivery person)          [apps/android]
 API: NestJS                                                   [apps/api]
    │   ├─ Checker and ledger rules                            [packages/domain]
    │   ├─ OpenAI vision (second, independent reading)
-   │   ├─ WhatsApp Cloud API (send, webhook)
-   │   ├─ Sarvam (voice replies, voice reminders)
+   │   ├─ Send policy (OutboxService) ──► WhatsApp Cloud API (send, webhook)
+   │   ├─ Sarvam (voice replies; spoken receipts)
    │   ├─ Scheduler (Otto AI every 15 minutes, reminder ladder)
    │   ├─ PDF renderer (Chromium, our paper templates)
    │   └─ OpenAPI tools  ◄──── Otto AI on Lyzr (plans and drafts; never sends)
@@ -49,6 +49,29 @@ Web: Next.js                                                  [apps/web]
 - **Advances and part payments** (`apps/api/src/money`) are entries the owner records and the karigar confirms through the same channels as a weighing: WhatsApp OK and Problem, the signed link, the bench PIN, and a voice reply read back for a tap. OK locks, Problem disputes and tells the owner. A settlement takes off only locked entries, one line each (`netMoney` in `packages/domain/src/money.ts`); waiting and disputed ones are listed, never taken off.
 - **A WhatsApp number change** (`apps/api/src/parties/number-change.ts`) is proposed by the owner and takes effect when the karigar taps OK from his old number or enters his PIN at the bench. If the old phone is lost, the owner forces it with a written reason; that goes into the chain and to both numbers. Rules: `packages/domain/src/number-change.ts`.
 
+## Touch and stones
+
+`apps/api/src/touch` and `packages/domain/src/touch.ts`, `stones.ts`: every weighing can carry its tested touch (with a photo of the slip) and its stones. Fine metal is worked out per weighing at its own touch; a returned piece's stones are taken off its gross weight before any sum. Gold and silver are kept as separate accounts everywhere.
+
+## Trust and the send policy
+
+- **Privacy and consent** (`apps/api/src/trust`, texts in `packages/domain/src/privacy.ts`): the privacy notice, the WhatsApp opt-in, a guardian's consent for someone under 18, and complaints with a 90-day clock. Every acknowledgement stores the exact words with their version and SHA-256 (`privacy_acks`) and appends an event. `confirmGate` and `issueGate` (`packages/domain/src/trust.ts`) refuse a confirmation until the current notice is read and, for a minor, until the guardian agrees. Details: `PRIVACY.md` (a draft for a lawyer).
+- **Send policy** (`apps/api/src/messaging/outbox.ts`): every business message goes through `OutboxService.toParty`. Inside the 24-hour window it is free-form; outside, a utility template only to a number that opted in; otherwise it is withheld and the owner is given the signed link. `meter.ts` prices what was sent, per lot and per month. Details: `WHATSAPP.md`.
+- **Retention:** database triggers keep `events` append-only and keep `messages`, `ai_calls`, `privacy_acks` and `grievances` for at least a year (migration 0007).
+
+## Planner: hallmarking trips and away dates
+
+- **Hallmarking** (`apps/api/src/planner/hallmarking.ts`): one record per trip, with the centre, the times, the grams sent and back, and the receipt photo. Turnaround per centre is the median of its last 10 trips (`packages/domain/src/turnaround.ts`); the Planner uses it from 3 trips, else 3 days. A trip with a weight counts as gold entrusted for hallmarking until it is weighed back, and is checked against the e-way limit.
+- **Away dates** (`apps/api/src/planner/away.ts`, rules in `packages/domain/src/away.ts`): a karigar's days away, set by him or entered by the owner and confirmed by him. Only the dates are kept, never a reason. Confirmed days that push a lot past its due date make it late, and Otto AI drafts a re-plan for the owner to approve.
+
+## Papers for compliance
+
+`apps/api/src/papers`: the owner's own rate for the day and the PIN code (`paper-settings.ts`), the Kerala e-way check and Part A (`eway.ts`), HUIDs from the hallmarking receipt (`huids.ts`), sale bills for hallmarked pieces (`sale-bill.ts`), gold held, ITC-04 and Tally exports (`ca-exports.ts`), and evidence PDFs with Part A of the Section 63(4) certificate (`evidence.ts`). Every sum and check comes from `packages/domain` (`trade-rules.ts`, `huid.ts`, `exports.ts`, `papers.ts`). Nothing is filed with a portal; each paper is marked for a CA's check or a lawyer's review.
+
+## Voice
+
+Speech to text for voice replies (`apps/api/src/speech`, Sarvam `saaras:v4`) and text to speech for spoken receipts (`apps/api/src/voice/tts.ts`, Sarvam Bulbul). A voice reply is read back for a tap and never locks on its own; a spoken receipt goes as a WhatsApp voice note only inside the window. Both are simulated by default.
+
 ## Otto AI
 
 - One orchestrator agent on Lyzr holds a goal per open lot: delivered on time, settled by both sides, papers drafted, nobody owed.
@@ -59,7 +82,7 @@ Web: Next.js                                                  [apps/web]
 
 ## Data
 
-PostgreSQL. Main tables: `workshops`, `users`, `parties`, `terms`, `orders`, `order_lines`, `lots`, `weighings`, `confirmations`, `disputes`, `events`, `agent_actions`, `documents`, `payments`, `consents`, `ai_calls`, `money_entries`, `number_changes`. A row in `confirmations` signs either a weighing or a money entry, never both. Schema lives in `apps/api/src/db/schema.ts` (Drizzle), migrations in `apps/api/drizzle/`.
+PostgreSQL. Main tables: `workshops`, `users`, `parties`, `orders`, `order_lines`, `lots`, `weighings`, `confirmations`, `disputes`, `events`, `agent_actions`, `documents`, `payments`, `consents`, `messages`, `ai_calls`, `settlements`, `money_entries`, `number_changes`, `away_periods`, `hallmark_trips`, `workshop_paper_settings`, `huids`, `privacy_acks`, `grievances`. A person's terms are columns on `parties`, and each lot keeps the terms it was issued with. A row in `confirmations` signs either a weighing or a money entry, never both. Schema lives in `apps/api/src/db/schema.ts` (Drizzle), migrations in `apps/api/drizzle/`.
 
 ## Hosting
 

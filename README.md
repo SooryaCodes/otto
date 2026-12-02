@@ -94,19 +94,43 @@ The designed walkthrough, 22 pages of device mockups and bentos: [screens/screen
 
 ## Sample papers
 
-Drafted from signed entries, every number computed in code: [delivery challan](papers/lot19-delivery-challan.pdf), [labour bill](papers/lot19-labour-bill.pdf), [sale bill](papers/tax-invoice-sale.pdf), [monthly statement](papers/statement.pdf). All names, GSTINs and phone numbers are placeholders.
+Drafted from signed entries, every number computed in code: [delivery challan](papers/lot19-delivery-challan.pdf), [labour bill](papers/lot19-labour-bill.pdf), [sale bill](papers/tax-invoice-sale.pdf), [monthly statement](papers/statement.pdf). Compliance papers (evidence PDFs, e-way Part A, gold held, ITC-04, Tally vouchers, a hallmarked sale bill): [papers/compliance](papers/compliance). All names, GSTINs and phone numbers are placeholders.
 
 ## Status
 
-Working prototype. It runs end to end on sample data with no keys:
+Working prototype. It runs end to end on sample data with no keys.
 
-- **Weighing:** a scale photo, the Checker (both readings must agree), then confirmation by a WhatsApp tap, a link or a bench PIN. A voice reply is read back and only a tap locks. Every lock sends the karigar a receipt.
-- **Proof:** a hash-chained log with a live replay, and an evidence file per lot whose SHA-256 anyone can recompute.
-- **Owner:** the board, lots, Otto AI drafts to approve, delivery challan and labour bill PDFs, settlements both sides approve, disputes. Each lot keeps the terms agreed when it was issued; any change to a person's terms is logged and told to them.
-- **Karigar:** his account in five languages, his record shared until a date he sets and stopped in one tap, and a copy of his data.
-- **Apps:** the web app with its landing page, and an Android app for the owner with an offline queue and an on-device reading.
+**Weighing and proof**
+- A scale photo read on the phone and in the cloud; the Checker accepts it only when both readings agree.
+- The other side confirms by a WhatsApp tap, a link or a bench PIN. A voice reply is read back and only a tap locks.
+- Touch on every weighing, with a photo of the testing slip; fine gold is worked out at each weighing's own touch.
+- Stone-set, kundan and enamel work: stones in grams or carats, gross and net kept.
+- Gold and silver are separate accounts.
+- A hash-chained log with a live replay, and an evidence file and PDF per lot or per karigar whose SHA-256 anyone can recompute.
 
-Simulated and labelled: WhatsApp sending, the cloud reading and speech when no keys are set, the bank feed, the GST, e-way and IRN portals, and the lender connection. Translations are drafts until native speakers from the trade check them.
+**Owner**
+- The board, lots, people, and Otto AI drafts to approve.
+- Settlements both sides approve, taking off only the advances and part payments the karigar signed for.
+- Disputes: the usual scale gap, a third scale, melt and fire assay for touch, then a neutral person.
+- A WhatsApp number change waits for the karigar's tap from his old number or his bench PIN.
+- The Planner uses each hallmarking centre's measured turnaround and the karigar's away dates.
+- Papers: delivery challan, labour bill, sale bill with HUIDs, the Kerala e-way check with Part A, gold held and entrusted, ITC-04 and Tally exports, each marked for a CA's check.
+
+**Karigar**
+- His account in five languages: gold and silver he holds, money he got, settlements to approve.
+- His away dates, receipts as voice notes if he wants them, and complaints with a 90-day clock.
+- His record shared until a date he sets and stopped in one tap, and a copy of his data.
+
+**Trust**
+- A privacy notice read before his first OK, a guardian's OK for a helper under 18, and a WhatsApp opt-in kept with the exact words shown: [PRIVACY.md](docs/engineering/PRIVACY.md) and [BREACH-RUNBOOK.md](docs/engineering/BREACH-RUNBOOK.md), both drafts for a lawyer.
+- Messages follow one policy: free-form inside WhatsApp's 24-hour window, otherwise templates only to numbers that opted in. A cost meter per lot and per month.
+
+**Apps**
+- Web: the owner's pages, the karigar's account, the confirm, bench, guardian and lender pages, and the landing page.
+- Android: the owner's app, with an offline queue and an on-device reading. A demo build (`./gradlew :app:assembleDemo`, about 24 MB) opens on the sample workshop and installs next to the real app.
+- One design for both ([DESIGN.md](docs/engineering/DESIGN.md)), audited screen by screen ([web](docs/engineering/DESIGN-AUDIT.md), [Android](docs/engineering/DESIGN-AUDIT-ANDROID.md)), with ten painted illustrations ([ART.md](docs/engineering/ART.md)).
+
+Simulated and labelled: WhatsApp sending, the cloud reading, speech to text and text to speech when no keys are set, the bank feed, the GST, e-way and IRN portals, and the lender connection. The WhatsApp templates are not registered with Meta yet. Translations are drafts until native speakers from the trade check them; legal texts are drafts until a lawyer checks them.
 
 ## What we will measure
 
@@ -125,7 +149,7 @@ Simulated and labelled: WhatsApp sending, the cloud reading and speech when no k
 
 ## Run it
 
-Monorepo: `apps/api` (NestJS, PostgreSQL), `apps/web` (Next.js), `apps/android` (Kotlin), `packages/domain` (the rules, shared). Every external service has a simulated driver, so it runs with no keys. Setup, tests and deployment: [docs/engineering/DEVELOPMENT.md](docs/engineering/DEVELOPMENT.md). How it is built: [ARCHITECTURE.md](docs/engineering/ARCHITECTURE.md), [decision records](docs/engineering/adr), [CHANGELOG.md](CHANGELOG.md).
+Monorepo: `apps/api` (NestJS, PostgreSQL), `apps/web` (Next.js), `apps/android` (Kotlin), `packages/domain` (the rules, shared). Every external service has a simulated driver, so it runs with no keys. Setup, tests and deployment: [docs/engineering/DEVELOPMENT.md](docs/engineering/DEVELOPMENT.md). How it is built: [ARCHITECTURE.md](docs/engineering/ARCHITECTURE.md), [API.md](docs/engineering/API.md), [WHATSAPP.md](docs/engineering/WHATSAPP.md), [decision records](docs/engineering/adr), [CHANGELOG.md](CHANGELOG.md).
 
 ## Team
 

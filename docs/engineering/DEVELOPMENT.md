@@ -36,6 +36,8 @@ Each driver is independent (`apps/api/.env`):
 | WhatsApp | `MESSAGING_DRIVER=whatsapp` and the `WHATSAPP_*` values | `WHATSAPP.md` |
 | Otto AI on Lyzr | `AGENT_DRIVER=lyzr`, `LYZR_API_KEY`, `LYZR_AGENT_ID` | `OTTO-AI.md` |
 | Files on Supabase | `STORAGE_DRIVER=supabase`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` | |
+| Voice replies (speech to text) | `SPEECH_DRIVER=sarvam`, `SARVAM_API_KEY`, `SARVAM_STT_MODEL` (default `saaras:v4`) | |
+| Spoken receipts (text to speech) | `TTS_DRIVER=sarvam`, `SARVAM_API_KEY`, `SARVAM_TTS_MODEL` (default `bulbul:v3`), `SARVAM_TTS_SPEAKER` (default `shubh`) | `WHATSAPP.md` |
 
 `GET /v1/health` shows which drivers are real and which are simulated.
 

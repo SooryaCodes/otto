@@ -39,29 +39,34 @@ Changed 2 December 2026: the serif (Instrument Serif) was ruled out for this aud
 - **Everything else:** Geist, with Noto Sans Malayalam, Bengali, Devanagari and Tamil as fallbacks for each script.
 - **Numbers in lists and tables:** Geist with tabular figures. No monospace anywhere.
 - **Indian scripts:** body lines at 1.6 and titles at 1.35 in Malayalam, Tamil, Bengali and Hindi (Latin: 1.5 and 1.15), so conjuncts never touch. Long words break rather than push the page sideways.
+- **Android:** the same fonts, bundled as `res/font/anek_*.ttf` (Latin, Malayalam, Tamil, Bangla, Devanagari) and `geist.ttf`, OFL, licences in `apps/android/third_party/fonts`. The big figure is always Anek Latin; a title takes the Anek for the app's language. Title line height is 40 sp in Indian scripts and 34 sp in Latin.
 
 | Step | Size | Font | Use |
 |---|---|---|---|
-| figure | 56px desktop, 48px phone, 600 | Anek | the screen's one big number |
-| title | 36px desktop, 30px phone, 600 | Anek | page title, person's name |
+| figure | 56px desktop, 48px phone, 48 sp Android; 600 | Anek Latin, tabular figures | the screen's one big number |
+| title | 36px desktop, 30px phone, 28 sp Android; 600 | Anek | page title, person's name |
 | heading | 18px, 600 | Geist | card and section headings |
 | body | 16px, 400 | Geist | everything readable |
 | note | 14px | Geist, ink-2 | dates, secondary notes |
 
-Weights always show three decimals and the unit with a thin space: `62.000 g`. The unit is ink-2 and smaller than the figure.
+Weights always show three decimals, then the unit after a narrow no-break space (U+202F), so the unit never wraps onto a line alone: `62.000 g`. The unit is ink-2 and smaller than the figure. Android uses U+202F everywhere; the web's `Grams` still puts a thin space (U+2009) inside a span that never wraps, which looks the same.
 
 ## Components
 
 - **Primary button:** ink fill, ivory text, full round, 48px tall (52px on phones). One per screen.
+- **Button labels** stay on one line. On Android a label that would wrap steps down from 16 sp to 12 sp first, with 16 dp side padding.
+- **Round icon buttons** (back, settings, "?"): 48 dp on Android, 44 px at least on the web.
 - **Secondary button:** surface-2 fill, ink text, full round. No outlines.
 - **Text button:** gold-deep text, no fill, for "See all", "Why?", "Edit".
-- **Status:** a 8px dot in the status colour followed by the word in ink ("Late", "Due Thu", "Confirmed"). No pill outlines.
+- **Status:** an 8px dot in the status colour followed by the word in ink ("Late", "Due Thu", "Confirmed"). No pill outlines. A status word may wrap to two lines but is never clipped.
 - **Person:** a round avatar with their initial on a pale tint of their own hue (stable per person), name in ink, role or language in ink-2.
 - **Weighing:** photo thumbnail (rounded 14px), the weight at heading size, what and when in ink-2, status on the right.
-- **Card:** surface, 20px radius, no border, no shadow. Its heading is 18px 600 with an optional text button on the right.
+- **Card:** surface, 20px radius, no border, no shadow. Its heading is 18px 600 with an optional text button on the right. When the heading and its action do not both fit (a long Malayalam or Tamil heading), the action drops below the heading.
+- **Switch:** gold when on; when off, an ink-3 thumb on a surface-3 track, so it still reads as a switch on a white card.
 - **List row:** 64px tall minimum, avatar or thumbnail on the left, one main line and one note line, a value or action on the right. Hover and press: surface-2.
 - **Disclosure:** "Why?" or "Details" as a text button that opens the explanation in place.
 - **Owner shell (web):** on wide screens a full-height sticky sidebar on surface-2: the Otto mark and the workshop's name at the top; Today, Lots, People, Otto AI; then a "Records" group (Hallmarking, Papers, Complaints); at the foot the sample marker (only in the sample workshop), the bench tablet and the signed-in person (name, then role; the role is never said twice). On phones and tablets, a top bar with the workshop and "?", and a light tab bar at the bottom: Today, Lots, People, Otto AI and More (the records, the bench tablet, the person).
+- **Android bottom bar:** Today, Lots, Needs you, People. A tab tap pops back to Today, the root once signed in, so Back and tab taps stay true.
 - **Sample marker:** made-up data is marked with a gold dot and the word "Sample", never "simulated", "fixtures" or "placeholder".
 - **Form fields:** a 14px ink-2 label over a filled surface-2 field, 48px tall; buttons beside a field are 48px too, so a row of field and buttons lines up. No white fields inside grey panels.
 - **Empty state:** one sentence of what will appear here, and the action that makes it appear.

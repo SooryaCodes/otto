@@ -5,6 +5,34 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 ## [Unreleased]
 
 ### Added
+- Touch on every weighing, with a photo of the testing slip. Fine gold is worked out from each weighing's own touch, rounded once to the nearest milligram.
+- A return tested below the touch given, beyond the agreed tolerance (0.40 by default), becomes a Needs you item. Its dispute can go to melt and fire assay at a centre both sides name, and the result is recorded.
+- Stone-set, kundan and enamel work: stones given and returned in grams or carats, gross and net kept, and wastage that can differ by kind of work.
+- Touch-based settlement: returned pieces credited at an agreed touch.
+- Advances and part payments are entries the karigar signs: WhatsApp OK or Problem, the confirm link, or his bench PIN. A voice reply is read back and only a tap locks. A receipt follows each lock, and his account shows the money he got.
+- Settlements take off only money he signed for, one line each. Unsigned and disputed entries are shown, never taken off. `GET /settlements/preview` shows a settlement as it would be drafted now.
+- Away dates for home trips: a karigar sets his own days or confirms the owner's entry. The workshop sees only "away" and the dates. Lots pushed past their due date are flagged and Otto AI drafts a new date to approve.
+- Hallmarking trips with the centre's receipt photo. Turnaround per centre is the median of its last 10 trips; the Planner uses it from three trips, else 3 days.
+- Spoken receipts as WhatsApp voice notes in his language, when he asks for them and only inside the 24-hour window (Sarvam Bulbul, simulated by default).
+- A "?" on every main screen speaks a short explanation in the user's language and shows the words (web Speech API, Android TextToSpeech).
+- HUIDs from the hallmarking receipt, with its photo, linked to the lot. Status: in stock, sold, melted or returned.
+- Sale bills for hallmarked pieces: each HUID, gold and silver, purity in carat and fineness, hallmarking charges and the BIS purity line.
+- Kerala e-way check at the owner's own rate before a big issue, delivery or hallmarking trip is saved, with Part A as a sheet and as JSON. Nothing is filed.
+- Gold held, entrusted and in hand on any date (Kerala Trade Circular 1/2025) as JSON, CSV and PDF.
+- ITC-04 Table 4 and 5A rows and Tally Prime vouchers for a period, marked for a CA's check. Samples in `papers/compliance/`.
+- Evidence PDF for a lot or a karigar's whole account, with its SHA-256, the chain head and a pre-filled Part A of the Section 63(4) certificate (a draft for a lawyer).
+- Privacy notice in five languages, read before a person's first OK. Every text shown is stored with its version and SHA-256. `PRIVACY.md` and `BREACH-RUNBOOK.md` (drafts for a lawyer).
+- A helper under 18 needs a guardian's OK, by WhatsApp or link, before gold is issued or anything is confirmed.
+- Complaints from the account page or WhatsApp ("complaint" in five languages), with a 90-day clock and the owner's answer.
+- WhatsApp opt-in recorded per number with the date, the channel and the exact words. STOP or the account page withdraws it.
+- A WhatsApp cost meter per lot and per month.
+- Voice notes kept as evidence with their SHA-256 and shown on the lot.
+- Reply intent eval per language: `pnpm -F @otto/eval replies` and `replies:holdout`.
+- Illustrations: ten painted pieces for empty states, sign-in, the locked moment and errors, on the web and Android (`docs/engineering/ART.md`, the Illustrations section of `DESIGN.md`).
+- Web: `/people` and a karigar's page `/people/[id]` with his settlement now and Give money; `/hallmarking`, `/papers` and `/grievances` (complaints); the guardian's page `/g/[token]` and the notice `/n`. Touch, stones, net and silver on the lot, board, account and confirm pages. HUIDs, the evidence PDF, messages and voice notes on the lot. Away days, voice receipts, privacy choices and complaints on the karigar's account.
+- Android: touch, slip photo and stones on Weigh; gross, net, fine and the touch check on the lot; kind of work on a new lot; silver out on Today; a person page with advances, away dates and the voice switch; unsigned money and complaints in Needs you; hallmarking trips, HUID entry with the receipt photo, and the e-way warning before a big issue is saved; under 18, guardian and opt-in when adding a person. Room v2 with `MIGRATION_1_2`.
+- Android demo build (`./gradlew :app:assembleDemo`): R8, the sample workshop, arm64 and armv7 only, installs next to the real app as `com.zevoralabs.otto.demo`, signed with the debug key, about 24 MB.
+- API migrations 0004 to 0009: touch and stones, money entries and number changes, papers and HUIDs, trust, planner trips, one hallmarking trip record.
 - Android: workshop settings from the API (name, scale decimals and capacity; owner only, cached offline), recent weighings from `GET /weighings` with unsent ones on top, switching between sample and real data clears every cached thing and the session, an R8 release build signed from `keystore.properties` (made by `scripts/make-keystore.sh`, which asks for every password) with a debug-key fallback, SVG sample photos shown, and 10 more tests (51).
 - Landing page (`/`): the promise beside a live confirm card, the four steps, a working **Try the Checker** built on `@otto/domain` (also without JavaScript), the three sides, Otto AI asking first, five languages, pricing and fair questions. Share image, sitemap, robots, owl icon, and credited Wikimedia Commons photographs (`public/landing/CREDITS.md`).
 - Web: the karigar's account has a My record section in five languages. He shares his record with a bank or a person for 1, 3 or 6 months, sends the link on WhatsApp, stops a share in one tap, sees earlier shares and downloads his data. The owner's lot page downloads the evidence file.
@@ -32,16 +60,17 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 - Deploy: API Dockerfile (with Chromium for PDFs) and Railway config; `DEVELOPMENT.md` for setup, tests and deployment.
 - Docs: `OTTO-AI.md` (how the agent works, its limits, Lyzr set-up), `WHATSAPP.md` (template, webhook).
 
-### Fixed
-- Patching one field of a person (`PATCH /parties/:id`) no longer resets their language to English, clears their WhatsApp number and puts their terms back to the defaults. Zod 4 applies defaults inside `partial()`, so the patch schema is now written out without defaults.
-
-### Security
-- Web: security headers on every page, and `no-referrer` on pages opened from a signed link so the token never leaks to a linked site.
-- Every change to a person or their terms is a hash-chained `party.updated` event, and the person is told in their language. A WhatsApp number change is sent to both the old and the new number, so a number cannot be switched quietly to one someone else controls.
-- CI on every push: privacy check, rules and API tests against Postgres, web typecheck, lint and build, Android unit tests and a debug APK.
-- API: security headers (helmet), rate limits per client IP behind the proxy (300 a minute by default; 10 a minute for sign-in; 20 for bench PINs), request ids on every response and log line, a 1 MB JSON limit, CORS limited to the web origins, and production refuses to start with default or short secrets.
-
 ### Changed
+- Gold and silver are separate accounts on balances, the board, the karigar's account, settlements and receipts. They never add into each other.
+- A WhatsApp number change waits for his tap from the old number or his bench PIN. A lost phone can be forced by the owner with a written reason, which is logged and sent to both numbers. `PATCH /parties/:id` with a new number now only proposes it.
+- Every business message goes through one send policy: free-form inside the 24-hour window; outside it, a utility template only to a number that opted in; otherwise it is withheld and the owner gets the signed link to hand over.
+- WhatsApp messages in five languages: the confirm message shows gross, stones, net and touch and says silver for silver lots; the settlement-ready message shows money taken off and the net.
+- One hallmarking trip record: centre, times for the Planner's turnaround, grams sent and back, and the receipt photo, on one card on the lot page, the Hallmarking page and the Android lot screen. A trip with a weight is checked against Kerala's ₹10 lakh e-way limit before saving; marking it back takes the weight back, and what the centre kept shows on the trip and in the held record. Replaces the `/papers/hallmarking` routes and the `hallmark_weights` table (migration 0009).
+- Anek replaces Instrument Serif for titles and the big figure, on the web and Android: Anek Latin, with Anek Malayalam, Bangla, Devanagari and Tamil for titles in those scripts, and taller lines for Indian scripts. No serif anywhere.
+- Web: a finished owner shell. A full-height sidebar with the workshop, Today, Lots, People, Otto AI and a Records group (Hallmarking, Papers, Complaints), the sample marker, the bench tablet and the signed-in person. Phones get a top bar and a five-tab bottom bar.
+- Web: no developer words in the product. "Sample" replaces Simulated, fixtures mode and placeholder; error pages use plain words.
+- Web: the landing page rebuilt. One karigar at 9 PM with the live confirm page, the held-out reply test (0 false OKs in 50), the four steps, five languages, both sides, honest limits and the sample workshop's first screen. The photographs, the Checker demo and the pricing table are gone.
+- Android: the bottom tab is "Needs you", and tabs pop back to Today. Sample data controls follow `BuildConfig.ALLOW_SAMPLE` instead of `DEBUG`, so the demo build has them.
 - Each lot keeps the wastage allowance and labour rate agreed when it was issued (migration 0003, existing lots backfilled). A later change to a person's terms applies to new lots only; loss verdicts, the board and settlements use each lot's own terms.
 - A voice reply no longer locks a weighing on its own. Otto reads back what it heard with OK and Problem buttons, and only the tap locks. Typed replies work as before.
 - Speech to text moves to Sarvam `saaras:v4` with `mode=transcribe` (`saarika:v2.5` is deprecated).
@@ -58,6 +87,22 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 
 ### Removed
 - `@nestjs/observe` and `@nestjs/mau`, which `nest new` adds by default (no telemetry to outside services).
+
+### Fixed
+- "Not right" in Bengali (ঠিক নেই, thik nei) was read as OK and could have locked a weighing. An OK word with a negation beside it now counts as a problem, and a colon or semicolon after a word no longer hides it from the classifier.
+- Challans and labour bills printed 999 silver as 24K. Paper templates fall back to Noto fonts for Indian scripts.
+- Web: the settlement page expected fields the API never sent (period and pending status); one adapter in `client.ts` maps them.
+- Web: design audit of every page (`docs/engineering/DESIGN-AUDIT.md`), including HUID Mark sold, melted and returned buttons that never sent their status, the masked number in both places on a karigar's page, card holes, the contrast of empty values and 44 px tap targets.
+- Android: design audit of every screen (`docs/engineering/DESIGN-AUDIT-ANDROID.md`), 30 fixes: Needs you shows days, not ISO dates; rows, headings and buttons safe for Malayalam and Tamil; the camera edge to edge; round buttons 48 dp; a visible off switch; no developer words.
+- Patching one field of a person (`PATCH /parties/:id`) no longer resets their language to English, clears their WhatsApp number and puts their terms back to the defaults. Zod 4 applies defaults inside `partial()`, so the patch schema is now written out without defaults.
+
+### Security
+- Events can never be changed or deleted, and messages, model calls, privacy acknowledgements and complaints are kept at least a year (database triggers, migration 0007). Only the sample workshop is exempt.
+- Nobody can confirm a weight, money or a settlement until they have read the current privacy notice, and a person under 18 not until the guardian agrees (403 `NOTICE_NEEDED`, `GUARDIAN_PENDING`, `GUARDIAN_REFUSED`).
+- Web: security headers on every page, and `no-referrer` on pages opened from a signed link so the token never leaks to a linked site.
+- Every change to a person or their terms is a hash-chained `party.updated` event, and the person is told in their language. A WhatsApp number change is sent to both the old and the new number, so a number cannot be switched quietly to one someone else controls.
+- CI on every push: privacy check, rules and API tests against Postgres, web typecheck, lint and build, Android unit tests and a debug APK.
+- API: security headers (helmet), rate limits per client IP behind the proxy (300 a minute by default; 10 a minute for sign-in; 20 for bench PINs), request ids on every response and log line, a 1 MB JSON limit, CORS limited to the web origins, and production refuses to start with default or short secrets.
 
 ## [0.1.0] - 2026-11-20
 

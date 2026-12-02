@@ -2,6 +2,35 @@
 
 Things that cost time to find out. Newest first.
 
+## 2026-12-02 (trust, web design)
+- **The reply intent eval found a real safety bug on its first run.** In Bengali, "not right" (ঠিক নেই, thik nei) was read as OK and could have locked a weighing. An OK word with a negation beside it is now a problem. On the held-out set every language is 80 to 100% right with zero false OKs, and every miss goes to unclear.
+- **A colon after a word hid it from the reply classifier.** Tokens now strip `:` and `;` too.
+- **New code must send through `OutboxService.toParty`,** never `messenger.send*` directly, or it skips the opt-in and 24-hour window rules.
+- **The `otto` database role cannot create databases.** Make a test database as the local superuser: `createdb -h localhost -O otto <name>`.
+- **(web) A button whose `formAction` is a server action loses its own name and value:** React renames it `$ACTION_REF_n`. The HUID Mark sold, melted and returned buttons never sent their status because of it. Bind the value into the action.
+- **(web) CSS outside a cascade layer beats Tailwind v4 utilities.** Put component CSS in `@layer components`.
+- **(web) Next 16's dev badge sits bottom-left, over the sidebar's user row.** `devIndicators: false` in `next.config.ts`.
+- **(web) Full-page CDP screenshots show entrance-animated parts blank.** Capture with reduced motion.
+- **The space before a unit is a special character.** The web puts a thin space (U+2009) in JSX and Android a narrow no-break space (U+202F). A find and replace typed with a normal space silently misses both.
+
+## 2026-12-01 (planner, papers)
+- **Drizzle's migrator skips any migration whose journal `when` is older than the newest one already applied,** without an error. It came up on three branches as they merged: once 0008 ran on a shared database, 0004 and 0005 were skipped. Merge migrations in `when` order, give every new migration a later `when` than any already merged, and never apply a later migration to a shared database first. A shared database must get 0004 to 0007 before 0008. Fresh databases are fine.
+- **Parallel builders picked the same table name.** Agree table and route names before work runs in parallel.
+- **The scratchpad was shared between builders and a helper script was overwritten.** Keep scripts in a private subfolder.
+- **Sarvam text to speech:** `bulbul:v4-flash` needs persona speakers and has none for `ml-IN`; `bulbul:v3` with `shubh` covers all five languages. Opus was refused at the default 22050 Hz, so ask for 16 kHz. WhatsApp shows only Ogg Opus as a voice note, so check for the Ogg header (`OggS`) and fall back to MP3.
+- **(web) Lint's `react-hooks/purity` rejects `Date.now()` in render,** server components included. Use a helper.
+- **The ITC-04 offline tool is an Excel workbook that reads and writes JSON only.** Otto's CSV follows the sheet's column order, for pasting from row 7.
+- **BIS prescribes no fixed sentence for the purity line on a sale bill;** clause 7.4 names the four HUID states. Otto's line follows the BIS jeweller FAQ, question 19.
+- **The BSA Schedule text for the Section 63(4) certificate** comes from the Gazette (the PRS copy), cross-checked with AdvocateKhoj. The Gazette's colon and dash after a heading is printed as a colon and a hyphen (`:-`), to keep the no-dash rule.
+
+## 2026-11-30 (touch, advances)
+- **The API and the web read `@otto/domain` from `dist`.** Run `pnpm -F @otto/domain build` after a domain change, or the e2e tests fail to import.
+- **A Drizzle `text` enum is TypeScript only.** The new dispute stage `assay` needed no SQL.
+- **Android's `OttoJson` has `explicitNulls = false`:** optional fields are left out, which Zod's `.optional()` needs (it rejects null).
+- **A Room version bump needs a `Migration`,** and ksp writes `app/schemas/.../N.json`. Commit it.
+- **`pnpm typecheck` in `apps/api` takes about 2 minutes,** longer than a 120 second tool timeout.
+- **(web) The settlement page expected fields the API never sent** (period and a pending status). One adapter in `client.ts` now maps them.
+
 ## 2026-11-30 (android, settings, recent list, release)
 - **R8 full mode broke ML Kit in the release build, and only on the Weigh screen.** ML Kit creates its registrars (`TextRegistrar`, `VisionCommonRegistrar`) by name from manifest meta-data. firebase-components ships `-keep class * implements ComponentRegistrar`, but in R8 full mode (AGP 8+ default) a keep rule without members no longer keeps the no-argument constructor, so logcat showed `NoSuchMethodException: TextRegistrar.<init> []` at start (as a warning) and the app crashed later with an obfuscated NPE when `TextRecognition.getClient` ran. Fix in `proguard-rules.pro`: `-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }`. The release build compiled and Today worked, so open every screen of a release build, the camera included; R8's class merging also made the crash's mapping point at a CameraX class.
 - **Port 4000 is not always Otto's API.** Another local server can hold it (every route then says `Cannot GET`). Check that `GET /v1/health` returns `{"ok":true,...}` before blaming the app, and run Otto on another port with `PORT=4010` if needed (from the emulator: `http://10.0.2.2:4010/v1`). In the app, change the server with a long-press on the Sign in logo.

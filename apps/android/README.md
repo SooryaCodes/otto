@@ -4,7 +4,7 @@ The owner's app: counter staff and the delivery person use it too. Karigars neve
 
 It photographs the scale display, reads it on the phone with ML Kit, hashes the photo, and sends both to the API, where the Checker decides. It shows what the API returns and nothing else: it never computes fine gold, losses, money or pass and fail (`docs/engineering/adr/0002-native-thin-apps.md`).
 
-Spec: `docs/engineering/MOBILE-SPEC.md`. Look: `docs/engineering/DESIGN.md`. API contract: `docs/engineering/API.md`.
+Spec: `docs/engineering/MOBILE-SPEC.md`. Look: `docs/engineering/DESIGN.md` (audit: `docs/engineering/DESIGN-AUDIT-ANDROID.md`). API contract: `docs/engineering/API.md`.
 
 ## Build and test
 
@@ -14,8 +14,9 @@ Needs JDK 17 and the Android SDK (platform 36.1, build tools 36 or newer). Gradl
 cd apps/android
 echo "sdk.dir=$HOME/Library/Android/sdk" > local.properties   # once, if Android Studio has not made it
 ./gradlew :app:assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
-./gradlew :app:testDebugUnitTest    # JVM unit tests (51)
+./gradlew :app:testDebugUnitTest    # JVM unit tests (112)
 ./gradlew :app:assembleRelease      # R8 release build, see "Release build"
+./gradlew :app:assembleDemo         # small demo build on the sample workshop, see "Demo build"
 ```
 
 ## Release build
@@ -45,6 +46,22 @@ The script runs `keytool` (from the JDK), asks for every password itself and nev
 
 A release build talks only to the real API (no sample data), and allows plain HTTP only to `10.0.2.2` and `localhost`.
 
+### Demo build
+
+A small build anyone can install to try Otto on a phone:
+
+```sh
+./gradlew :app:assembleDemo         # app/build/outputs/apk/demo/app-demo.apk, about 24 MB
+```
+
+- Optimised by R8 like release, from the same keep rules.
+- Opens on the sample workshop (`DEFAULT_USE_FAKE`), with the sample controls of a debug build (`ALLOW_SAMPLE`).
+- Native code for arm64 and armv7 only.
+- Installs next to the real app as `com.zevoralabs.otto.demo` (version name ends in `-demo`).
+- Signed with the debug key, so it is for sharing and testing, never for the Play Store.
+
+Sample data controls (the sample switch, "Use the sample workshop", Settings > Developer) follow `BuildConfig.ALLOW_SAMPLE`: on in debug and demo builds, off in release.
+
 ## Run on the emulator
 
 ```sh
@@ -59,14 +76,14 @@ Or open `apps/android` in Android Studio and press Run.
 
 Debug builds start on **sample data**: `FakeOttoApi` keeps a sample workshop in memory (placeholder names such as Ravi, Biswajit, Manoj and Ruby Jewellers, numbers such as `+911000000000`) and plays the server's part, including a small imitation of the Checker, a simulated karigar tapping OK about 8 seconds after a weighing passes (`via: demo`), and the lot closing when its scrap is confirmed. Any phone and password sign in.
 
-Switch it in either place (debug builds only):
+Switch it in either place (debug and demo builds):
 
 - **Settings > Server > Switch to the real server** (or **Switch to sample data**), with a short confirmation.
 - **Sign in screen: long-press the logo** for the server URL and the same switch.
 
 Switching clears everything on the phone that belongs to the other side, so nothing from the sample ever shows against a real server: queued weighings and their photos (they were made against the other API), cached lists, the cached workshop, the fake's own in-memory data, and the session (a sample token means nothing to a real server, so you sign in again). The confirmation says how many weighings waiting to send will be deleted. `DataSourceSwitch` does this; `DataSourceSwitchTest` checks it.
 
-With the switch off the app calls the real API at the **Server URL** (default `http://10.0.2.2:4000/v1`, which is the host machine as seen from the emulator). On a phone, use the laptop's LAN address; debug builds allow plain HTTP to any host, release builds only to `10.0.2.2` and `localhost`. **Use the sample workshop** on the sign in screen calls `POST /v1/demo/session` (debug builds only). Photo URLs the API returns on `localhost` are pointed at the configured server's host, since `localhost` on the emulator is the emulator itself.
+With the switch off the app calls the real API at the **Server URL** (default `http://10.0.2.2:4000/v1`, which is the host machine as seen from the emulator). On a phone, use the laptop's LAN address; debug builds allow plain HTTP to any host, release builds only to `10.0.2.2` and `localhost`. **Use the sample workshop** on the sign in screen calls `POST /v1/demo/session` (debug and demo builds). Photo URLs the API returns on `localhost` are pointed at the configured server's host, since `localhost` on the emulator is the emulator itself.
 
 Sample data extras in Settings > Developer (shown while sample data is on):
 
@@ -98,15 +115,16 @@ app/src/main/java/com/zevoralabs/otto/
     GuideFrame.kt                 guide frame in the preview and in the captured image
     ScaleTextReader.kt            ML Kit text recognition (Latin, bundled model)
   ui/
-    theme/                        DESIGN.md tokens; Instrument Serif for the big figure, Geist (tabular figures) for the rest
-    format/WeightText.kt          "62.000" -> "62.000 g" (thin space), padding only, never rounding
+    theme/                        DESIGN.md tokens; Anek for titles and the big figure, Geist (tabular figures) for the rest
+    format/WeightText.kt          "62.000" -> "62.000 g" (narrow no-break space), padding only, never rounding
     format/PhotoUrls.kt           points localhost photo URLs at the configured server
     format/Units.kt               form input to integers (bp, paise, mg) without floats
     components/                   cards, list rows, chips, status dots, buttons, Why? disclosures
-    nav/                          type-safe routes, bottom bar (Today, Lots, Otto, People)
-    signin/ home/ parties/ lots/ weigh/ needsyou/ settings/
+    nav/                          type-safe routes, bottom bar (Today, Lots, Needs you, People); tabs pop back to Today
+    help/                         the "?" that speaks a short explanation (TextToSpeech)
+    signin/ home/ parties/ lots/ weigh/ needsyou/ papers/ settings/
 app/src/main/res/values*/strings.xml   en, plus draft ml, hi, bn, ta (need native review)
-app/src/main/res/font/                 Geist and Instrument Serif (OFL, see third_party/fonts)
+app/src/main/res/font/                 Geist and Anek (Latin, Malayalam, Tamil, Bangla, Devanagari; OFL, see third_party/fonts)
 app/src/test/                          unit tests
 ```
 
@@ -126,14 +144,14 @@ app/src/test/                          unit tests
 
 ## Rules the app keeps
 
-- Weights are shown as the API sends them, three decimals, a thin space and `g`, with tabular figures (no monospace, per DESIGN.md).
+- Weights are shown as the API sends them, three decimals, a narrow no-break space and `g`, with tabular figures (no monospace, per DESIGN.md).
 - Numbers never change with the language: counts are passed into strings as text, and dates keep ASCII digits.
 - Every string comes from `strings.xml`. The four translations are drafts marked for native-speaker review.
 - No real names, phone numbers or photos in code, sample data, tests or screenshots.
 
 ## Screenshots
 
-In `docs/screenshots/`, taken on the `Pixel_9` emulator (sample data only):
+In `apps/android/docs/screenshots/`, taken on the `Pixel_9` emulator (sample data only), before Anek and the design audit. Screenshots after both are `docs/screenshots/android-*.jpg` at the repo root (`-ml` for Malayalam).
 
 | File | Screen |
 |---|---|
