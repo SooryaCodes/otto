@@ -13,7 +13,9 @@ export type LinkClaims =
   | { kind: 'account'; partyId: string; workshopId: string }
   | { kind: 'record'; partyId: string; consentId: string; workshopId: string }
   /** A money entry to confirm. Opens the same confirm page (/c) as a weighing. */
-  | { kind: 'money'; partyId: string; moneyId: string; workshopId: string };
+  | { kind: 'money'; partyId: string; moneyId: string; workshopId: string }
+  /** Sent to the guardian of a person under 18; partyId is the minor's. */
+  | { kind: 'guardian'; partyId: string; workshopId: string };
 
 @Injectable()
 export class LinksService {
@@ -58,6 +60,15 @@ export class LinksService {
 
   recordUrl(token: string) {
     return `${this.env.PUBLIC_WEB_URL}/records/${token}`;
+  }
+
+  guardianUrl(token: string) {
+    return `${this.env.PUBLIC_WEB_URL}/g/${token}`;
+  }
+
+  /** The standalone privacy notice; public, so no token. */
+  noticeUrl(lang: string) {
+    return `${this.env.PUBLIC_WEB_URL}/n?lang=${lang}`;
   }
 }
 

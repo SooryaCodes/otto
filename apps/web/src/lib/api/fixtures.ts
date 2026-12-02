@@ -60,6 +60,18 @@ import type {
   User,
   Weighing,
 } from "./types";
+import {
+  assertCanConfirm,
+  assertGuardianOk,
+  assertShareWords,
+  benchFlags,
+  confirmTrustFields,
+  createFakeTrustApi,
+  resetTrust,
+  trustExport,
+  trustPartyFields,
+  type TrustBase,
+} from "./fixtures-trust";
 
 export const FAKE_OWNER_TOKEN = "fake-owner-token";
 export const SAMPLE_PIN = "1234";
@@ -159,6 +171,8 @@ function seedParties(): Party[] {
         purityPpt: 916,
       },
     },
+    // Under 18: his guardian Tapan has not said OK yet (fixtures-trust.ts).
+    karigar("k-rahul", "Rahul", "bn", 8, 300, 150),
   ];
 }
 
@@ -244,6 +258,18 @@ function seedLots(): LotSeed[] {
       dueDate: "2026-11-28",
       status: "open",
       risk: "late",
+      plan: null,
+    },
+    {
+      // Weighed before the owner learned Rahul is 17; his OK now waits for his guardian.
+      id: "lot-25",
+      ref: "L-0025",
+      karigarId: "k-rahul",
+      item: "22K ear studs, 4 pairs",
+      purityPpt: 916,
+      dueDate: "2026-12-14",
+      status: "open",
+      risk: "on_track",
       plan: null,
     },
     {
@@ -359,6 +385,8 @@ function seedWeighings(parties: Party[], lots: LotSeed[]): Weighing[] {
     { id: "w-180", lotId: "lot-27", direction: "issue", kind: "metal", phone: "250.000", cloud: "250.000", status: "locked", createdAt: at("2026-11-26", "11:00"), confirmedAt: at("2026-11-26", "11:12") },
     // Ramesh
     { id: "w-160", lotId: "lot-23", direction: "issue", kind: "metal", phone: "18.400", cloud: "18.400", status: "locked", createdAt: at("2026-11-12", "15:02"), confirmedAt: at("2026-11-12", "15:20") },
+    // Rahul, under 18, waiting for his guardian's OK
+    { id: "w-170", lotId: "lot-25", direction: "issue", kind: "metal", phone: "8.400", cloud: "8.400", status: "pending", createdAt: at("2026-11-29", "15:10") },
   ];
 
   return seeds.map((s) => {
@@ -616,7 +644,7 @@ function seed(): Store {
     lots,
     weighings,
     chains: buildChains(lots, weighings, parties),
-    confirmTokens: { "demo-w120": "w-120", "demo-w130": "w-130", "demo-w141": "w-141" },
+    confirmTokens: { "demo-w120": "w-120", "demo-w130": "w-130", "demo-w141": "w-141", "demo-w170": "w-170" },
     accountTokens: {
       "demo-biswajit": "k-biswajit",
       "demo-manoj": "k-manoj",
@@ -624,6 +652,7 @@ function seed(): Store {
       "demo-ravi": "k-ravi",
       "demo-selvam": "k-selvam",
       "demo-ramesh": "k-ramesh",
+      "demo-rahul": "k-rahul",
     },
     recordTokens: {
       "demo-record-biswajit": { partyId: "k-biswajit", viewer: "Sample Co-operative Bank", until: "2027-02-28" },
@@ -638,6 +667,7 @@ function seed(): Store {
       "k-ravi": "within_terms",
       "k-selvam": null,
       "k-ramesh": "near_limit",
+      "k-rahul": null,
     },
     actions: [touchAction(), ...seedActions()],
     alerts: seedAlerts(),
@@ -656,6 +686,7 @@ function store(): Store {
 
 function reset(): void {
   globalStore.__ottoFakeStore = seed();
+  resetTrust();
   resetPlannerFixtures();
 }
 
@@ -882,13 +913,14 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
     async listParties(type) {
       return store()
         .parties.filter((p) => !type || p.type === type)
-        .map((p) => ({ ...p, balance: balanceOf(store(), p.id), voiceReceipts: fakeVoiceReceipts(p.id) }));
+        .map((p) => ({ ...p, ...trustPartyFields(trustBase(), p), balance: balanceOf(store(), p.id), voiceReceipts: fakeVoiceReceipts(p.id) }));
     },
     async getParty(id) {
       const s = store();
       const p = party(s, id);
       return {
         ...p,
+        ...trustPartyFields(trustBase(), p),
         voiceReceipts: fakeVoiceReceipts(id),
         balance: balanceOf(s, id),
         openLots: s.lots.filter((l) => l.karigarId === id && l.status === "open").map((l) => toLot(s, l)),
@@ -971,6 +1003,7 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
         lot: { id: lot.id, ref: lot.ref, item: lot.item, purity: purityText(lot), dueDate: lot.dueDate, metal: lot.metal ?? "gold", itemType: lot.itemType ?? "plain" },
         accountUrl: accountToken ? `/a?t=${accountToken}` : undefined,
         from: { name: WORKSHOP.name },
+        ...confirmTrustFields(trustBase(), p.id),
       };
       return view;
     },
@@ -980,6 +1013,8 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
       if (given) return money.decideMoney(given.id, body.decision, "link", body.note) as DecisionResult;
       const weighingId = s.confirmTokens[t];
       if (!weighingId) throw new ApiError(401, "LINK_INVALID", "This link is not valid");
+      const lot = s.lots.find((l) => l.id === s.weighings.find((w) => w.id === weighingId)?.lotId);
+      if (lot) assertCanConfirm(trustBase(), lot.karigarId);
       return decide(s, weighingId, body.decision, "link", body.note);
     },
     async benchConfirm(body) {
@@ -1000,6 +1035,7 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
       if (!w || !lot) throw new ApiError(404, "NOT_FOUND", "Weighing not found");
       if (lot.karigarId !== body.partyId) throw new ApiError(400, "WRONG_PERSON", "This weighing is for someone else");
       if (body.pin !== SAMPLE_PIN) throw new ApiError(401, "BAD_PIN", "Wrong PIN");
+      assertCanConfirm(trustBase(), lot.karigarId);
       return decide(s, w.id, body.decision ?? "ok", "bench");
     },
     async benchWaiting(workshopId) {
@@ -1016,6 +1052,7 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
           kind: w.kind,
           weight: w.weight,
           lot: { ref: lot.ref, item: lot.item },
+          ...benchFlags(trustBase(), p.id),
         });
       }
       return rows;
@@ -1029,7 +1066,7 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
       const balance = balanceOf(s, partyId);
       const silver = hasSilver(s, partyId) ? balanceOf(s, partyId, "silver") : null;
       const account: Account = {
-        party: { ...p, balance, silver, voiceReceipts: fakeVoiceReceipts(partyId) },
+        party: { ...p, ...trustPartyFields(trustBase(), p), balance, silver, voiceReceipts: fakeVoiceReceipts(partyId) },
         balance,
         silver,
         lots: s.lots.filter((l) => l.karigarId === partyId).map((l) => toLot(s, l)),
@@ -1053,6 +1090,8 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
       const partyId = s.accountTokens[t];
       if (!partyId) throw new ApiError(401, "LINK_INVALID", "This link is not valid");
       if (body.until <= new Date().toISOString().slice(0, 10)) throw new ApiError(400, "BAD_DATE", "The end date must be after today");
+      assertGuardianOk(trustBase(), partyId);
+      assertShareWords(body);
       const token = `demo-record-${Math.random().toString(36).slice(2, 10)}`;
       s.recordTokens[token] = { partyId, viewer: body.viewer, until: body.until, grantedAt: new Date().toISOString() };
       return { consentId: token, viewer: body.viewer, until: body.until, link: `/records/${token}` };
@@ -1080,6 +1119,7 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
         consents: Object.entries(s.recordTokens)
           .filter(([, r]) => r.partyId === partyId)
           .map(([token, r]) => ({ ...consentOf(token, r), link: undefined })),
+        ...trustExport(trustBase(), partyId),
         note: "Sample data.",
       };
     },
@@ -1089,6 +1129,7 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
       if (!partyId) throw new ApiError(401, "LINK_INVALID", "This link is not valid");
       const st = (s.settlements[partyId] ?? []).find((x) => x.id === id);
       if (!st) throw new ApiError(404, "NOT_FOUND", "Settlement not found");
+      assertGuardianOk(trustBase(), partyId);
       st.status = body.decision === "approve" ? "approved" : "questioned";
       st.note = body.note;
       return st;
@@ -1177,7 +1218,10 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
     async simulateReply(body) {
       const note = body.decision === "problem" ? "Simulated: the karigar tapped Problem" : undefined;
       if (body.moneyId) return money.decideMoney(body.moneyId, body.decision, "demo", note);
-      return decide(store(), body.weighingId ?? "", body.decision, "demo", note);
+      const s = store();
+      const lot = s.lots.find((l) => l.id === s.weighings.find((w) => w.id === body.weighingId)?.lotId);
+      if (lot) assertCanConfirm(trustBase(), lot.karigarId);
+      return decide(s, body.weighingId ?? "", body.decision, "demo", note);
     },
 
     async recordMoney(body) {
@@ -1239,6 +1283,30 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
     async benchNumbers(workshopId) {
       return workshopId === FAKE_WORKSHOP_ID ? money.benchNumbers(store().parties) : [];
     },
+
+    ...createFakeTrustApi(token, trustBase()),
+  };
+}
+
+/** The sample store as fixtures-trust.ts sees it. */
+function trustBase(): TrustBase {
+  return {
+    workshopName: WORKSHOP.name,
+    party: (id) => party(store(), id),
+    parties: () => store().parties,
+    accountParty: (t) => store().accountTokens[t] ?? null,
+    confirmParty: (t) => {
+      const s = store();
+      const w = s.weighings.find((x) => x.id === s.confirmTokens[t]);
+      return s.lots.find((l) => l.id === w?.lotId)?.karigarId ?? null;
+    },
+    lot: (id) => {
+      const l = store().lots.find((x) => x.id === id);
+      return l ? { id: l.id, ref: l.ref, karigarId: l.karigarId } : null;
+    },
+    weighings: () => store().weighings,
+    pinOk: (_partyId, pin) => pin === SAMPLE_PIN,
+    now: () => nowIso(store()),
   };
 }
 

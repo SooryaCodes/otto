@@ -38,6 +38,18 @@ import type {
   SettlementLine,
   SettlementPreview,
 } from "./types";
+import type {
+  AccountPrivacy,
+  Grievance,
+  GuardianView,
+  Language,
+  LotMessages,
+  MonthMeterView,
+  Notice,
+  OwnerGrievance,
+  TextAck,
+  TextAckResult,
+} from "./types";
 
 /**
  * Everything the web asks of the Otto API. One method per endpoint in API.md
@@ -79,7 +91,11 @@ export interface OttoApi {
     body: { decision: "approve" | "question"; note?: string },
   ): Promise<Settlement>;
   listConsents(t: string): Promise<Consent[]>;
-  grantConsent(t: string, body: { viewer: string; until: IsoDate }): Promise<ConsentGrant>;
+  /** lang, textVersion and textSha256 name the share words shown next to the button. */
+  grantConsent(
+    t: string,
+    body: { viewer: string; until: IsoDate; lang?: Language; textVersion?: string; textSha256?: string },
+  ): Promise<ConsentGrant>;
   revokeConsent(t: string, id: string): Promise<Consent>;
   /** Everything the workshop holds about this person, as JSON. */
   exportAccount(t: string): Promise<unknown>;
@@ -113,6 +129,24 @@ export interface OttoApi {
   forceNumber(partyId: string, reason: string): Promise<NumberChange>;
   benchNumbers(workshopId: string): Promise<BenchNumber[]>;
 
+  // Trust: privacy notice, WhatsApp opt-in, guardians, complaints, message costs
+  /** Public: the privacy notice in one language. */
+  getNotice(lang: Language): Promise<Notice>;
+  getAccountPrivacy(t: string, lang?: Language): Promise<AccountPrivacy>;
+  ackAccountNotice(t: string, body: TextAck): Promise<TextAckResult>;
+  setAccountWhatsApp(t: string, body: TextAck & { decision: "agree" | "withdraw" }): Promise<AccountPrivacy["whatsapp"]>;
+  listAccountGrievances(t: string): Promise<Grievance[]>;
+  raiseGrievance(t: string, body: { text: string; lotId?: string }): Promise<Grievance>;
+  ackConfirmNotice(token: string, body: TextAck): Promise<TextAckResult>;
+  getGuardian(token: string, lang?: Language): Promise<GuardianView>;
+  decideGuardian(token: string, body: TextAck & { decision: "agree" | "refuse" }): Promise<{ status: "confirmed" | "refused" }>;
+  /** Wrong PIN: 401 BAD_PIN. */
+  benchNotice(body: TextAck & { partyId: string; pin: string }): Promise<TextAckResult>;
+  listGrievances(status?: "open" | "answered"): Promise<OwnerGrievance[]>;
+  answerGrievance(id: string, body: { answer: string }): Promise<OwnerGrievance>;
+  getLotMessages(id: string): Promise<LotMessages>;
+  /** month is YYYY-MM; the API defaults to this month. */
+  getMessageMeter(month?: string): Promise<MonthMeterView>;
   // Planner: away days (karigar by link, owner by token) and hallmarking trips
   listAway(t: string): Promise<AwayPeriod[]>;
   setAway(t: string, body: { from: IsoDate; to: IsoDate }): Promise<AwayResult>;
@@ -236,6 +270,20 @@ export function createHttpApi(options: { token?: string | null; baseUrl?: string
     demoSession: () => call("POST", "/demo/session", {}),
     simulateReply: (body) => call("POST", "/demo/simulate-reply", body),
 
+    getNotice: (lang) => call("GET", "/notice", undefined, { lang }),
+    getAccountPrivacy: (t, lang) => call("GET", "/account/privacy", undefined, { t, lang }),
+    ackAccountNotice: (t, body) => call("POST", "/account/notice", body, { t }),
+    setAccountWhatsApp: (t, body) => call("POST", "/account/whatsapp", body, { t }),
+    listAccountGrievances: (t) => call("GET", "/account/grievances", undefined, { t }),
+    raiseGrievance: (t, body) => call("POST", "/account/grievances", body, { t }),
+    ackConfirmNotice: (token, body) => call("POST", `/confirm/${enc(token)}/notice`, body),
+    getGuardian: (token, lang) => call("GET", `/guardian/${enc(token)}`, undefined, { lang }),
+    decideGuardian: (token, body) => call("POST", `/guardian/${enc(token)}`, body),
+    benchNotice: (body) => call("POST", "/bench/notice", body),
+    listGrievances: (status) => call("GET", "/grievances", undefined, { status }),
+    answerGrievance: (id, body) => call("POST", `/grievances/${enc(id)}/answer`, body),
+    getLotMessages: (id) => call("GET", `/lots/${enc(id)}/messages`),
+    getMessageMeter: (month) => call("GET", "/messages/meter", undefined, { month }),
     listAway: (t) => call("GET", "/account/away", undefined, { t }),
     setAway: (t, body) => call("POST", "/account/away", body, { t }),
     confirmAway: (t, id) => call("POST", `/account/away/${enc(id)}/confirm`, {}, { t }),

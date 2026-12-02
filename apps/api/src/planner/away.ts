@@ -12,7 +12,7 @@ import { awayPeriods, parties, workshops } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
 import { LinksService } from '../links/links.js';
 import { LotsModule, LotsService } from '../lots/lots.js';
-import { MESSENGER, type Messenger } from '../messaging/messenger.js';
+import { OutboxService } from '../messaging/outbox.js';
 import { awayProposedText } from '../messaging/texts.js';
 import { PlannerModule, awayView, plannerToday } from './planner.service.js';
 
@@ -42,7 +42,7 @@ export class AwayService {
     @Inject(DB) private readonly db: Db,
     private readonly events: EventsService,
     private readonly links: LinksService,
-    @Inject(MESSENGER) private readonly messenger: Messenger,
+    private readonly outbox: OutboxService,
     private readonly lots: LotsService,
     private readonly runner: AgentRunner,
   ) {}
@@ -115,7 +115,9 @@ export class AwayService {
     try {
       const [ws] = await this.db.select({ name: workshops.name }).from(workshops).where(eq(workshops.id, user.workshopId));
       const link = this.links.accountUrl(this.links.sign({ kind: 'account', partyId, workshopId: user.workshopId }, 30));
-      await this.messenger.sendText(user.workshopId, { id: p.id, name: p.name, language: p.language, whatsapp: p.whatsapp }, awayProposedText(p.language, ws?.name ?? 'Your workshop', input.from, input.to, `${link}#away`));
+      const name = ws?.name ?? 'Your workshop';
+      // Through the send policy: free-form in his window, the away-dates template if he opted in, else the owner gets the link.
+      await this.outbox.toParty(p.id, { purpose: 'away_proposed', body: awayProposedText(p.language, name, input.from, input.to, `${link}#away`), template: { params: [name, input.from, input.to] }, link: `${link}#away` });
     } catch (error) {
       this.log.warn(`away notice to ${partyId} failed: ${error instanceof Error ? error.message : String(error)}`);
     }

@@ -88,6 +88,13 @@ data class Party(
     val whatsapp: String = "",
     val terms: Terms? = null,
     val balance: Balance? = null,
+    // Trust (see Trust.kt). Defaults keep older responses decoding.
+    val under18: Boolean = false,
+    val guardian: Guardian? = null,
+    val whatsappOptIn: WhatsAppOptIn = WhatsAppOptIn(),
+    val notice: NoticeState = NoticeState(),
+    /** Last message from them plus 24 hours, while that window is still open. */
+    val windowOpenUntil: String? = null,
     /** Silver account, kept apart from gold. Null when the person has no silver lots. */
     val silver: Balance? = null,
     /** He asked for receipts as a voice note in his language too. Older servers leave it out. */
@@ -101,6 +108,11 @@ data class NewParty(
     val language: String,
     val whatsapp: String,
     val terms: Terms,
+    val under18: Boolean = false,
+    /** Required when [under18]. */
+    val guardian: NewGuardian? = null,
+    /** Sent only when the person agreed to WhatsApp messages. */
+    val optIn: OptInChoice? = null,
 )
 
 @Serializable

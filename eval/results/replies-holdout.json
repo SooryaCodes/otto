@@ -1,0 +1,84 @@
+{
+  "generatedAt": "2026-12-01T14:23:00.262Z",
+  "set": "labels-holdout.json",
+  "rows": 50,
+  "report": {
+    "en": {
+      "replies": 10,
+      "accuracyPercent": 90,
+      "unclearSharePercent": 30,
+      "falseOk": 0,
+      "typedAccuracyPercent": 88.9,
+      "transcribedAccuracyPercent": 100,
+      "complaintAndStop": "0/0"
+    },
+    "ml": {
+      "replies": 10,
+      "accuracyPercent": 90,
+      "unclearSharePercent": 40,
+      "falseOk": 0,
+      "typedAccuracyPercent": 80,
+      "transcribedAccuracyPercent": 100,
+      "complaintAndStop": "0/0"
+    },
+    "hi": {
+      "replies": 10,
+      "accuracyPercent": 100,
+      "unclearSharePercent": 30,
+      "falseOk": 0,
+      "typedAccuracyPercent": 100,
+      "transcribedAccuracyPercent": 100,
+      "complaintAndStop": "0/0"
+    },
+    "bn": {
+      "replies": 10,
+      "accuracyPercent": 90,
+      "unclearSharePercent": 40,
+      "falseOk": 0,
+      "typedAccuracyPercent": 80,
+      "transcribedAccuracyPercent": 100,
+      "complaintAndStop": "0/0"
+    },
+    "ta": {
+      "replies": 10,
+      "accuracyPercent": 80,
+      "unclearSharePercent": 50,
+      "falseOk": 0,
+      "typedAccuracyPercent": 100,
+      "transcribedAccuracyPercent": 60,
+      "complaintAndStop": "0/0"
+    }
+  },
+  "misses": [
+    {
+      "lang": "en",
+      "text": "Okayy",
+      "expected": "ok",
+      "got": "unclear"
+    },
+    {
+      "lang": "ml",
+      "text": "kuravaanu",
+      "expected": "problem",
+      "got": "unclear"
+    },
+    {
+      "lang": "bn",
+      "text": "thik na",
+      "expected": "problem",
+      "got": "unclear"
+    },
+    {
+      "lang": "ta",
+      "text": "ஆமாம்",
+      "expected": "ok",
+      "got": "unclear"
+    },
+    {
+      "lang": "ta",
+      "text": "சரியில்லை",
+      "expected": "problem",
+      "got": "unclear"
+    }
+  ]
+}

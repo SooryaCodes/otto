@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Global, Inject, Injectable, Logger, Module } from '@nestjs/common';
 import { ENV, type Env } from '../config/env.js';
 import { newId } from '../common/ids.js';
-import { DB, type Db } from '../db/db.module.js';
+import { DB, type Db, type DbOrTx } from '../db/db.module.js';
 import { messages } from '../db/schema.js';
 import { type Lang, confirmText, templateSlots } from './texts.js';
 
@@ -44,6 +44,47 @@ export interface ReadBackRequest {
 }
 
 /**
+ * One message as the send policy decided it (see OutboxService): free-form text or reply buttons
+ * inside the 24-hour window, or an approved utility template outside it.
+ */
+export interface Delivery {
+  workshopId: string;
+  to: { partyId: string; name: string; language: Lang; whatsapp: string | null };
+  recipient: 'self' | 'guardian';
+  kind: 'text' | 'buttons' | 'template';
+  /** The words as the person reads them; logged for both sides. */
+  body: string;
+  /** Reply buttons (at most 3) for kind 'buttons'. */
+  buttons?: { id: string; title: string }[];
+  /** url: the dynamic end of the template's URL button (a signed token), when it has one. */
+  template?: { name: string; params: string[]; quickReplies?: string[]; url?: string };
+  category: 'utility' | 'service';
+  purpose: string;
+  weighingId?: string | null;
+  lotId?: string | null;
+  inReplyTo?: string | null;
+}
+
+/** A row in the message log. */
+export interface LogRow {
+  workshopId: string;
+  partyId: string | null;
+  weighingId?: string | null;
+  lotId?: string | null;
+  direction: 'out' | 'in';
+  channel: 'whatsapp' | 'simulated';
+  body: string;
+  providerId?: string | null;
+  status: string;
+  category?: 'utility' | 'service' | null;
+  purpose?: string | null;
+  template?: string | null;
+  inReplyTo?: string | null;
+  recipient?: 'self' | 'guardian';
+  media?: { key: string; sha256: string; mime: string; bytes: number } | null;
+}
+
+/**
  * A message with OK and Problem buttons for anything that waits for a person's signature: a
  * weighing, a money entry or a number change. The buttons carry `ok:<subjectId>` and
  * `problem:<subjectId>`. With `template`, it is sent as that approved utility template (it can start
@@ -58,6 +99,8 @@ export interface ButtonsRequest {
 }
 
 export interface Messenger {
+  /** Sends what the send policy chose. Every other send goes through OutboxService, which calls this. */
+  deliver(d: Delivery): Promise<SendResult>;
   sendConfirmRequest(req: ConfirmRequest): Promise<SendResult>;
   sendButtons(req: ButtonsRequest): Promise<SendResult>;
   /** A reply inside the 24-hour window with OK and Problem buttons for one weighing. */
@@ -99,7 +142,7 @@ export function verifyMetaSignature(rawBody: Buffer, header: string | undefined,
 }
 
 @Injectable()
-class MessageLog {
+export class MessageLog {
   constructor(@Inject(DB) private readonly db: Db) {}
 
   async out(workshopId: string, partyId: string, weighingId: string | null, channel: 'whatsapp' | 'simulated', body: string, providerId: string | null, status: string, kind: 'text' | 'voice' = 'text') {
@@ -107,6 +150,52 @@ class MessageLog {
     await this.db.insert(messages).values({ id, workshopId, partyId, weighingId, direction: 'out', channel, body, providerId, status, kind });
     return id;
   }
+
+  /** Any row, with its pricing category, purpose and (for a voice note) the stored audio and its hash. */
+  async record(r: LogRow, db: DbOrTx = this.db) {
+    const id = newId('msg');
+    await db.insert(messages).values({
+      id,
+      workshopId: r.workshopId,
+      partyId: r.partyId,
+      weighingId: r.weighingId ?? null,
+      lotId: r.lotId ?? null,
+      direction: r.direction,
+      channel: r.channel,
+      body: r.body,
+      providerId: r.providerId ?? null,
+      status: r.status,
+      category: r.category ?? null,
+      purpose: r.purpose ?? null,
+      template: r.template ?? null,
+      inReplyTo: r.inReplyTo ?? null,
+      recipient: r.recipient ?? 'self',
+      mediaKey: r.media?.key ?? null,
+      mediaSha256: r.media?.sha256 ?? null,
+      mediaMime: r.media?.mime ?? null,
+      mediaBytes: r.media?.bytes ?? null,
+    });
+    return id;
+  }
+}
+
+function logDelivery(d: Delivery, channel: 'whatsapp' | 'simulated', providerId: string | null, status: string): LogRow {
+  return {
+    workshopId: d.workshopId,
+    partyId: d.to.partyId,
+    weighingId: d.weighingId,
+    lotId: d.lotId,
+    direction: 'out',
+    channel,
+    body: d.body,
+    providerId,
+    status,
+    category: d.category,
+    purpose: d.purpose,
+    template: d.kind === 'template' ? (d.template?.name ?? null) : null,
+    inReplyTo: d.inReplyTo,
+    recipient: d.recipient,
+  };
 }
 
 @Injectable()
@@ -114,6 +203,13 @@ export class SimulatedMessenger implements Messenger {
   private readonly log = new Logger('SimulatedMessenger');
 
   constructor(private readonly messageLog: MessageLog) {}
+
+  async deliver(d: Delivery): Promise<SendResult> {
+    const extra = d.kind === 'buttons' ? ` [${(d.buttons ?? []).map((b) => b.title).join('] [')}]` : d.kind === 'template' ? ` (template ${d.template?.name})` : '';
+    this.log.debug(`${d.purpose} to ${d.to.name}: ${d.body.replace(/\n/g, ' | ')}${extra}`);
+    const messageId = await this.messageLog.record(logDelivery(d, 'simulated', null, 'simulated'));
+    return { messageId, providerId: null, simulated: true };
+  }
 
   async sendConfirmRequest(req: ConfirmRequest): Promise<SendResult> {
     const body = confirmText(req.party.language, req.direction, req);
@@ -172,6 +268,46 @@ export class WhatsAppMessenger implements Messenger {
     const json = (await res.json()) as { messages?: { id: string }[]; error?: { message: string } };
     if (!res.ok) throw new Error(`WhatsApp send failed (${res.status}): ${json.error?.message ?? 'unknown'}`);
     return json.messages?.[0]?.id ?? null;
+  }
+
+  async deliver(d: Delivery): Promise<SendResult> {
+    if (!d.to.whatsapp) throw new Error(`${d.to.name} has no WhatsApp number`);
+    const to = d.to.whatsapp.replace(/[^0-9]/g, '');
+    let payload: unknown;
+    if (d.kind === 'text') {
+      payload = { messaging_product: 'whatsapp', to, type: 'text', text: { body: d.body.slice(0, 4096) } };
+    } else if (d.kind === 'buttons') {
+      payload = {
+        messaging_product: 'whatsapp',
+        to,
+        type: 'interactive',
+        interactive: {
+          type: 'button',
+          body: { text: d.body.slice(0, 1024) },
+          action: { buttons: (d.buttons ?? []).slice(0, 3).map((b) => ({ type: 'reply', reply: { id: b.id, title: b.title.slice(0, 20) } })) },
+        },
+      };
+    } else {
+      const t = d.template!;
+      payload = {
+        messaging_product: 'whatsapp',
+        to,
+        type: 'template',
+        template: {
+          name: t.name,
+          language: { code: d.to.language },
+          components: [
+            { type: 'body', parameters: t.params.map((text) => ({ type: 'text', text })) },
+            ...(t.quickReplies ?? []).map((p, i) => ({ type: 'button', sub_type: 'quick_reply', index: String(i), parameters: [{ type: 'payload', payload: p }] })),
+            ...(t.url ? [{ type: 'button', sub_type: 'url', index: String(t.quickReplies?.length ?? 0), parameters: [{ type: 'text', text: t.url }] }] : []),
+          ],
+        },
+      };
+    }
+    const providerId = await this.post(payload);
+    this.log.log(`${d.purpose} (${d.kind}) sent to ${d.to.partyId} (${providerId})`);
+    const messageId = await this.messageLog.record(logDelivery(d, 'whatsapp', providerId, 'sent'));
+    return { messageId, providerId, simulated: false };
   }
 
   async sendConfirmRequest(req: ConfirmRequest): Promise<SendResult> {
@@ -322,6 +458,6 @@ export class WhatsAppMessenger implements Messenger {
         env.MESSAGING_DRIVER === 'whatsapp' ? new WhatsAppMessenger(env, log) : sim,
     },
   ],
-  exports: [MESSENGER],
+  exports: [MESSENGER, MessageLog],
 })
 export class MessagingModule {}
