@@ -31,7 +31,7 @@ export const viaLabel: Record<string, string> = {
   whatsapp: "WhatsApp",
   link: "Web link",
   bench: "Bench tablet",
-  demo: "Simulated reply",
+  demo: "Sample reply",
 };
 
 export const agentKindLabel: Record<AgentActionKind, string> = {

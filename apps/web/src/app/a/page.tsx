@@ -78,9 +78,9 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
 
   return (
     <main lang={locale} className="mx-auto w-full max-w-md px-5 pb-16">
-      <div className="flex h-16 items-center justify-between gap-3">
-        <p className="flex min-w-0 items-center gap-1.5 text-[13px] leading-tight text-ink-2">
-          <Lock className="size-3.5 shrink-0" aria-hidden /> <span className="line-clamp-2">{c("secureLink")}</span>
+      <div className="flex min-h-16 items-center justify-between gap-3 py-2">
+        <p className="flex min-w-0 items-center gap-1.5 text-[13px] leading-snug text-ink-2">
+          <Lock className="size-3.5 shrink-0" aria-hidden /> <span>{c("secureLink")}</span>
         </p>
         <div className="flex shrink-0 items-center gap-2">
           <HelpButton copy={help} lang={locale} />
@@ -108,15 +108,16 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
         </p>
         <p className="mt-2 text-sm text-ink-2">{c("pureGold")}</p>
         <dl className="mt-6 grid grid-cols-2 gap-4">
-          <div>
+          {/* Label on top, figure at the foot: the two figures share one baseline however long the labels run. */}
+          <div className="flex flex-col justify-between gap-1">
             <dt className="text-sm text-ink-2">{t("given")}</dt>
-            <dd className="mt-1 text-lg font-semibold">
+            <dd className="text-lg font-semibold">
               <Grams value={account.balance.issuedFine} />
             </dd>
           </div>
-          <div>
+          <div className="flex flex-col justify-between gap-1">
             <dt className="text-sm text-ink-2">{t("returned")}</dt>
-            <dd className="mt-1 text-lg font-semibold">
+            <dd className="text-lg font-semibold">
               <Grams value={account.balance.returnedFine} />
             </dd>
           </div>
@@ -491,9 +492,12 @@ function VoiceReceipts({ token, locale, on, t }: { token: string; locale: Locale
           role="switch"
           aria-checked={on}
           aria-label={on ? t("voice.turnOff") : t("voice.turnOn")}
-          className={`relative h-8 w-14 shrink-0 rounded-full transition-colors ${on ? "bg-gold" : "bg-surface-3"}`}
+          // The track stays 32 px tall; the padding makes the whole thing a 48 px target for a thumb.
+          className="-m-2 shrink-0 p-2"
         >
-          <span aria-hidden className={`absolute top-1 size-6 rounded-full bg-surface transition-[left] ${on ? "left-7" : "left-1"}`} />
+          <span aria-hidden className={`relative block h-8 w-14 rounded-full transition-colors ${on ? "bg-gold" : "bg-surface-3"}`}>
+            <span className={`absolute top-1 size-6 rounded-full bg-surface transition-[left] ${on ? "left-7" : "left-1"}`} />
+          </span>
         </button>
       </form>
     </section>

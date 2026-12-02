@@ -18,6 +18,8 @@ const tokenPages = ["/a", "/a/:path*", "/c/:path*", "/records/:path*", "/g/:path
 const nextConfig: NextConfig = {
   // Do not let `next dev` write AGENTS.md; the README carries the same note.
   agentRules: false,
+  // The dev badge sat on top of the signed-in person in the sidebar and in shared demos. Errors still show.
+  devIndicators: false,
   poweredByHeader: false,
   // A phone photo of a hallmarking receipt is often over the 1 MB default; the API takes up to 8 MB.
   experimental: { serverActions: { bodySizeLimit: "8mb" } },

@@ -51,7 +51,7 @@ export default async function ApprovalsPage({ searchParams }: PageProps<"/approv
               <li key={a.id}>
                 <Link href={`/approvals?d=${encodeURIComponent(a.id)}`} className="flex min-h-16 items-center gap-4 rounded-[14px] px-3 py-3 transition-colors hover:bg-surface-2">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{a.title}</p>
+                    <p className="font-medium sm:truncate">{a.title}</p>
                     <p className="text-sm text-ink-2">
                       {agentKindLabel[a.kind] ?? a.kind} · {formatDateTime(a.createdAt)}
                     </p>
@@ -84,7 +84,7 @@ export default async function ApprovalsPage({ searchParams }: PageProps<"/approv
 
 function Draft({ action: a }: { action: AgentAction }) {
   const source =
-    a.source === "lyzr" ? `Drafted by Otto AI${a.model ? ` (${a.model})` : ""}.` : a.source === "simulated" ? "Drafted from a template." : "Drafted by Otto from rules.";
+    a.source === "lyzr" ? "Drafted by Otto AI." : a.source === "simulated" ? "Drafted from a template." : "Drafted by Otto from its rules.";
   return (
     <article className="rounded-[20px] bg-surface p-5 sm:p-8">
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-2">
@@ -92,7 +92,7 @@ function Draft({ action: a }: { action: AgentAction }) {
         <span>{formatDateTime(a.createdAt)}</span>
         {a.data?.simulated || a.source === "simulated" ? <Simulated /> : null}
       </p>
-      <h2 className="mt-3 font-serif text-[28px] leading-tight sm:text-[32px]">{a.title}</h2>
+      <h2 className="mt-3 display text-[28px] leading-tight sm:text-[32px]">{a.title}</h2>
       <p className="mt-4 max-w-2xl text-[17px] leading-relaxed whitespace-pre-line">{a.body}</p>
 
       <div className="mt-8">
@@ -109,10 +109,10 @@ function Draft({ action: a }: { action: AgentAction }) {
               <span className="num">{a.confidence}%</span> sure.
             </>
           ) : null}{" "}
-          Nothing is sent, filed or paid until you approve. The numbers come from code, not from the model.
+          Nothing is sent, filed or paid until you approve. The numbers come from Otto&apos;s rules, not from the AI.
         </p>
         {a.lotId ? (
-          <Link href={`/lots/${a.lotId}`} className="mt-2 inline-block font-medium text-gold-deep hover:underline hover:underline-offset-4">
+          <Link href={`/lots/${a.lotId}`} className="mt-1 inline-flex min-h-11 items-center font-medium text-gold-deep hover:underline hover:underline-offset-4">
             See the lot
           </Link>
         ) : null}

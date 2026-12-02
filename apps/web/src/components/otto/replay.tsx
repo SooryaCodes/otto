@@ -64,7 +64,7 @@ function str(v: unknown): string | null {
   return typeof v === "string" || typeof v === "number" ? String(v) : null;
 }
 
-const VIA: Record<string, string> = { whatsapp: "WhatsApp", link: "the web link", bench: "the bench tablet", demo: "a simulated reply", app: "the owner app" };
+const VIA: Record<string, string> = { whatsapp: "WhatsApp", link: "the web link", bench: "the bench tablet", demo: "a sample reply", app: "the owner app" };
 const LANGUAGE: Record<string, string> = { ml: "Malayalam", bn: "Bengali", hi: "Hindi", ta: "Tamil", en: "English" };
 
 /** One plain line per step, from whatever the payload carries. */
@@ -193,7 +193,7 @@ export function Replay({ events, server }: { events: ChainedEvent[]; server: { o
                       {changed ? <span className="text-sm font-medium text-bad">changed here</span> : null}
                     </p>
                     {summary(e) ? <p className="mt-0.5 text-sm text-ink-2">{summary(e)}</p> : null}
-                    <p className="num mt-0.5 truncate text-xs text-ink-3">
+                    <p className="num mt-0.5 truncate text-xs text-ink-2">
                       Step {e.seq} · hash {e.hash.slice(0, 12)} · after {e.prevHash.slice(0, 12)}
                     </p>
                   </div>

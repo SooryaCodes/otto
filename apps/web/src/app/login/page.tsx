@@ -24,7 +24,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         </div>
         {isFakeApi() ? (
           <p className="mt-4 text-center">
-            <Simulated>Fixtures mode: any phone and password works</Simulated>
+            <Simulated>Sample workshop: any phone and password opens it</Simulated>
           </p>
         ) : null}
         <div className="mt-8 rounded-[20px] bg-surface p-5 sm:p-6">

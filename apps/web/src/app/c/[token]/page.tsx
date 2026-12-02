@@ -63,9 +63,9 @@ export default async function ConfirmPage({ params, searchParams }: PageProps<"/
 
   return (
     <main lang={locale} className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pb-6">
-      <div className="flex h-16 items-center justify-between gap-3">
-        <p className="flex min-w-0 items-center gap-1.5 text-[13px] leading-tight text-ink-2">
-          <Lock className="size-3.5 shrink-0" aria-hidden /> <span className="line-clamp-2">{c("secureLink")}</span>
+      <div className="flex min-h-16 items-center justify-between gap-3 py-2">
+        <p className="flex min-w-0 items-center gap-1.5 text-[13px] leading-snug text-ink-2">
+          <Lock className="size-3.5 shrink-0" aria-hidden /> <span>{c("secureLink")}</span>
         </p>
         <div className="flex shrink-0 items-center gap-2">
           <HelpButton copy={await helpCopy(locale, "confirm")} lang={locale} />

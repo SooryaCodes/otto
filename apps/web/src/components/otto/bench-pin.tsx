@@ -103,7 +103,7 @@ export function BenchPin({
       <div className="mx-auto w-full max-w-xs">
         <div className="flex flex-col items-center text-center">
           <Avatar name={name} id={partyId} className="size-14 text-xl" />
-          <h1 className="mt-4 font-serif text-[28px] leading-tight">{labels.pinTitle}</h1>
+          <h1 className="mt-4 display text-[28px] leading-tight">{labels.pinTitle}</h1>
           {state?.error === "BAD_PIN" || noticeState?.error === "BAD_PIN" ? <p className="mt-2 text-bad">{labels.pinWrong}</p> : null}
         </div>
         <div className="mt-6 flex justify-center gap-4" role="img" aria-label={`${pin.length} of 4`}>
@@ -148,7 +148,7 @@ export function BenchPin({
       <div className="mx-auto w-full max-w-lg">
         <div className="flex flex-col items-center text-center">
           <Avatar name={name} id={partyId} className="size-14 text-xl" />
-          <h1 className="mt-4 font-serif text-[28px] leading-tight">{labels.noticeIntro}</h1>
+          <h1 className="mt-4 display text-[28px] leading-tight">{labels.noticeIntro}</h1>
         </div>
         {failed ? <p className="mt-4 text-center text-bad">{failed === "TEXT_CHANGED" ? labels.noticeChanged : labels.tryAgain}</p> : null}
         <article className="mt-6 rounded-[20px] bg-surface p-5 sm:p-6">
@@ -173,7 +173,7 @@ export function BenchPin({
     <div className="mx-auto w-full max-w-lg">
       <div className="flex flex-col items-center text-center">
         <Avatar name={name} id={partyId} className="size-14 text-xl" />
-        <h1 className="mt-4 font-serif text-[28px] leading-tight">{labels.waiting}</h1>
+        <h1 className="mt-4 display text-[28px] leading-tight">{labels.waiting}</h1>
       </div>
       {items.length === 0 ? (
         <EmptyState art="chai" className="mt-6">

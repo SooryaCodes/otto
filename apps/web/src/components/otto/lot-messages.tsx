@@ -133,11 +133,11 @@ export function VoiceNotes({ notes }: { notes: VoiceNote[] }) {
                 <a href={v.audioUrl}>Download the voice note</a>
               </audio>
             ) : (
-              <p className="mt-2 text-sm text-ink-3">The audio was not kept.</p>
+              <p className="mt-2 text-sm text-ink-2">The audio was not kept.</p>
             )}
             <dl className="mt-4 grid gap-x-6 gap-y-3 text-[15px] sm:grid-cols-[150px_minmax(0,1fr)]">
               <dt className="text-ink-2">Heard</dt>
-              <dd className="break-words">{v.transcript ?? <span className="text-ink-3">No transcript</span>}</dd>
+              <dd className="break-words">{v.transcript ?? <span className="text-ink-2">No transcript</span>}</dd>
               <dt className="text-ink-2">Otto understood</dt>
               <dd>{intentLabel[v.intent]}</dd>
               <dt className="text-ink-2">Read back</dt>
@@ -150,7 +150,7 @@ export function VoiceNotes({ notes }: { notes: VoiceNote[] }) {
                     </span>
                   </>
                 ) : (
-                  <span className="text-ink-3">Nothing sent</span>
+                  <span className="text-ink-2">Nothing sent</span>
                 )}
               </dd>
               {v.sha256 ? (

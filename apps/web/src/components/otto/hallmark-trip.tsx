@@ -1,4 +1,4 @@
-import { Camera, FileDown } from "lucide-react";
+import { Camera, ChevronDown, FileDown } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { markHallmarkBack, recordHallmarkTrip } from "@/app/actions";
 import { HUID_ERRORS } from "@/components/otto/lot-papers";
@@ -15,7 +15,8 @@ import { formatDateTime, formatTurnaround } from "@/lib/format";
 type Sp = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 const field = "mt-1.5 h-12 w-full rounded-[14px] bg-surface-2 px-4 text-base placeholder:text-ink-3";
-const fileField = "mt-1.5 block w-full text-sm file:mr-3 file:h-12 file:rounded-full file:border-0 file:bg-surface-2 file:px-4 file:font-medium";
+const fileField =
+  "mt-1.5 block h-12 w-full rounded-[14px] bg-surface-2 pr-3 text-sm text-ink-2 file:mr-3 file:h-12 file:rounded-[14px] file:border-0 file:bg-surface-3 file:px-4 file:font-medium file:text-ink";
 
 export function Receipt({ t }: { t: HallmarkTrip }) {
   return t.receiptPhotoUrl ? (
@@ -54,7 +55,7 @@ export async function HallmarkTripForm({ lots, lotId, fixedLot, centres, back, s
           <Status tone={check === "required" ? "bad" : "watch"}>{t(`eway.level.${check as "required"}`)}</Status>
           <p className="figure mt-3">{value("ewayTotal")}</p>
           <p className="mt-2 text-sm text-ink-2">{t("eway.partANote")}</p>
-          <a className="mt-3 inline-flex h-10 items-center gap-2 rounded-full bg-surface px-4 text-sm font-medium hover:bg-surface-3" href={sheet}>
+          <a className="mt-3 inline-flex h-11 items-center gap-2 rounded-full bg-surface px-4 text-sm font-medium hover:bg-surface-3" href={sheet}>
             <FileDown className="size-4" aria-hidden /> {t("eway.sheet")}
           </a>
           <p className="mt-3 text-sm text-ink-2">{t("tripForm.photoAgain")}</p>
@@ -123,7 +124,10 @@ export async function HallmarkBackForm({ trip, back }: { trip: HallmarkTrip; bac
   const t = await getTranslations("papers.tripForm");
   return (
     <details className="group mt-3">
-      <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-full px-3 font-medium text-gold-deep hover:bg-surface-2">{t("back")}</summary>
+      <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 font-medium text-gold-deep hover:underline hover:underline-offset-4">
+        {t("back")}
+        <ChevronDown aria-hidden className="size-4 transition-transform group-open:rotate-180" />
+      </summary>
       <form action={markHallmarkBack.bind(null, trip.id)} className="mt-3 grid gap-4 sm:grid-cols-2">
         <input type="hidden" name="back" value={back} />
         {trip.sent ? (
@@ -179,8 +183,11 @@ export async function LotHallmarking({ lot, trips, sp }: { lot: Lot; trips: Hall
           </li>
         ))}
       </ul>
-      <details className="mt-4" open={!!one(sp.ewayCheck)}>
-        <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-full px-3 font-medium text-gold-deep hover:bg-surface-2">{t("trip.send")}</summary>
+      <details className="group mt-4" open={!!one(sp.ewayCheck)}>
+        <summary className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 font-medium text-gold-deep hover:underline hover:underline-offset-4">
+          {t("trip.send")}
+          <ChevronDown aria-hidden className="size-4 transition-transform group-open:rotate-180" />
+        </summary>
         <div className="mt-3">
           <HallmarkTripForm lots={[]} lotId={lot.id} fixedLot centres={[]} back={`${path}#hallmarking`} sp={{ weight: back, ...sp }} />
         </div>

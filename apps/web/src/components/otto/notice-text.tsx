@@ -43,7 +43,7 @@ export function NoticeText({
   const blocks = blocksOf(rest);
   return (
     <div lang={lang} className={cn("space-y-6 text-[17px] leading-relaxed", className)}>
-      <Title className={Title === "h1" ? "title" : "font-serif text-[26px] leading-tight"}>{title}</Title>
+      <Title className={Title === "h1" ? "title" : "display text-[26px] leading-tight"}>{title}</Title>
       {blocks.map((block, b) => {
         const notes = b === blocks.length - 1 && blocks.length > 1;
         return (

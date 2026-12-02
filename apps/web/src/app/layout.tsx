@@ -1,17 +1,34 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Instrument_Serif, Noto_Sans_Bengali, Noto_Sans_Devanagari, Noto_Sans_Malayalam, Noto_Sans_Tamil } from "next/font/google";
+import {
+  Anek_Bangla,
+  Anek_Devanagari,
+  Anek_Latin,
+  Anek_Malayalam,
+  Anek_Tamil,
+  Geist,
+  Noto_Sans_Bengali,
+  Noto_Sans_Devanagari,
+  Noto_Sans_Malayalam,
+  Noto_Sans_Tamil,
+} from "next/font/google";
 import { siteDescription, siteName, siteUrl } from "@/lib/site";
 import "./globals.css";
 
 const geist = Geist({ variable: "--font-geist", subsets: ["latin"] });
-const instrument = Instrument_Serif({ variable: "--font-instrument", weight: "400", subsets: ["latin"] });
+// Anek (Ek Type, made for Indian scripts): titles and the big figures. Anek Latin is preloaded; each
+// script's Anek loads only when a title in that script appears on the page.
+const anek = Anek_Latin({ variable: "--font-anek", subsets: ["latin"] });
+const anekMl = Anek_Malayalam({ variable: "--font-anek-ml", subsets: ["malayalam"], preload: false, adjustFontFallback: false });
+const anekBn = Anek_Bangla({ variable: "--font-anek-bn", subsets: ["bengali"], preload: false, adjustFontFallback: false });
+const anekDv = Anek_Devanagari({ variable: "--font-anek-dv", subsets: ["devanagari"], preload: false, adjustFontFallback: false });
+const anekTa = Anek_Tamil({ variable: "--font-anek-ta", subsets: ["tamil"], preload: false, adjustFontFallback: false });
 // Script fallbacks for the karigar pages. Not preloaded: a browser fetches one only when its script appears.
 const notoMl = Noto_Sans_Malayalam({ variable: "--font-noto-ml", subsets: ["malayalam"], preload: false, adjustFontFallback: false });
 const notoBn = Noto_Sans_Bengali({ variable: "--font-noto-bn", subsets: ["bengali"], preload: false, adjustFontFallback: false });
 const notoDv = Noto_Sans_Devanagari({ variable: "--font-noto-dv", subsets: ["devanagari"], preload: false, adjustFontFallback: false });
 const notoTa = Noto_Sans_Tamil({ variable: "--font-noto-ta", subsets: ["tamil"], preload: false, adjustFontFallback: false });
 
-const fontVars = [geist, instrument, notoMl, notoBn, notoDv, notoTa].map((f) => f.variable).join(" ");
+const fontVars = [geist, anek, anekMl, anekBn, anekDv, anekTa, notoMl, notoBn, notoDv, notoTa].map((f) => f.variable).join(" ");
 
 export const metadata: Metadata = {
   metadataBase: siteUrl(),

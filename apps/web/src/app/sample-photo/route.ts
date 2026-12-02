@@ -16,7 +16,7 @@ export function GET(request: NextRequest) {
   <rect x="114" y="178" width="172" height="48" rx="6" fill="#E9E1C8"/>
   <text x="200" y="214" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="34" font-weight="700" font-variant-numeric="tabular-nums" fill="#1C140B">${reading}</text>
   <text x="276" y="192" text-anchor="end" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#1C140B">g</text>
-  <text x="16" y="286" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#7A5A16">Sample photo · Simulated</text>
+  <text x="16" y="286" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#7A5A16">Sample photo</text>
 </svg>`;
   return new Response(svg, {
     headers: { "content-type": "image/svg+xml; charset=utf-8", "cache-control": "public, max-age=86400" },
