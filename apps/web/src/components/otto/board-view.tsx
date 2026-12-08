@@ -1,7 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import type { AgentAction, BenchWaiting, Board, BoardRow } from "@/lib/api";
-import { localeNames } from "@/i18n/locales";
+import { localeEnglishNames } from "@/i18n/locales";
 import { formatDay, goldTone, gramsNumber } from "@/lib/format";
 import { agentKindLabel, riskLabel, riskTone, verdictLabel } from "@/lib/labels";
 import { waitingTotal } from "@/lib/waiting";
@@ -162,7 +162,7 @@ function Figure({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-/** "35.000 g waits for his OK": metal that moved but is not in the ledger until he says OK. */
+/** "35.000 g waits for OK": metal that moved but is not in the ledger until he says OK. */
 function WaitingNote({ waiting, className }: { waiting: BenchWaiting[]; className?: string }) {
   if (waiting.length === 0) return null;
   const total = waitingTotal(waiting);
@@ -170,10 +170,10 @@ function WaitingNote({ waiting, className }: { waiting: BenchWaiting[]; classNam
     <p className={className}>
       {waiting.length === 1 && total ? (
         <>
-          <Grams value={total} /> waits for his OK
+          <Grams value={total} /> waits for OK
         </>
       ) : (
-        `${waiting.length} weights wait for his OK`
+        `${waiting.length} weights wait for OK`
       )}
     </p>
   );
@@ -182,7 +182,9 @@ function WaitingNote({ waiting, className }: { waiting: BenchWaiting[]; classNam
 function KarigarRow({ row, tone, waiting }: { row: BoardRow; tone?: string; waiting: BenchWaiting[] }) {
   const due = row.nextDue ? formatDay(row.nextDue) : null;
   const flagged = row.lossVerdict === "over_terms" || row.lossVerdict === "near_limit";
-  const role = `${row.party.type === "specialist" ? "Specialist" : "Karigar"} · ${localeNames[row.party.language] ?? row.party.language}`;
+  // Under the "Karigar" column the word says nothing again: his language, and "Specialist" only for one.
+  const language = localeEnglishNames[row.party.language] ?? row.party.language;
+  const role = row.party.type === "specialist" ? `Specialist · ${language}` : language;
   return (
     <li>
       <Link href={`/people/${row.party.id}`} className="block rounded-[14px] px-3 py-3 transition-colors hover:bg-surface-2">

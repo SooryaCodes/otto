@@ -15,13 +15,14 @@ import { siteDescription, siteName, siteUrl } from "@/lib/site";
 import "./globals.css";
 
 const geist = Geist({ variable: "--font-geist", subsets: ["latin"] });
-// Anek (Ek Type, made for Indian scripts): titles and the big figures. Anek Latin is preloaded; each
-// script's Anek loads only when a title in that script appears on the page.
-const anek = Anek_Latin({ variable: "--font-anek", subsets: ["latin"] });
-const anekMl = Anek_Malayalam({ variable: "--font-anek-ml", subsets: ["malayalam"], preload: false, adjustFontFallback: false });
-const anekBn = Anek_Bangla({ variable: "--font-anek-bn", subsets: ["bengali"], preload: false, adjustFontFallback: false });
-const anekDv = Anek_Devanagari({ variable: "--font-anek-dv", subsets: ["devanagari"], preload: false, adjustFontFallback: false });
-const anekTa = Anek_Tamil({ variable: "--font-anek-ta", subsets: ["tamil"], preload: false, adjustFontFallback: false });
+// Anek (Ek Type, made for Indian scripts): titles and the big figures, always at 600, so each loads as one
+// static weight instead of the variable file with its width axis. Anek Latin is preloaded; each script's Anek
+// loads only when a title in that script appears on the page.
+const anek = Anek_Latin({ variable: "--font-anek", subsets: ["latin"], weight: "600" });
+const anekMl = Anek_Malayalam({ variable: "--font-anek-ml", subsets: ["malayalam"], weight: "600", preload: false, adjustFontFallback: false });
+const anekBn = Anek_Bangla({ variable: "--font-anek-bn", subsets: ["bengali"], weight: "600", preload: false, adjustFontFallback: false });
+const anekDv = Anek_Devanagari({ variable: "--font-anek-dv", subsets: ["devanagari"], weight: "600", preload: false, adjustFontFallback: false });
+const anekTa = Anek_Tamil({ variable: "--font-anek-ta", subsets: ["tamil"], weight: "600", preload: false, adjustFontFallback: false });
 // Script fallbacks for the karigar pages. Not preloaded: a browser fetches one only when its script appears.
 const notoMl = Noto_Sans_Malayalam({ variable: "--font-noto-ml", subsets: ["malayalam"], preload: false, adjustFontFallback: false });
 const notoBn = Noto_Sans_Bengali({ variable: "--font-noto-bn", subsets: ["bengali"], preload: false, adjustFontFallback: false });

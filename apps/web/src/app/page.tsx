@@ -272,7 +272,7 @@ export default async function Home() {
                     {testRows.map((r) => (
                       <tr key={r.code}>
                         <th scope="row" className="py-1.5 text-left font-normal">
-                          <span lang={r.code}>{r.name}</span>
+                          <span lang={r.code} className="font-[family-name:var(--font-display)] font-semibold">{r.name}</span>
                         </th>
                         <td className="num py-1.5 text-right">{r.replies}</td>
                         <td className="num py-1.5 text-right">{r.right}</td>
@@ -470,21 +470,21 @@ export default async function Home() {
               </p>
             </div>
             <nav aria-label="Try it" className="flex flex-col items-start md:col-span-3">
-              <Link href="/demo" className="py-1.5 hover:underline hover:underline-offset-4">
+              <Link href="/demo" className="inline-flex min-h-11 items-center hover:underline hover:underline-offset-4">
                 Sample workshop
               </Link>
-              <Link href={sampleLinks.account} className="py-1.5 hover:underline hover:underline-offset-4">
+              <Link href={sampleLinks.account} className="inline-flex min-h-11 items-center hover:underline hover:underline-offset-4">
                 A karigar&apos;s account
               </Link>
-              <Link href="/n" className="py-1.5 hover:underline hover:underline-offset-4">
+              <Link href="/n" className="inline-flex min-h-11 items-center hover:underline hover:underline-offset-4">
                 Privacy notice
               </Link>
-              <Link href="/login" className="py-1.5 hover:underline hover:underline-offset-4">
+              <Link href="/login" className="inline-flex min-h-11 items-center hover:underline hover:underline-offset-4">
                 Sign in
               </Link>
             </nav>
             <div className="flex flex-col items-start md:col-span-4">
-              <a href="https://github.com/SooryaCodes/otto" className="py-1.5 hover:underline hover:underline-offset-4">
+              <a href="https://github.com/SooryaCodes/otto" className="inline-flex min-h-11 items-center hover:underline hover:underline-offset-4">
                 Code on GitHub
               </a>
               <p className="lp-note mt-2 text-ground/75">Every name and number on this page is made up.</p>
