@@ -147,6 +147,13 @@
 }
 
 /* The screen's one big number: Anek, 48px on phones, 56px wider, even digits so weights line up. */
+/* A short phone screen (a 360 by 640 entry-level Android): the confirm page sets the photo beside the weight so OK stays on the first screen. */
+@custom-variant short {
+  @media (max-height: 740px) and (max-width: 39.99rem) {
+    @slot;
+  }
+}
+
 @utility figure {
   font-family: var(--font-display);
   font-weight: 600;

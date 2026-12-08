@@ -4,7 +4,7 @@ import type { Translators } from "@/i18n/server";
 import type { AccountPrivacy, Grievance, GuardianStatus } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import type { Tone } from "@/lib/labels";
-import { dualInline } from "./dual";
+import { dualInline, DualLabel } from "./dual";
 import { Status } from "./status";
 
 /**
@@ -97,11 +97,11 @@ export function WhatsAppPart({
           <input type="hidden" name="lang" value={locale} />
           {agreeing ? (
             <button className="min-h-14 w-full rounded-full bg-surface-2 px-5 py-3 text-lg font-semibold hover:bg-surface-3 active:translate-y-px">
-              {dualInline(t("agree"), en ? en("agree") : null)}
+              <DualLabel main={t("agree")} english={en ? en("agree") : null} />
             </button>
           ) : (
             <button className="flex min-h-12 w-full items-center justify-center rounded-full px-5 font-semibold text-bad hover:bg-surface-2">
-              {dualInline(t("stop"), en ? en("stop") : null)}
+              <DualLabel main={t("stop")} english={en ? en("stop") : null} />
             </button>
           )}
         </form>
@@ -173,7 +173,7 @@ export function ComplaintsPart({
 
       <details className="group mt-3 rounded-[20px] bg-surface">
         <summary className="flex min-h-14 cursor-pointer items-center justify-center rounded-[20px] px-5 text-center text-lg font-semibold text-gold-deep hover:bg-surface-2">
-          {dualInline(t("raise"), en ? en("raise") : null)}
+          <DualLabel main={t("raise")} english={en ? en("raise") : null} />
         </summary>
         <form action={raiseComplaint.bind(null, token)} className="space-y-3 px-5 pb-5">
           <input type="hidden" name="lang" value={locale} />
@@ -191,7 +191,7 @@ export function ComplaintsPart({
             className="w-full resize-none rounded-[14px] bg-surface-2 p-4 text-base placeholder:text-ink-3"
           />
           <button className="min-h-14 w-full rounded-full bg-ink px-5 py-3 text-lg font-semibold text-ground active:translate-y-px">
-            {dualInline(t("send"), en ? en("send") : null)}
+            <DualLabel main={t("send")} english={en ? en("send") : null} />
           </button>
         </form>
       </details>

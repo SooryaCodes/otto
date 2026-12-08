@@ -1,10 +1,11 @@
-import { CircleCheck, Lock, TriangleAlert } from "lucide-react";
+import { CircleCheck, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import { confirmWeighing } from "@/app/actions";
 import { readNoticeOnConfirm } from "@/app/trust-actions";
+import { LinkBar } from "@/components/otto/link-bar";
 import { accountErrorText } from "@/components/otto/account-trust";
 import { Art } from "@/components/otto/art";
-import { Dual, dualInline } from "@/components/otto/dual";
+import { Dual, dualInline, DualLabel } from "@/components/otto/dual";
 import { Grams } from "@/components/otto/grams";
 import { LangSwitcher } from "@/components/otto/lang-switcher";
 import { NoticeText } from "@/components/otto/notice-text";
@@ -63,31 +64,31 @@ export default async function ConfirmPage({ params, searchParams }: PageProps<"/
 
   return (
     <main lang={locale} className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pb-6">
-      <div className="flex min-h-16 items-center justify-between gap-3 py-2">
-        <p className="flex min-w-0 items-center gap-1.5 text-[13px] leading-snug text-ink-2">
-          <Lock className="size-3.5 shrink-0" aria-hidden /> <span>{c("secureLink")}</span>
-        </p>
-        <div className="flex shrink-0 items-center gap-2">
-          <HelpButton copy={await helpCopy(locale, "confirm")} lang={locale} />
-          <LangSwitcher current={locale} path={`/c/${encodeURIComponent(token)}`} />
-        </div>
-      </div>
+      <LinkBar secure={c("secureLink")}>
+        <HelpButton copy={await helpCopy(locale, "confirm")} lang={locale} />
+        <LangSwitcher current={locale} path={`/c/${encodeURIComponent(token)}`} />
+      </LinkBar>
 
       <h1 className="title mt-3">
         <Dual main={t("title")} gloss={en?.confirm("title")} />
       </h1>
       <p className="mt-2 text-ink-2">{t("subtitle", { from })}</p>
 
-      <ScalePhoto src={w.photoUrl} alt={t("photoAlt")} className="mt-5 aspect-[4/3] w-full rounded-[20px]" />
+      {/* The photo and the weight. On a short phone they sit side by side, so OK and Problem are on the first screen. */}
+      <div className="mt-5 short:grid short:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] short:items-center short:gap-4">
+        <ScalePhoto src={w.photoUrl} alt={t("photoAlt")} className="aspect-[4/3] w-full rounded-[20px] short:rounded-[14px]" />
+        <div className="mt-6 short:mt-0">
+          <p className="text-ink-2 short:text-sm">
+            {c(`direction.${w.direction}`)} · {c(`kind.${w.kind}`)}
+          </p>
+          <p className="figure mt-2 short:mt-1 short:text-[34px]">
+            <Grams value={w.weight} empty={c("notRead")} />
+          </p>
+          {w.stones && w.direction === "return" ? <p className="mt-1 text-sm text-ink-2">{touch.t("gross")}</p> : null}
+        </div>
+      </div>
 
-      <div className="mt-6">
-        <p className="text-ink-2">
-          {c(`direction.${w.direction}`)} · {c(`kind.${w.kind}`)}
-        </p>
-        <p className="figure mt-2">
-          <Grams value={w.weight} empty={c("notRead")} />
-        </p>
-        {w.stones && w.direction === "return" ? <p className="mt-1 text-sm text-ink-2">{touch.t("gross")}</p> : null}
+      <div>
         <WeighingFacts w={w} labels={touch.labels} className="mt-3 text-[15px]" />
         <p className="mt-3 text-sm text-ink-2">
           {lotParts.map((part, i) => (
@@ -125,7 +126,7 @@ export default async function ConfirmPage({ params, searchParams }: PageProps<"/
                   <input type="hidden" name="textLang" value={notice.data.lang} />
                   <input type="hidden" name="lang" value={lang} />
                   <button className="min-h-14 w-full rounded-full bg-ink px-5 py-3 text-lg leading-snug font-semibold text-ground active:translate-y-px">
-                    {dualInline(tr.notice("read"), en ? en.notice("read") : null)}
+                    <DualLabel main={tr.notice("read")} english={en ? en.notice("read") : null} />
                   </button>
                 </form>
               </>
@@ -139,12 +140,12 @@ export default async function ConfirmPage({ params, searchParams }: PageProps<"/
               <input type="hidden" name="decision" value="ok" />
               <input type="hidden" name="lang" value={lang} />
               <button className="min-h-14 w-full rounded-full bg-ink px-5 py-3 text-lg leading-snug font-semibold text-ground active:translate-y-px">
-                {dualInline(t("okButton"), en ? en.common("ok") : null)}
+                <DualLabel main={t("okButton")} english={en ? en.common("ok") : null} />
               </button>
             </form>
             <details className="group">
               <summary className="flex min-h-14 items-center justify-center rounded-full bg-surface-2 px-5 py-3 text-center text-lg leading-snug font-semibold hover:bg-surface-3 group-open:bg-surface-3">
-                {dualInline(t("problemButton"), en ? en.common("problem") : null)}
+                <DualLabel main={t("problemButton")} english={en ? en.common("problem") : null} />
               </summary>
               <form action={action} className="mt-3 space-y-3 rounded-[20px] bg-surface p-4">
                 <input type="hidden" name="decision" value="problem" />

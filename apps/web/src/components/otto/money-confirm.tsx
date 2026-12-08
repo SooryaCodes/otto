@@ -1,7 +1,8 @@
-import { CircleCheck, Lock, TriangleAlert } from "lucide-react";
+import { CircleCheck, TriangleAlert } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { confirmWeighing } from "@/app/actions";
-import { Dual, dualInline } from "@/components/otto/dual";
+import { LinkBar } from "@/components/otto/link-bar";
+import { Dual, dualInline, DualLabel } from "@/components/otto/dual";
 import { LangSwitcher } from "@/components/otto/lang-switcher";
 import { Money } from "@/components/otto/money";
 import type { Locale } from "@/i18n/locales";
@@ -24,12 +25,9 @@ export async function MoneyConfirm({ view, token, locale, failed, lang }: { view
 
   return (
     <main lang={locale} className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pb-6">
-      <div className="flex min-h-16 items-center justify-between gap-3 py-2">
-        <p className="flex min-w-0 items-center gap-1.5 text-[13px] leading-snug text-ink-2">
-          <Lock className="size-3.5 shrink-0" aria-hidden /> <span>{c("secureLink")}</span>
-        </p>
+      <LinkBar secure={c("secureLink")}>
         <LangSwitcher current={locale} path={`/c/${encodeURIComponent(token)}`} />
-      </div>
+      </LinkBar>
 
       <h1 className="title mt-3">
         <Dual main={m("confirm.title")} gloss={mEn?.("confirm.title")} />
@@ -54,12 +52,12 @@ export async function MoneyConfirm({ view, token, locale, failed, lang }: { view
               <input type="hidden" name="decision" value="ok" />
               <input type="hidden" name="lang" value={lang} />
               <button className="min-h-14 w-full rounded-full bg-ink px-5 py-3 text-lg leading-snug font-semibold text-ground active:translate-y-px">
-                {dualInline(m("confirm.okButton"), mEn ? mEn("confirm.okButton") : null)}
+                <DualLabel main={m("confirm.okButton")} english={mEn ? mEn("confirm.okButton") : null} />
               </button>
             </form>
             <details className="group">
               <summary className="flex min-h-14 items-center justify-center rounded-full bg-surface-2 px-5 py-3 text-center text-lg leading-snug font-semibold hover:bg-surface-3 group-open:bg-surface-3">
-                {dualInline(t("problemButton"), en ? en.common("problem") : null)}
+                <DualLabel main={t("problemButton")} english={en ? en.common("problem") : null} />
               </summary>
               <form action={action} className="mt-3 space-y-3 rounded-[20px] bg-surface p-4">
                 <input type="hidden" name="decision" value="problem" />

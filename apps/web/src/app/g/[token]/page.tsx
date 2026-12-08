@@ -1,8 +1,9 @@
 import { ChevronDown, CircleCheck, Lock, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import { answerAsGuardian } from "@/app/trust-actions";
+import { LinkBar } from "@/components/otto/link-bar";
 import { Avatar } from "@/components/otto/avatar";
-import { Dual, dualInline } from "@/components/otto/dual";
+import { Dual, dualInline, DualLabel } from "@/components/otto/dual";
 import { LangSwitcher } from "@/components/otto/lang-switcher";
 import { NoticeText } from "@/components/otto/notice-text";
 import { isLocale, pickLocale } from "@/i18n/locales";
@@ -56,12 +57,9 @@ export default async function GuardianPage({ params, searchParams }: PageProps<"
 
   return (
     <main lang={locale} className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pb-8">
-      <div className="flex min-h-16 items-center justify-between gap-3 py-2">
-        <p className="flex min-w-0 items-center gap-1.5 text-[13px] leading-snug text-ink-2">
-          <Lock className="size-3.5 shrink-0" aria-hidden /> <span>{c("secureLink")}</span>
-        </p>
+      <LinkBar secure={c("secureLink")}>
         <LangSwitcher current={locale} path={`/g/${encodeURIComponent(token)}`} />
-      </div>
+      </LinkBar>
 
       <h1 className="title mt-3">
         <Dual main={t("title", { name: minor })} gloss={en?.guardian("title", { name: minor })} />
@@ -109,13 +107,13 @@ export default async function GuardianPage({ params, searchParams }: PageProps<"
             <form action={action}>
               {hidden("agree")}
               <button className="min-h-14 w-full rounded-full bg-ink px-5 py-3 text-lg leading-snug font-semibold text-ground active:translate-y-px">
-                {dualInline(t("agree"), en ? en.guardian("agree") : null)}
+                <DualLabel main={t("agree")} english={en ? en.guardian("agree") : null} />
               </button>
             </form>
             <form action={action}>
               {hidden("refuse")}
               <button className="min-h-14 w-full rounded-full bg-surface-2 px-5 py-3 text-lg leading-snug font-semibold hover:bg-surface-3">
-                {dualInline(t("refuse"), en ? en.guardian("refuse") : null)}
+                <DualLabel main={t("refuse")} english={en ? en.guardian("refuse") : null} />
               </button>
             </form>
           </div>
