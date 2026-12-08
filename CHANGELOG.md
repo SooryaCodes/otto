@@ -63,6 +63,15 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 - Docs: `OTTO-AI.md` (how the agent works, its limits, Lyzr set-up), `WHATSAPP.md` (template, webhook).
 
 ### Changed
+- Closing a dispute with an agreed weight or touch (`POST /disputes/:id/close`) no longer changes or locks the disputed weighing. The weighing keeps what was read and stays disputed; what both agreed is a new weighing (`AGREED_AFTER_DISPUTE`, `correctionOf` in its event) that goes to the karigar with OK and Problem and locks only on his OK. The dispute shows it as `correction` (migration 0010).
+- `heldFine` is gold still out: open lots only. A closed lot's loss is final and is reported as `lostFine` (held = issued - returned - lost), so a karigar who returned everything is no longer told he holds gold, and the board's "Gold out" matches the record of gold held and entrusted.
+- A lot cannot close while a weighing on it waits for an OK or an open dispute (409 `WEIGHINGS_WAITING`). Locking the scrap closes the lot only when nothing else on it waits; otherwise it closes when the last one locks.
+- The board's "Owed to karigars" is computed: labour on confirmed returns not yet settled, less money he signed for, plus settlements drafted or sent and not yet decided. It was always zero on the real API.
+- The 24-hour WhatsApp window belongs to the number that wrote in. A message to a new number, or to an old one being told it was replaced, is never sent free-form, and a confirmed number change closes the old number's window (a new guardian number too).
+- The lender record checks that every locked weighing carries the karigar's own OK before it says "Every entry was confirmed by both sides".
+- A karigar is told on WhatsApp, in his language, whenever someone sets a new bench PIN for him.
+- Web: a page waits at most 15 seconds for the API (60 for papers, 5 for the landing page's sample links) and then shows the "could not reach" state, instead of hanging.
+- Web and Android: a person's page shows the silver he holds, apart from gold. Android's Today bar names the biggest holders first.
 - Web: the share image matches the landing: "Manoj, 9 PM, Thrissur. 124.300 g on his bench." in Anek, one line saying what Otto is, and the hero painting on the page ground. Static cuts of Anek and Geist and a PNG of the painting sit in `apps/web/assets/og`.
 - The lot's chain line on the web and Android says what each number counts: "The workshop's record checks out: 214 entries, 9 of them for this lot", in all five languages. It said "All N steps verified".
 - Gold and silver are separate accounts on balances, the board, the karigar's account, settlements and receipts. They never add into each other.
@@ -93,6 +102,9 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 - `@nestjs/observe` and `@nestjs/mau`, which `nest new` adds by default (no telemetry to outside services).
 
 ### Fixed
+- Web: an open lot's "Not back yet" showed everything given, whatever had come back, on the real API. It is given less back so far. A closed lot says "Pure lost" instead of "Pure still out".
+- A lot's touch check read the disputed return a fire assay had replaced, so a settled lot still showed "touch below terms".
+- The sample workshop's closed lot was due the day before it came back, so the sample lender record showed 0% on time.
 - Web: a narrow no-break space (U+202F) before every weight's unit, as on Android, so the "g" never wraps onto a line alone. `Grams` and the bench used a thin space, and weights in sentences a plain one.
 - Android: a 400 `GUARDIAN_NEEDED` from adding a person shows each of `details.problems` under its field, in the user's language, instead of the API's English message at the foot of the form.
 - "Not right" in Bengali (ঠিক নেই, thik nei) was read as OK and could have locked a weighing. An OK word with a negation beside it now counts as a problem, and a colon or semicolon after a word no longer hides it from the classifier.
@@ -103,6 +115,7 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 - Patching one field of a person (`PATCH /parties/:id`) no longer resets their language to English, clears their WhatsApp number and puts their terms back to the defaults. Zod 4 applies defaults inside `partial()`, so the patch schema is now written out without defaults.
 
 ### Security
+- Locked means locked in the database: triggers refuse any change to a locked weighing's weight, touch, stones, lot, photo or status, to a locked money entry, and any change to or removal of a signature (migration 0010). Only the sample workshop may be deleted on reset.
 - Events can never be changed or deleted, and messages, model calls, privacy acknowledgements and complaints are kept at least a year (database triggers, migration 0007). Only the sample workshop is exempt.
 - Nobody can confirm a weight, money or a settlement until they have read the current privacy notice, and a person under 18 not until the guardian agrees (403 `NOTICE_NEEDED`, `GUARDIAN_PENDING`, `GUARDIAN_REFUSED`).
 - Web: security headers on every page, and `no-referrer` on pages opened from a signed link so the token never leaks to a linked site.

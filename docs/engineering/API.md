@@ -42,13 +42,15 @@ The day's rate and the PIN code for papers are at `/workshop/papers` (see Papers
 | GET | /parties/:id | | Party with `openLots` and `numberChange` (the one waiting, or null) |
 | PATCH | /parties/:id | partial, including `under18`, `guardian` (or null) and `voiceReceipts` | Party. Only the fields sent change. Every change is a `party.updated` event (before and after), and the person is told in their language. A new guardian or a new guardian number is asked again. `whatsapp` only proposes a new number: the response keeps the old one and adds `numberChange` (see Number changes). |
 
-`Party = { id, name, type, language: 'ml'|'bn'|'hi'|'ta'|'en', whatsapp, hasBenchPin, voiceReceipts, terms: { wastageBp, labourPaisePerGram, paymentDays, whoHallmarks: 'shop'|'maker', scaleGapMg, purityPpt, wastageIsWage, touchToleranceBp: 40, creditTouchBp: null | 9200, wastageByTypeBp: null | { plain?, stone_set?, kundan?, enamel? } }, balance: { heldFine: "0.485", issuedFine, returnedFine }, silver: null | { heldFine, issuedFine, returnedFine }, under18, guardian: null | { name, whatsapp, status: 'pending'|'confirmed'|'refused', decidedAt, optIn: 'in'|'out'|'none' }, whatsappOptIn: { status: 'in'|'out'|'none', at, channel, version }, notice: { version, at, current }, windowOpenUntil }`
+`Party = { id, name, type, language: 'ml'|'bn'|'hi'|'ta'|'en', whatsapp, hasBenchPin, voiceReceipts, terms: { wastageBp, labourPaisePerGram, paymentDays, whoHallmarks: 'shop'|'maker', scaleGapMg, purityPpt, wastageIsWage, touchToleranceBp: 40, creditTouchBp: null | 9200, wastageByTypeBp: null | { plain?, stone_set?, kundan?, enamel? } }, balance: { heldFine: "0.485", issuedFine, returnedFine, lostFine }, silver: null | { heldFine, issuedFine, returnedFine, lostFine }, under18, guardian: null | { name, whatsapp, status: 'pending'|'confirmed'|'refused', decidedAt, optIn: 'in'|'out'|'none' }, whatsappOptIn: { status: 'in'|'out'|'none', at, channel, version }, notice: { version, at, current }, windowOpenUntil }`
 
 - `touchToleranceBp`: how far a returned piece's touch may test below the touch given before it is flagged (40 is 0.40).
 - `creditTouchBp`: touch-based settlement. Returned pieces are credited at this touch; null credits them at their tested touch.
 - `wastageByTypeBp`: wastage for a kind of work when it differs from `wastageBp`.
 - `whatsappOptIn.status` is `none` when the opt-in was given for a different number than the one on file.
-- `windowOpenUntil`: when the 24-hour WhatsApp window his last message opened closes; null when it is shut.
+- `windowOpenUntil`: when the 24-hour WhatsApp window his last message opened closes; null when it is shut. The window belongs to the number on file: a confirmed number change closes it.
+- `balance.heldFine` is what he holds now: open lots only. `lostFine` is what closed lots lost in making, fixed at close and judged against terms; nobody holds it. `heldFine = issuedFine - returnedFine - lostFine`.
+- A new `benchPin` (PATCH) is a `party.updated` event with `pinChanged`, and he is told on WhatsApp in his language.
 
 ## Number changes
 
@@ -91,7 +93,7 @@ Errors: 400 `BAD_AWAY_DATES` with `details.problem` (`bad_date`, `ends_before_st
 | POST | /lots | `{ orderId?, karigarId, item, metal: 'gold'\|'silver', purityPpt, dueDate?, itemType?: 'plain'\|'stone_set'\|'kundan'\|'enamel', touch?: "91.70" }` | Lot. With no dueDate and an occasion date, the Planner sets it, using the usual hallmarking centre's measured days. 403 `GUARDIAN_PENDING` or `GUARDIAN_REFUSED` for someone under 18 whose guardian has not agreed. 400 `BAD_TOUCH`. |
 | GET | /lots | `?status=open\|closed&karigarId=` | Lot[] with `risk` |
 | GET | /lots/:id | | Lot with `weighings`, `loss`, `plan`, `risk` and `touchCheck` |
-| POST | /lots/:id/close | | Lot (loss becomes final) |
+| POST | /lots/:id/close | | Lot (loss becomes final). 409 `WEIGHINGS_WAITING` with `details.weighingIds` while a weighing on it waits for an OK or an open dispute. |
 | GET | /lots/:id/events | | `{ events: [{ seq, prevHash, hash, payload: { type, lotId, data, at }, type, lotId, createdAt }], verify: { ok, length } \| { ok: false, brokenAtSeq, reason } }`. The lot's events are a slice of the workshop chain (seq has gaps); `verify` covers the whole chain. The web and Android show both counts: "The workshop's record checks out: `verify.length` entries, `events.length` of them for this lot". |
 | GET | /lots/:id/evidence | | A downloadable file (`otto-evidence-<ref>.json`): `{ format, generatedAt, record: { lot, weighings (with photoSha256, touch, slipSha256, stones and confirmations), events }, integrity: { algorithm: 'SHA-256', recordSha256, workshopChain: { length, headSeq, headHash, verify } }, producedFrom, certificate }`. `recordSha256` is SHA-256 of `record` as RFC 8785 canonical JSON, so anyone can recompute it. The PDF is in Evidence. |
 | GET | /events/verify | | the whole workshop chain |
@@ -99,11 +101,11 @@ Errors: 400 `BAD_AWAY_DATES` with `details.problem` (`bad_date`, `ends_before_st
 `Lot = { id, ref, karigar: { id, name }, item, metal, purityPpt, itemType, touch: "91.70", creditTouch: null | "92.00", occasionDate, dueDate, status: 'open'|'closed', agreedWastageBp: 50, issued: "62.000", returned: "61.470", loss: null | { issued, piece, scrap, loss: "0.530", lossBp: 85, gross, stones, issuedFine, returnedFine, lossFine, verdict }, returnedSoFar: null | { piece, scrap }, stones: null | { gross, stones, net }, fine: { issued, returned, out }, risk: 'on_track'|'watch'|'late', away: null | { from, to, projected, lateByDays } }`
 
 - `agreedWastageBp` is the allowance agreed when the lot was issued; with per-type wastage it is the one for this kind of work. The lot also keeps `creditTouchBp`.
-- `loss` is set only once the lot is closed (scrap is weighed back last, and confirming it closes the lot; `POST /lots/:id/close` closes it by hand). Until then `returnedSoFar` shows what has come back. `piece` is net gold: stones are taken off.
+- `loss` is set only once the lot is closed (scrap is weighed back last: confirming it closes the lot when nothing else on it waits, else the lot closes when the last one locks; `POST /lots/:id/close` closes it by hand). Until then `returnedSoFar` shows what has come back. `piece` is net gold: stones are taken off.
 - `issued` is net pieces plus scrap plus loss. `stones` is null for plain work with no stones back.
 - `away` is set while the karigar's confirmed away days push this lot past its due date; the lot is then `late`.
 - `plan` (GET /lots/:id, lots with an occasion date) is the plan back from the occasion, plus `hallmark: { centre, days, source: 'measured'|'default', trips, medianMinutes }`; its dates use those days.
-- `touchCheck` is `null | { issued: "91.70", returned: "91.20" | null, tolerance: "0.40", verdict: 'same'|'within_tolerance'|'below_tolerance'|'higher'|null }`: the touch given out against the lowest touch tested on a returned piece. Only weighings that passed the Checker count.
+- `touchCheck` is `null | { issued: "91.70", returned: "91.20" | null, tolerance: "0.40", verdict: 'same'|'within_tolerance'|'below_tolerance'|'higher'|null }`: the touch given out against the lowest touch tested on a returned piece. Only weighings that passed the Checker count, and a disputed weighing replaced by its dispute's correction does not.
 
 ## Weighings
 
@@ -211,17 +213,17 @@ What a person was shown and what they agreed to. Every acknowledgement stores th
 |---|---|---|
 | GET | /board | `{ totals: { heldFine, heldFineSilver, openLots, atRisk, owedPaise, needsYou }, karigars: [{ party, heldFine, heldFineSilver, openLots, nextDue, risk, owedPaise, lossVerdict }], lots: Lot[], alerts: [{ kind: 'late'\|'away', lotId, text }] }` |
 
-`heldFine` and `lossVerdict` are gold only. `heldFineSilver` is null when there are no silver lots. An `away` alert says how many days a lot will run past its due date and the dates the karigar is away.
+`heldFine` and `lossVerdict` are gold only; `heldFine` is open lots only, so it matches "entrusted for job work" in `/papers/holdings`. `owedPaise` is labour on confirmed returns not in a settlement yet, less the money he signed for, plus settlements drafted or sent and not yet decided by him, never below zero. Once he approves a settlement it no longer counts; Otto does not record the payment itself yet. `heldFineSilver` is null when there are no silver lots. An `away` alert says how many days a lot will run past its due date and the dates the karigar is away.
 
 ## Disputes and assay
 
 | Method | Path | Who | Body | Returns |
 |---|---|---|---|---|
-| GET | /disputes | owner | | `[{ id, kind: 'weight'\|'touch', stage, reason, outcome, assay: null \| { centre, touch, note, at }, weighing: { id, weight, touch, status, direction }, lot, party, createdAt, closedAt }]` |
+| GET | /disputes | owner | | `[{ id, kind: 'weight'\|'touch', stage, reason, outcome, assay: null \| { centre, touch, note, at }, weighing: { id, weight, touch, status, direction }, correction: null \| { id, weight, touch, status }, lot, party, createdAt, closedAt }]` |
 | POST | /disputes | owner | `{ weighingId, reason, kind? }` | Dispute. The owner raises a problem on a weighing still waiting (a touch flag, say). Without `kind`: touch when the Checker flagged the touch, else weight. 400 `NOT_PENDING` for a weighing that is not pending. |
 | POST | /disputes/:id/advance | owner | `{ stage: 'third_scale'\|'assay'\|'neutral_person', note, assayCentre? }` | Dispute. Forward only (400 `BAD_STAGE`, `CLOSED`). `assay` needs the centre both sides named (400 `ASSAY_CENTRE`). |
 | POST | /disputes/:id/assay | owner | `{ touch, note? }` | Dispute with the melt and fire assay result. Only at stage `assay` (400 `NOT_AT_ASSAY`). Closing is still a person's decision. |
-| POST | /disputes/:id/close | owner | `{ outcome, agreedWeight?, agreedTouch? }` | Dispute. With an agreed weight or touch the weighing locks at it; the original reading stays in the log. |
+| POST | /disputes/:id/close | owner | `{ outcome, agreedWeight?, agreedTouch? }` | Dispute with `correction`. The disputed weighing is never changed or locked: it keeps what was read and stays disputed. With an agreed weight or touch, what both agreed is a new weighing (`correction`, status `pending`, finding `AGREED_AFTER_DISPUTE`, event `weighing.captured` with `correctionOf` and `disputeId`) that goes to the karigar like any other and locks only on his OK. 400 `AGREED_WEIGHT_NEEDED`, `STONES_EXCEED_GROSS`. |
 
 Stages in order: `scale_gap`, `third_scale`, `assay`, `neutral_person`, then `closed`.
 
@@ -327,7 +329,7 @@ Re-plans drafted because of away days carry `data.away`, `projected` and `shortB
 | GET | /account/consents | karigar (`?t=`) | | `[{ id, viewer, until, grantedAt, revokedAt, status: active \| ended \| revoked, link }]`; `link` is the record link signed again for an active share (null otherwise), so he can resend it |
 | POST | /account/consents/:id/revoke | karigar (`?t=`) | | `{ id, status: 'revoked', revokedAt }`; the record link returns 403 from then on |
 | GET | /account/export | karigar (`?t=`) | | everything held about him: `{ exportedAt, party, lots, weighings, disputes, settlements, consents, money, numberChanges, privacy, grievances, messages, note }` as JSON |
-| GET | /records/:token | lender | | `{ party, goldHandled, lotsDelivered, onTimePercent, wastage, disputes, since, consent, lenderConnection: { simulated: true } }` |
+| GET | /records/:token | lender | | `{ party, goldHandled, lotsDelivered, onTimePercent, wastage, disputes, since, everyEntrySignedByBothSides, consent, lenderConnection: { simulated: true } }`. `everyEntrySignedByBothSides` is checked: every locked weighing carries his own OK. |
 
 ## Events
 
