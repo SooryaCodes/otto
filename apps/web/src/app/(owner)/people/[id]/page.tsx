@@ -9,7 +9,7 @@ import { Grams } from "@/components/otto/grams";
 import { Money } from "@/components/otto/money";
 import { moneyTone } from "@/components/otto/money-mine";
 import { Status } from "@/components/otto/status";
-import { localeNames, pickLocale, type Locale } from "@/i18n/locales";
+import { localeEnglishNames, pickLocale, type Locale } from "@/i18n/locales";
 import { ApiError, type MoneyEntry, type MoneyLine, type SettlementPreview } from "@/lib/api";
 import { formatDay } from "@/lib/format";
 import { load } from "@/lib/load";
@@ -58,7 +58,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
         <header className="mt-2">
           <h1 className="title">{person.name}</h1>
           <p className="mt-2 text-ink-2">
-            {[person.type === "specialist" ? "Specialist" : person.type === "shop" ? "Shop" : "Karigar", localeNames[person.language as Locale] ?? person.language].filter(Boolean).join(" · ")}
+            {[person.type === "specialist" ? "Specialist" : person.type === "shop" ? "Shop" : "Karigar", localeEnglishNames[person.language as Locale] ?? person.language].filter(Boolean).join(" · ")}
           </p>
         </header>
       </div>
@@ -214,7 +214,7 @@ function GiveMoney({ partyId, today, m, done, error }: { partyId: string; today:
         </fieldset>
         <label className="block">
           <span className="text-sm text-ink-2">{m("owner.amount")}</span>
-          <input name="amount" required inputMode="decimal" autoComplete="off" placeholder="2000" className="num mt-1.5 h-13 w-full rounded-[14px] bg-surface-2 px-4 text-lg placeholder:text-ink-3" />
+          <input name="amount" required inputMode="decimal" autoComplete="off" placeholder="2000" className="num mt-1.5 h-13 w-full rounded-[14px] bg-surface-2 px-4 text-lg placeholder:text-ink-hint" />
         </label>
         <label className="block">
           <span className="text-sm text-ink-2">{m("owner.date")}</span>
@@ -222,7 +222,7 @@ function GiveMoney({ partyId, today, m, done, error }: { partyId: string; today:
         </label>
         <label className="block">
           <span className="text-sm text-ink-2">{m("owner.note")}</span>
-          <input name="note" maxLength={200} autoComplete="off" placeholder={m("owner.notePlaceholder")} className="mt-1.5 h-12 w-full rounded-[14px] bg-surface-2 px-4 text-base placeholder:text-ink-3" />
+          <input name="note" maxLength={200} autoComplete="off" placeholder={m("owner.notePlaceholder")} className="mt-1.5 h-12 w-full rounded-[14px] bg-surface-2 px-4 text-base placeholder:text-ink-hint" />
         </label>
         <button className="min-h-13 w-full rounded-full bg-ink px-5 py-3 font-semibold text-ground active:translate-y-px">{m("owner.record")}</button>
         <p className="text-sm text-ink-2">{m("owner.recordHint")}</p>
@@ -298,7 +298,7 @@ function NumberCard({
         <form action={proposeNumber.bind(null, partyId)} className="mt-3 max-w-md space-y-3">
           <label className="block">
             <span className="text-sm text-ink-2">{m("owner.newNumber")}</span>
-            <input name="whatsapp" required inputMode="tel" pattern="\+?[0-9 ]{8,16}" placeholder="+911000000000" autoComplete="off" className="num mt-1.5 h-12 w-full rounded-[14px] bg-surface-2 px-4 text-base placeholder:text-ink-3" />
+            <input name="whatsapp" required inputMode="tel" pattern="\+?[0-9 ]{8,16}" placeholder="+911000000000" autoComplete="off" className="num mt-1.5 h-12 w-full rounded-[14px] bg-surface-2 px-4 text-base placeholder:text-ink-hint" />
           </label>
           <button className="h-12 w-full rounded-full bg-surface-2 font-semibold hover:bg-surface-3">{m("owner.propose")}</button>
           <p className="text-sm text-ink-2">{m("owner.proposeHint")}</p>
@@ -311,7 +311,7 @@ function NumberCard({
           <form action={forceNumber.bind(null, partyId)} className="mt-3 max-w-md space-y-3">
             <label className="block">
               <span className="text-sm text-ink-2">{m("owner.reason")}</span>
-              <textarea name="reason" required minLength={10} maxLength={500} rows={2} placeholder={m("owner.reasonPlaceholder")} className="mt-1.5 w-full resize-none rounded-[14px] bg-surface-2 p-4 text-base placeholder:text-ink-3" />
+              <textarea name="reason" required minLength={10} maxLength={500} rows={2} placeholder={m("owner.reasonPlaceholder")} className="mt-1.5 w-full resize-none rounded-[14px] bg-surface-2 p-4 text-base placeholder:text-ink-hint" />
             </label>
             <button className="h-12 w-full rounded-full bg-surface-2 font-semibold text-bad hover:bg-surface-3">{m("owner.forceButton")}</button>
             <p className="text-sm text-ink-2">{m("owner.forceHint")}</p>

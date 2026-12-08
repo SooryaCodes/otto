@@ -1,9 +1,10 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import type { AgentAction, Board, BoardRow } from "@/lib/api";
-import { localeNames } from "@/i18n/locales";
+import type { AgentAction, BenchWaiting, Board, BoardRow } from "@/lib/api";
+import { localeEnglishNames } from "@/i18n/locales";
 import { formatDay, goldTone, gramsNumber } from "@/lib/format";
 import { agentKindLabel, riskLabel, riskTone, verdictLabel } from "@/lib/labels";
+import { waitingTotal } from "@/lib/waiting";
 import { Avatar } from "./avatar";
 import { Disclosure } from "./disclosure";
 import { EmptyState } from "./empty-state";
@@ -16,7 +17,7 @@ import { Status } from "./status";
  * Today: how much gold is out, and what needs the owner. Shows only what GET /board returns;
  * the bar's split is drawn from the API's own weights.
  */
-export function BoardView({ board, drafts = [], today }: { board: Board; drafts?: AgentAction[]; today: string }) {
+export function BoardView({ board, drafts = [], waiting = [], today }: { board: Board; drafts?: AgentAction[]; waiting?: BenchWaiting[]; today: string }) {
   const { totals } = board;
   const rows = [...board.karigars].sort((a, b) => gramsNumber(b.heldFine) - gramsNumber(a.heldFine));
   const holders = rows.filter((r) => gramsNumber(r.heldFine) > 0);
@@ -102,7 +103,7 @@ export function BoardView({ board, drafts = [], today }: { board: Board; drafts?
             {needs.map((n) => (
               <li key={n.key} className="flex flex-col rounded-[20px] bg-surface p-5">
                 <p className="font-semibold">{n.title}</p>
-                {n.body ? <p className="mt-1.5 line-clamp-2 text-sm text-ink-2">{n.body}</p> : null}
+                {n.body ? <p className="mt-1.5 text-sm text-ink-2">{n.body}</p> : null}
                 <div className="mt-auto flex items-center justify-between gap-3 pt-4">
                   <Link href={n.href} className="inline-flex min-h-10 items-center gap-1 text-sm font-medium text-gold-deep hover:underline hover:underline-offset-4">
                     {n.action} <ArrowRight className="size-4" />
@@ -134,7 +135,7 @@ export function BoardView({ board, drafts = [], today }: { board: Board; drafts?
           </div>
           <ul>
             {rows.map((row) => (
-              <KarigarRow key={row.party.id} row={row} tone={tone.get(row.party.id)} />
+              <KarigarRow key={row.party.id} row={row} tone={tone.get(row.party.id)} waiting={waiting.filter((w) => w.party.id === row.party.id)} />
             ))}
           </ul>
         </div>
@@ -161,10 +162,29 @@ function Figure({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-function KarigarRow({ row, tone }: { row: BoardRow; tone?: string }) {
+/** "35.000 g waits for OK": metal that moved but is not in the ledger until he says OK. */
+function WaitingNote({ waiting, className }: { waiting: BenchWaiting[]; className?: string }) {
+  if (waiting.length === 0) return null;
+  const total = waitingTotal(waiting);
+  return (
+    <p className={className}>
+      {waiting.length === 1 && total ? (
+        <>
+          <Grams value={total} /> waits for OK
+        </>
+      ) : (
+        `${waiting.length} weights wait for OK`
+      )}
+    </p>
+  );
+}
+
+function KarigarRow({ row, tone, waiting }: { row: BoardRow; tone?: string; waiting: BenchWaiting[] }) {
   const due = row.nextDue ? formatDay(row.nextDue) : null;
   const flagged = row.lossVerdict === "over_terms" || row.lossVerdict === "near_limit";
-  const role = `${row.party.type === "specialist" ? "Specialist" : "Karigar"} · ${localeNames[row.party.language] ?? row.party.language}`;
+  // Under the "Karigar" column the word says nothing again: his language, and "Specialist" only for one.
+  const language = localeEnglishNames[row.party.language] ?? row.party.language;
+  const role = row.party.type === "specialist" ? `Specialist · ${language}` : language;
   return (
     <li>
       <Link href={`/people/${row.party.id}`} className="block rounded-[14px] px-3 py-3 transition-colors hover:bg-surface-2">
@@ -187,6 +207,7 @@ function KarigarRow({ row, tone }: { row: BoardRow; tone?: string }) {
               silver <Grams value={row.heldFineSilver} />
             </p>
           ) : null}
+          <WaitingNote waiting={waiting} className="text-sm text-ink-2" />
         </div>
         <div className="text-[15px]">
           {due ?? <span className="text-ink-2">None</span>}
@@ -210,6 +231,7 @@ function KarigarRow({ row, tone }: { row: BoardRow; tone?: string }) {
               Owed <Money paise={row.owedPaise} />
             </p>
           ) : null}
+          <WaitingNote waiting={waiting} className="text-sm text-ink-2" />
         </div>
         <div className="text-right">
           <p className="font-semibold">

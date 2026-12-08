@@ -8,7 +8,7 @@ import { Disclosure } from "@/components/otto/disclosure";
 import { Simulated } from "@/components/otto/simulated";
 import { Status } from "@/components/otto/status";
 import { Button } from "@/components/ui/button";
-import { localeNames } from "@/i18n/locales";
+import { localeEnglishNames } from "@/i18n/locales";
 import type { GrievanceVia, OwnerGrievance } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import type { Tone } from "@/lib/labels";
@@ -136,7 +136,7 @@ function OpenComplaint({ g, error }: { g: OwnerGrievance; error: string | null }
           <div className="min-w-0">
             <p className="font-medium">{g.party.name}</p>
             <p className="text-sm text-ink-2">
-              {viaLabel[g.via]} · {formatDateTime(g.raisedAt)} · {localeNames[g.party.language] ?? g.party.language}
+              {viaLabel[g.via]} · {formatDateTime(g.raisedAt)} · {localeEnglishNames[g.party.language] ?? g.party.language}
             </p>
           </div>
         </div>
@@ -173,7 +173,7 @@ function OpenComplaint({ g, error }: { g: OwnerGrievance; error: string | null }
           maxLength={1000}
           rows={3}
           placeholder="What you checked and what you did."
-          className="w-full resize-none rounded-[14px] bg-surface-2 p-4 text-base placeholder:text-ink-3"
+          className="w-full resize-none rounded-[14px] bg-surface-2 p-4 text-base placeholder:text-ink-hint"
         />
         {error ? <p className="text-bad">{error}</p> : null}
         <Button type="submit">Send answer</Button>

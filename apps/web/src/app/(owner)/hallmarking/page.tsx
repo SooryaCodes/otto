@@ -115,7 +115,7 @@ function CentreRow({ c, minTrips }: { c: CentreTurnaround; minTrips: number }) {
   return (
     <li className="flex min-h-16 items-center gap-4 rounded-[14px] px-3 py-3">
       <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{c.centre}</p>
+        <p className="font-medium sm:truncate">{c.centre}</p>
         <p className="text-sm text-ink-2">
           {c.trips === 0
             ? "No trip back yet"
@@ -144,7 +144,7 @@ async function TripRow({ t }: { t: HallmarkTrip }) {
     <li className="flex min-h-16 items-center gap-4 rounded-[14px] px-3 py-3">
       <Receipt t={t} />
       <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{t.centre}</p>
+        <p className="font-medium sm:truncate">{t.centre}</p>
         <p className="text-sm text-ink-2">
           {await what(t)} · sent {formatDateTime(t.sentAt)}
         </p>

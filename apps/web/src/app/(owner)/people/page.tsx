@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/otto/empty-state";
 import { Grams } from "@/components/otto/grams";
 import { Money } from "@/components/otto/money";
 import { Status } from "@/components/otto/status";
-import { localeNames, type Locale } from "@/i18n/locales";
+import { localeEnglishNames, type Locale } from "@/i18n/locales";
 import type { BoardRow, Party } from "@/lib/api";
 import { formatDay, gramsNumber } from "@/lib/format";
 import { riskLabel, riskTone } from "@/lib/labels";
@@ -76,17 +76,18 @@ export default async function PeoplePage() {
 }
 
 function PersonRow({ party, row }: { party: Party; row?: BoardRow }) {
-  const language = localeNames[party.language as Locale] ?? party.language;
+  const language = localeEnglishNames[party.language as Locale] ?? party.language;
   const due = row?.nextDue ? `due ${formatDay(row.nextDue)}` : null;
   const lots = row ? (row.openLots === 1 ? "1 open lot" : `${row.openLots} open lots`) : null;
-  const note = [TYPE[party.type], language, lots, due].filter(Boolean).join(" · ");
+  // Under the "Karigars" and "Shops" headings the kind says nothing again; only a specialist is named as one.
+  const note = [party.type === "specialist" ? TYPE.specialist : null, language, lots, due].filter(Boolean).join(" · ");
   return (
     <li>
       <Link href={`/people/${party.id}`} className="flex min-h-16 items-center gap-4 rounded-[14px] px-3 py-3 transition-colors hover:bg-surface-2">
         <Avatar name={party.name} id={party.id} />
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">{party.name}</p>
-          <p className="truncate text-sm text-ink-2">{note}</p>
+          <p className="text-sm text-ink-2 sm:truncate">{note}</p>
         </div>
         {row ? (
           <div className="shrink-0 text-right">

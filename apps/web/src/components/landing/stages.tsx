@@ -121,23 +121,25 @@ export function Stages() {
         <input key={s.n} type="radio" name="stage" id={`stage-${s.n}`} defaultChecked={s.n === 1} className="sr-only" aria-label={s.name} />
       ))}
 
-      <div className="lp-edge-l flex flex-col justify-between gap-10 bg-gold-wash py-12 pr-[var(--lp-margin)] lg:py-16 lg:pr-12">
-        <div>
-          <h2 id="how-title" className="lp-h2" data-reveal>
-            Every handover, four steps
-          </h2>
-          {stages.map((s) => (
-            <p key={s.n} data-stage={s.n} className="lp-clause mt-6 max-w-[30ch] text-[clamp(20px,1.8vw,26px)] leading-[1.4]">
-              {s.clause}
-            </p>
-          ))}
-        </div>
-        <div role="presentation" className="grid grid-cols-4 gap-2 sm:gap-3">
+      {/* The heading, the four stops right under it, then what happens at the chosen stop: one group, centred in its field. */}
+      <div className="lp-edge-l flex flex-col justify-center bg-gold-wash py-14 pr-[var(--lp-margin)] lg:py-20 lg:pr-12">
+        <h2 id="how-title" className="lp-h2" data-reveal>
+          Every handover, four steps
+        </h2>
+        <div role="presentation" className="mt-9 grid max-w-[560px] grid-cols-4 gap-2 sm:gap-3">
           {stages.map((s) => (
             <label key={s.n} htmlFor={`stage-${s.n}`} className="lp-stop" data-upto={[1, 2, 3, 4].filter((k) => k >= s.n).join(" ")}>
               <span className="lp-stop-bar" />
               <span className="lp-stop-name">{s.name}</span>
             </label>
+          ))}
+        </div>
+        {/* As tall as the longest step, so the stops never jump when the words change. */}
+        <div className="lp-clauses mt-8 max-w-[30ch] text-[clamp(20px,1.8vw,26px)] leading-[1.4]">
+          {stages.map((s) => (
+            <p key={s.n} data-stage={s.n} className="lp-clause">
+              {s.clause}
+            </p>
           ))}
         </div>
       </div>

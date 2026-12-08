@@ -169,16 +169,17 @@ function Totals({ lot }: { lot: LotDetail }) {
   const share = issued > 0 ? Math.min(100, (gramsNumber(lot.returned) / issued) * 100) : 0;
   return (
     <section aria-label="Weights" className="rounded-[20px] bg-surface p-5 sm:p-8">
-      <div className="grid gap-8 sm:grid-cols-2">
+      {/* Side by side on phones too, at a size both fit: two stacked 48 px figures fought for the top. */}
+      <div className="grid grid-cols-2 gap-4 sm:gap-8">
         <div>
           <p className="text-ink-2">Given</p>
-          <p className="figure mt-3">
+          <p className="figure mt-3 max-sm:text-[30px]">
             <Grams value={lot.issued} />
           </p>
         </div>
         <div>
           <p className="text-ink-2">Back</p>
-          <p className="figure mt-3">
+          <p className="figure mt-3 max-sm:text-[30px]">
             <Grams value={lot.returned} />
           </p>
         </div>
@@ -287,18 +288,18 @@ function WeighingRow({ w }: { w: Weighing }) {
               {w.touch?.measured ? ` · touch ${w.touch.value}` : ""}
               {w.stones && w.direction === "return" && w.net ? ` · net ${w.net}\u202Fg` : ""} · {formatDateTime(w.createdAt)}
             </p>
+            {/* Phones: the status word under the line, never a bare dot. */}
+            <Status tone={statusTone[w.status]} className="mt-1 sm:hidden">
+              {weighingStatusLabel[w.status]}
+            </Status>
           </div>
           <Status tone={statusTone[w.status]} className="hidden sm:inline-flex">
             {weighingStatusLabel[w.status]}
           </Status>
-          <span aria-hidden className={`size-2 shrink-0 rounded-full sm:hidden ${dotClass[statusTone[w.status]]}`} />
           <ChevronDown aria-hidden className="size-4 shrink-0 text-ink-2 transition-transform group-open:rotate-180" />
         </summary>
         <div className="space-y-2 px-3 pb-4 text-sm text-ink-2 sm:pl-[88px]">
           <WeighingFacts w={w} labels={ownerFactLabels} showLotTouch />
-          <p className="sm:hidden">
-            <Status tone={statusTone[w.status]}>{weighingStatusLabel[w.status]}</Status>
-          </p>
           <p>
             Phone read <span className="num text-ink">{w.phoneReading ?? "nothing"}</span>, cloud read{" "}
             <span className="num text-ink">{w.cloudReading ?? "nothing"}</span>
@@ -326,4 +327,3 @@ function WeighingRow({ w }: { w: Weighing }) {
   );
 }
 
-const dotClass = { good: "bg-good", watch: "bg-watch", bad: "bg-bad", quiet: "bg-ink-3" } as const;

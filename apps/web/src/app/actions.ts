@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { parseRupees } from "@otto/domain";
-import { ApiError, getApi, type Decision } from "@/lib/api";
+import { ApiError, getApi, isFakeApi, type Decision } from "@/lib/api";
 import { getPapersApi } from "@/lib/api/papers-api";
-import { clearSession, getSessionToken, orLogin, ownerApi, setSessionToken } from "@/lib/session";
+import { SESSION_COOKIE, clearSession, getSessionToken, orLogin, ownerApi, setSessionToken } from "@/lib/session";
 import { DEMO_COOKIE } from "@/lib/demo";
 import { isLocale } from "@/i18n/locales";
 
@@ -105,7 +105,11 @@ export async function rejectDraft(id: string, form: FormData): Promise<void> {
 
 // Demo
 
-export async function startDemo(): Promise<void> {
+export async function startDemo(form?: FormData): Promise<void> {
+  // Someone signed in to their own workshop is asked first, on /demo: opening the sample signs them out of it.
+  const jar = await cookies();
+  const ownSession = !!jar.get(SESSION_COOKIE)?.value && jar.get(DEMO_COOKIE)?.value !== "1";
+  if (ownSession && !isFakeApi() && (form ? text(form, "confirm") : "") !== "1") redirect("/demo");
   let failed: string | null = null;
   try {
     const session = await getApi().demoSession();
@@ -137,7 +141,8 @@ export async function simulateReply(form: FormData): Promise<void> {
     failed = errorCode(error);
   }
   revalidatePath("/", "layout");
-  redirect(failed ? `/demo?error=${failed}` : "/demo#simulate");
+  // Back to the sample's controls, which say what the reply did to this weight.
+  redirect(failed ? `/demo?error=${failed}` : `/demo?did=${encodeURIComponent(weighingId)}#simulate`);
 }
 
 // Sign in and out

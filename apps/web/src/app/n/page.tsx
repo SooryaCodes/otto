@@ -1,7 +1,7 @@
 import { CircleCheck, Lock } from "lucide-react";
 import type { Metadata } from "next";
 import { readNoticeOnAccount } from "@/app/trust-actions";
-import { dualInline } from "@/components/otto/dual";
+import { dualInline, DualLabel } from "@/components/otto/dual";
 import { LangSwitcher } from "@/components/otto/lang-switcher";
 import { Logo } from "@/components/otto/logo";
 import { NoticeText } from "@/components/otto/notice-text";
@@ -64,7 +64,7 @@ export default async function NoticePage({ searchParams }: PageProps<"/n">) {
             <input type="hidden" name="textLang" value={res.data.lang} />
             <input type="hidden" name="lang" value={keepLang} />
             <button className="min-h-14 w-full rounded-full bg-ink px-5 py-3 text-lg leading-snug font-semibold text-ground active:translate-y-px">
-              {dualInline(t("read"), en ? en.notice("read") : null)}
+              <DualLabel main={t("read")} english={en ? en.notice("read") : null} />
             </button>
           </form>
         ) : (

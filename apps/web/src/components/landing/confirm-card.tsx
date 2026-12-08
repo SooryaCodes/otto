@@ -57,7 +57,7 @@ export function ConfirmCard({ words: w, weight }: { words: ConfirmWords; weight:
             {weight}
             <span className="unit"> g</span>
           </p>
-          <p className="mt-2 text-sm text-ink-2">{w.lot}</p>
+          <p className="mt-2 text-sm text-pretty text-ink-2">{w.lot}</p>
         </div>
       </div>
 
@@ -80,7 +80,7 @@ export function ConfirmCard({ words: w, weight }: { words: ConfirmWords; weight:
               <textarea
                 rows={2}
                 placeholder={w.notePlaceholder}
-                className="mt-2 w-full resize-none rounded-[14px] bg-surface-2 p-3 text-[15px] placeholder:text-ink-3"
+                className="mt-2 w-full resize-none rounded-[14px] bg-surface-2 p-3 text-[15px] placeholder:text-ink-hint"
               />
             </label>
             <button type="button" onClick={() => setState("sent")} className="lp-btn lp-btn-soft w-full whitespace-normal">

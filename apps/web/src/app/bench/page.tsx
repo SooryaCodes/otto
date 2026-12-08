@@ -56,7 +56,13 @@ export default async function BenchPage({ searchParams }: PageProps<"/bench">) {
   const m = await getTranslations({ locale, namespace: "money" });
 
   const people = new Map<string, { id: string; name: string; hasPin: boolean }>();
-  if (res?.ok) for (const row of [...res.data, ...moneyRows, ...numberRows]) people.set(row.party.id, row.party);
+  // How much waits for each person, on his tile, so he knows before his PIN that something is his.
+  const count = new Map<string, number>();
+  if (res?.ok)
+    for (const row of [...res.data, ...moneyRows, ...numberRows]) {
+      people.set(row.party.id, row.party);
+      count.set(row.party.id, (count.get(row.party.id) ?? 0) + 1);
+    }
   const person = p ? people.get(p) : undefined;
   // Before a first OK: the privacy notice, after the PIN. Not while a guardian's OK is still missing.
   const rows = res?.ok && person ? res.data.filter((row) => row.party.id === person.id) : [];
@@ -171,7 +177,10 @@ export default async function BenchPage({ searchParams }: PageProps<"/bench">) {
                   className="flex h-40 flex-col items-center justify-center gap-3 rounded-[20px] bg-surface transition-colors hover:bg-surface-3 active:bg-surface-3"
                 >
                   <Avatar name={person.name} id={person.id} className="size-14 text-xl" />
-                  <span className="text-xl font-semibold">{person.name}</span>
+                  <span className="text-center leading-tight">
+                    <span className="block text-xl font-semibold">{person.name}</span>
+                    <span className="mt-1 block text-sm text-ink-2">{t("count", { n: count.get(person.id) ?? 0 })}</span>
+                  </span>
                 </Link>
               </li>
             ))}

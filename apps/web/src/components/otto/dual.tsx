@@ -18,3 +18,20 @@ export function Dual({ main, gloss, className, glossClassName }: { main: React.R
 export function dualInline(main: string, english: string | null | undefined): string {
   return english && english !== main ? `${main} · ${english}` : main;
 }
+
+/**
+ * A button's label in two tiers: his language first, the English under it in small type. Long Malayalam,
+ * Tamil or Bengali labels used to break at a random word ("ശരി, അംഗീകരിക്കുന്നു · / Approve"); now the
+ * second line is meant. One line when the language is English.
+ */
+export function DualLabel({ main, english }: { main: string; english?: string | null }) {
+  if (!english || english === main) return <>{main}</>;
+  return (
+    <span className="flex flex-col items-center text-center leading-tight">
+      <span>{main}</span>
+      <span lang="en" className="mt-0.5 text-[13px] font-medium">
+        {english}
+      </span>
+    </span>
+  );
+}
