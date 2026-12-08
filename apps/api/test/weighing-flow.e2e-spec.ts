@@ -155,6 +155,12 @@ describe('weighing flow (e2e)', () => {
     const events = await http.get(`/v1/lots/${lotId}/events`).set(auth).expect(200);
     expect(events.body.verify.ok).toBe(true);
     expect(events.body.events.map((e: { type: string }) => e.type)).toContain('weighing.locked');
+    // The lot page's line, "The workshop's record checks out: N entries, M of them for this lot", reads
+    // N from verify (the whole workshop chain) and M from the events (only this lot's).
+    const whole = await http.get('/v1/events/verify').set(auth).expect(200);
+    expect(events.body.verify.length).toBe(whole.body.length);
+    expect(events.body.events.every((e: { lotId: string | null }) => e.lotId === lotId)).toBe(true);
+    expect(events.body.events.length).toBeLessThan(events.body.verify.length);
   });
 
   it("gives the karigar his own account by link, and nobody else's", async () => {
