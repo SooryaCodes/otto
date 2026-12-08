@@ -128,6 +128,25 @@ export class SettlementsService {
     return { ...view, id: null, status: 'preview' as const, party: { id: party.id, name: party.name } };
   }
 
+  /**
+   * What the workshop owes each worker for work done, in paise: labour on confirmed returns not in a
+   * settlement yet, less the money he signed for, plus settlements drafted or sent to him that he has
+   * not decided. Once he approves a settlement it counts as settled (Otto does not record the payment
+   * itself yet). Never below zero: a worker who got more in advances than he earned is owed nothing.
+   */
+  async owedByParty(workshopId: string): Promise<Map<string, number>> {
+    const ps = await this.db.select().from(parties).where(and(eq(parties.workshopId, workshopId), inArray(parties.type, ['karigar', 'specialist'])));
+    const open = await this.db.select().from(settlements).where(and(eq(settlements.workshopId, workshopId), inArray(settlements.status, ['draft', 'sent'])));
+    const out = new Map<string, number>();
+    for (const p of ps) {
+      const { result } = await this.compute(workshopId, p);
+      const now = netMoney(result.labourTotal, await unsettledMoney(this.db, workshopId, p.id)).netPaise;
+      const drafted = open.filter((x) => x.partyId === p.id).reduce((sum, x) => sum + settlementView(x).netPaise, 0);
+      out.set(p.id, Math.max(0, now + drafted));
+    }
+    return out;
+  }
+
   private async compute(workshopId: string, party: typeof parties.$inferSelect) {
     const { returned, locked } = await this.unsettledLots(workshopId, party.id);
     const lotRows = returned.length ? await this.db.select().from(lots).where(inArray(lots.id, returned)) : [];

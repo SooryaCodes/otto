@@ -1,13 +1,15 @@
-import { Body, Controller, Get, Inject, Injectable, Module, Param, Post } from '@nestjs/common';
-import { formatTouch, formatWeight, parseTouch, parseWeight } from '@otto/domain';
-import { and, desc, eq } from 'drizzle-orm';
+import { Body, Controller, Get, Inject, Injectable, Logger, Module, Param, Post } from '@nestjs/common';
+import { formatCarats, formatTouch, formatWeight, parseTouch, parseWeight } from '@otto/domain';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { type AuthUser, CurrentUser } from '../auth/auth.js';
 import { AppError, notFound } from '../common/errors.js';
+import { ConfirmationsService } from '../confirmations/confirmations.service.js';
 import { DB, type Db } from '../db/db.module.js';
-import { disputes, lots, parties, weighings } from '../db/schema.js';
+import { confirmations, disputes, lots, parties, weighings } from '../db/schema.js';
 import { newId } from '../common/ids.js';
 import { EventsService } from '../events/events.service.js';
+import { WeighingsModule } from '../weighings/weighings.js';
 
 const touchText = z.string().regex(/^\d{1,3}(\.\d{1,2})?$/);
 const advanceSchema = z.object({
@@ -46,15 +48,23 @@ function touchBp(text: string): number {
   }
 }
 
+/** The finding a correction carries, so every screen can say where its weight came from. */
+export const AGREED_AFTER_DISPUTE = 'AGREED_AFTER_DISPUTE';
+
 /**
  * Numbers apart: the usual gap between the two scales first, then a third scale both named,
  * then a neutral person both named. Every step is kept. Closing is always a person's decision.
+ * Locked means locked: closing never changes or locks the disputed weighing. What both agreed is
+ * a new weighing that the karigar confirms by WhatsApp, link or bench, like any other.
  */
 @Injectable()
 export class DisputesService {
+  private readonly log = new Logger('Disputes');
+
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly events: EventsService,
+    private readonly confirmations: ConfirmationsService,
   ) {}
 
   async list(workshopId: string) {
@@ -66,6 +76,8 @@ export class DisputesService {
       .innerJoin(parties, eq(parties.id, lots.karigarId))
       .where(eq(disputes.workshopId, workshopId))
       .orderBy(desc(disputes.createdAt));
+    const ids = rows.map((r) => r.d.correctionWeighingId).filter((id): id is string => !!id);
+    const corrections = new Map((ids.length ? await this.db.select().from(weighings).where(inArray(weighings.id, ids)) : []).map((c) => [c.id, c]));
     return rows.map(({ d, w, lot, party }) => ({
       id: d.id,
       kind: d.kind,
@@ -74,6 +86,7 @@ export class DisputesService {
       outcome: d.outcome,
       assay: d.assayCentre ? { centre: d.assayCentre, touch: d.assayTouchBp == null ? null : formatTouch(d.assayTouchBp), note: d.assayNote, at: d.assayAt } : null,
       weighing: { id: w.id, weight: w.weightMg == null ? null : formatWeight(w.weightMg), touch: w.touchBp == null ? null : formatTouch(w.touchBp), status: w.status, direction: w.direction },
+      correction: correctionView(d.correctionWeighingId ? corrections.get(d.correctionWeighingId) : undefined),
       lot: { id: lot.id, ref: lot.ref, item: lot.item },
       party: { id: party.id, name: party.name },
       createdAt: d.createdAt,
@@ -134,38 +147,106 @@ export class DisputesService {
     });
   }
 
+  /**
+   * Closes the dispute with the outcome a person decided. With an agreed weight or touch, the disputed
+   * weighing stays exactly as it was read (still disputed, never counted); what both agreed becomes a
+   * new weighing, signed by the owner as he closes, that waits for the karigar's OK. Only his OK locks it.
+   */
   async close(user: AuthUser, id: string, input: z.infer<typeof closeSchema>) {
-    return this.db.transaction(async (tx) => {
+    const agreedMg = input.agreedWeight ? parseWeight(input.agreedWeight) : null;
+    const agreedTouchBp = input.agreedTouch ? touchBp(input.agreedTouch) : null;
+    const { row, correction } = await this.db.transaction(async (tx) => {
       const [d] = await tx.select().from(disputes).where(and(eq(disputes.workshopId, user.workshopId), eq(disputes.id, id))).for('update');
       if (!d) throw notFound('Dispute');
       if (d.stage === 'closed') throw new AppError('CLOSED', 'This dispute is already closed');
-      const [w] = await tx.select().from(weighings).where(eq(weighings.id, d.weighingId));
-      const agreedMg = input.agreedWeight ? parseWeight(input.agreedWeight) : null;
-      const agreedTouchBp = input.agreedTouch ? touchBp(input.agreedTouch) : null;
-      const [row] = await tx.update(disputes).set({ stage: 'closed', outcome: input.outcome, closedAt: new Date() }).where(eq(disputes.id, id)).returning();
+      const [w] = await tx.select().from(weighings).where(eq(weighings.id, d.weighingId)).for('update');
+      if (!w) throw notFound('Weighing');
+      let correction: typeof weighings.$inferSelect | null = null;
       if (agreedMg != null || agreedTouchBp != null) {
-        // The original readings stay in the event log; the weighing now carries what both agreed and is locked.
-        await tx
-          .update(weighings)
-          .set({ ...(agreedMg != null ? { weightMg: agreedMg } : {}), ...(agreedTouchBp != null ? { touchBp: agreedTouchBp } : {}), status: 'locked', lockedAt: new Date() })
-          .where(eq(weighings.id, d.weighingId));
+        const weightMg = agreedMg ?? w.weightMg;
+        if (weightMg == null || weightMg <= 0) throw new AppError('AGREED_WEIGHT_NEEDED', 'Write the weight both sides agreed');
+        if (w.stoneMg != null && w.stoneMg > weightMg) throw new AppError('STONES_EXCEED_GROSS', 'The stones weigh more than the agreed weight');
+        const correctionId = newId('wgh');
+        const findings = [{ code: AGREED_AFTER_DISPUTE, severity: 'warn', message: `Agreed after dispute ${d.id} on weighing ${w.id}. It counts only after his OK.` }];
+        [correction] = await tx
+          .insert(weighings)
+          .values({
+            id: correctionId,
+            workshopId: user.workshopId,
+            lotId: w.lotId,
+            clientId: `dispute:${d.id}`,
+            direction: w.direction,
+            kind: w.kind,
+            weightMg,
+            phoneReading: null,
+            cloudReading: null,
+            photoKey: w.photoKey,
+            photoHash: w.photoHash,
+            capturedAt: new Date(),
+            status: 'pending',
+            findings,
+            createdBy: user.id,
+            touchBp: agreedTouchBp ?? w.touchBp,
+            slipKey: w.slipKey,
+            slipHash: w.slipHash,
+            stoneCount: w.stoneCount,
+            stoneMg: w.stoneMg,
+          })
+          .returning();
+        // The owner's side signs as he closes, as with any weighing he takes.
+        await tx.insert(confirmations).values({ id: newId('cnf'), weighingId: correctionId, userId: user.id, side: 'giver', via: 'app', decision: 'ok' });
+        await this.events.append(tx, user.workshopId, {
+          type: 'weighing.captured',
+          lotId: w.lotId,
+          data: {
+            weighingId: correctionId,
+            direction: w.direction,
+            kind: w.kind,
+            weight: formatWeight(weightMg),
+            correctionOf: w.id,
+            disputeId: d.id,
+            photoHash: w.photoHash,
+            findings: [AGREED_AFTER_DISPUTE],
+            touch: correction!.touchBp == null ? null : formatTouch(correction!.touchBp),
+            slipHash: w.slipHash,
+            stones: w.stoneMg == null && w.stoneCount == null ? null : { count: w.stoneCount, weight: formatWeight(w.stoneMg ?? 0), carats: formatCarats(w.stoneMg ?? 0) },
+            by: user.id,
+          },
+        });
       }
+      const [row] = await tx
+        .update(disputes)
+        .set({ stage: 'closed', outcome: input.outcome, closedAt: new Date(), correctionWeighingId: correction?.id ?? null })
+        .where(eq(disputes.id, id))
+        .returning();
       await this.events.append(tx, user.workshopId, {
         type: 'dispute.closed',
-        lotId: w?.lotId ?? null,
+        lotId: w.lotId,
         data: {
           disputeId: id,
           outcome: input.outcome,
-          readWeight: w?.weightMg == null ? null : formatWeight(w.weightMg),
+          readWeight: w.weightMg == null ? null : formatWeight(w.weightMg),
           agreedWeight: input.agreedWeight ?? null,
-          testedTouch: w?.touchBp == null ? null : formatTouch(w.touchBp),
+          testedTouch: w.touchBp == null ? null : formatTouch(w.touchBp),
           agreedTouch: agreedTouchBp == null ? null : formatTouch(agreedTouchBp),
+          correctionId: correction?.id ?? null,
           by: user.id,
         },
       });
-      return row!;
+      return { row: row!, correction };
     });
+    // He gets the agreed entry with OK and Problem, through the send policy. It waits whatever happens here.
+    if (correction) {
+      await this.confirmations.requestConfirmation(correction.id).catch((error: unknown) => this.log.warn(`correction ${correction.id} not sent: ${error instanceof Error ? error.message : String(error)}`));
+    }
+    return { ...row, correction: correctionView(correction ?? undefined) };
   }
+}
+
+/** The agreed entry a closed dispute made, as the owner sees it: waiting for his OK, locked, or disputed again. */
+function correctionView(c: typeof weighings.$inferSelect | undefined) {
+  if (!c) return null;
+  return { id: c.id, weight: c.weightMg == null ? null : formatWeight(c.weightMg), touch: c.touchBp == null ? null : formatTouch(c.touchBp), status: c.status };
 }
 
 @Controller('disputes')
@@ -198,5 +279,5 @@ export class DisputesController {
   }
 }
 
-@Module({ controllers: [DisputesController], providers: [DisputesService] })
+@Module({ imports: [WeighingsModule], controllers: [DisputesController], providers: [DisputesService] })
 export class DisputesModule {}

@@ -262,6 +262,8 @@
     <string name="money_status_locked">അവൻ OK പറഞ്ഞു</string>
     <string name="money_status_disputed">അവൻ Problem പറഞ്ഞു</string>
     <string name="money_gold_with">അവന്റെ കയ്യിലുള്ള ശുദ്ധ സ്വർണം</string>
+    <string name="money_silver_with">അവന്റെ കയ്യിലുള്ള ശുദ്ധ വെള്ളി</string>
+    <string name="lot_close_waiting">ഈ ലോട്ടിലെ ഒരു തൂക്കം ഇപ്പോഴും അവന്റെ OK-ക്കോ തർക്കത്തിനോ കാത്തിരിക്കുന്നു. അത് തീർന്നശേഷം അടയ്ക്കുക.</string>
     <string name="money_settlement_now">ഇപ്പോഴത്തെ സെറ്റിൽമെന്റ്</string>
     <string name="money_settlement_hint">ഉറപ്പിച്ച തിരിച്ചുവരവുകളുടെ കൂലി, അവൻ ഉറപ്പിച്ച പണം കുറച്ച്.</string>
     <string name="money_no_labour">സെറ്റിൽ ചെയ്യാൻ ഉറപ്പിച്ച തിരിച്ചുവരവുകൾ ഇല്ല.</string>

@@ -119,6 +119,15 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
             </dd>
           </div>
         </dl>
+        {/* Why given less returned is more than he holds: finished lots' making loss, judged at settlement. */}
+        {account.balance.lostFine && account.balance.lostFine !== "0.000" ? (
+          <p className="mt-4 text-sm text-ink-2">
+            {t("lostInMaking")}{" "}
+            <span className="font-semibold text-ink">
+              <Grams value={account.balance.lostFine} />
+            </span>
+          </p>
+        ) : null}
       </section>
 
       {account.silver ? (

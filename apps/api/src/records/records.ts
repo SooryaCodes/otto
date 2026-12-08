@@ -6,7 +6,7 @@ import { Public } from '../auth/auth.js';
 import { AppError, notFound } from '../common/errors.js';
 import { newId } from '../common/ids.js';
 import { DB, type Db } from '../db/db.module.js';
-import { consents, disputes, grievances, lots, messages, parties, privacyAcks, settlements, weighings, numberChanges } from '../db/schema.js';
+import { confirmations, consents, disputes, grievances, lots, messages, parties, privacyAcks, settlements, weighings, numberChanges } from '../db/schema.js';
 import { moneyWithConfirmations } from '../money/money-read.js';
 import { EventsService } from '../events/events.service.js';
 import { LinksService } from '../links/links.js';
@@ -63,6 +63,24 @@ export class RecordsService {
     // Wastage is judged only on closed lots, where the loss is final.
     const closed = new Set(lotRows.filter((l) => l.status === 'closed').map((l) => l.id));
     const loss = lotLoss(locked.filter((w) => closed.has(w.lotId)));
+    // Checked, not assumed: every locked weighing carries his own OK as the receiving side.
+    const lockedIds = (
+      await this.db
+        .select({ id: weighings.id })
+        .from(weighings)
+        .innerJoin(lots, eq(lots.id, weighings.lotId))
+        .where(and(eq(lots.karigarId, partyId), eq(weighings.status, 'locked')))
+    ).map((r) => r.id);
+    const signed = new Set(
+      lockedIds.length
+        ? (
+            await this.db
+              .select({ id: confirmations.weighingId })
+              .from(confirmations)
+              .where(and(inArray(confirmations.weighingId, lockedIds), eq(confirmations.side, 'receiver'), eq(confirmations.decision, 'ok'), eq(confirmations.partyId, partyId)))
+          ).map((r) => r.id)
+        : [],
+    );
     const disputeRows = await this.db
       .select({ stage: disputes.stage })
       .from(disputes)
@@ -77,7 +95,7 @@ export class RecordsService {
       wastage: loss.issuedMg ? { lossBp: loss.lossBp, agreedBp: party.wastageBp } : null,
       disputes: { total: disputeRows.length, open: disputeRows.filter((d) => d.stage !== 'closed').length },
       since: lotRows.map((l) => l.createdAt.toISOString().slice(0, 10)).sort()[0] ?? null,
-      everyEntrySignedByBothSides: true,
+      everyEntrySignedByBothSides: lockedIds.every((id) => signed.has(id)),
     };
   }
 

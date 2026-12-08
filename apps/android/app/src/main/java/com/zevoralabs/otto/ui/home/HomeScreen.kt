@@ -233,7 +233,8 @@ private fun GoldOutCard(board: Board?) {
                 Weight(silver, style = OttoType.BodyStrong)
             }
         }
-        val parts = board?.karigars.orEmpty().map { it to milligrams(it.heldFine) }.filter { it.second > 0 }
+        // Biggest holder first, so the legend names the people holding the most.
+        val parts = GoldSplit.parts(board?.karigars.orEmpty())
         val total = parts.sumOf { it.second }
         if (total > 0) {
             Spacer(Modifier.height(16.dp))
@@ -265,15 +266,6 @@ private fun GoldOutCard(board: Board?) {
 }
 
 private fun goldTone(i: Int, n: Int) = lerp(OttoColors.Gold, OttoColors.GoldWash, if (n <= 1) 0f else i * 0.7f / (n - 1))
-
-/** "45.910" -> 45910, for bar widths only. */
-private fun milligrams(text: String): Long {
-    val clean = text.trim()
-    if (!Regex("^\\d+(\\.\\d{1,3})?$").matches(clean)) return 0
-    val whole = clean.substringBefore('.').toLong()
-    val frac = clean.substringAfter('.', "").padEnd(3, '0').toLong()
-    return whole * 1000 + frac
-}
 
 @Composable
 private fun NeedsYouCard(drafts: List<AgentAction>, count: Int, onOpen: () -> Unit) {

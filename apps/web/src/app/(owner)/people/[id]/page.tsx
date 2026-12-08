@@ -89,6 +89,23 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
                 </dd>
               </div>
             </dl>
+            {person.balance.lostFine && person.balance.lostFine !== "0.000" ? (
+              <p className="mt-4 text-sm text-ink-2">
+                {m("owner.lostInMaking")}{" "}
+                <span className="font-semibold text-ink">
+                  <Grams value={person.balance.lostFine} />
+                </span>
+              </p>
+            ) : null}
+            {/* Silver is its own account: shown apart, never added into the gold figure. */}
+            {person.silver ? (
+              <p className="mt-6 text-ink-2">
+                {m("owner.silverWith")}{" "}
+                <span className="font-semibold text-ink">
+                  <Grams value={person.silver.heldFine} />
+                </span>
+              </p>
+            ) : null}
           </section>
 
           <div id="money" className="order-2 scroll-mt-6 lg:order-none">

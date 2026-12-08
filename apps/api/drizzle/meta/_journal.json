@@ -71,6 +71,13 @@
       "when": 1796600000000,
       "tag": "0009_hallmark_unify",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796700000000,
+      "tag": "0010_locked_means_locked",
+      "breakpoints": true
     }
   ]
 }

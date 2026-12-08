@@ -202,18 +202,34 @@ describe('disputes and records (e2e)', () => {
     await app.close();
   });
 
-  it('walks a dispute up the ladder and locks the agreed weight, keeping the reading in the log', async () => {
+  it('walks a dispute up the ladder; the agreed weight is a new entry that locks only on his OK', async () => {
     await http.post('/v1/demo/simulate-reply').send({ weighingId: 'wgh_demo_6', decision: 'problem', note: 'My scale shows 3.950' }).expect(201);
     const [d] = (await http.get('/v1/disputes').set(auth).expect(200)).body;
-    expect(d).toMatchObject({ stage: 'scale_gap', weighing: { weight: '4.000', status: 'disputed' } });
+    expect(d).toMatchObject({ stage: 'scale_gap', weighing: { weight: '4.000', status: 'disputed' }, correction: null });
     await http.post(`/v1/disputes/${d.id}/advance`).set(auth).send({ stage: 'scale_gap', note: 'x' }).expect(400);
     await http.post(`/v1/disputes/${d.id}/advance`).set(auth).send({ stage: 'third_scale', note: 'Weighed at the hallmarking centre' }).expect(201);
-    await http.post(`/v1/disputes/${d.id}/close`).set(auth).send({ outcome: 'Third scale read 3.990; both agreed', agreedWeight: '3.990' }).expect(201);
+    const closedRes = await http.post(`/v1/disputes/${d.id}/close`).set(auth).send({ outcome: 'Third scale read 3.990; both agreed', agreedWeight: '3.990' }).expect(201);
+    expect(closedRes.body.correction).toMatchObject({ weight: '3.990', status: 'pending' });
+
+    // The disputed weighing keeps what was read and never locks; the agreed weight waits for him.
     const w = await http.get('/v1/weighings/wgh_demo_6').set(auth).expect(200);
-    expect(w.body).toMatchObject({ status: 'locked', weight: '3.990' });
+    expect(w.body).toMatchObject({ status: 'disputed', weight: '4.000' });
+    const correctionId = closedRes.body.correction.id as string;
+    const c = await http.get(`/v1/weighings/${correctionId}`).set(auth).expect(200);
+    expect(c.body).toMatchObject({ status: 'pending', weight: '3.990', lotId: 'lot_demo_4' });
+    expect(c.body.check.findings.map((f: { code: string }) => f.code)).toEqual(['AGREED_AFTER_DISPUTE']);
+    expect(c.body.confirmations).toEqual([expect.objectContaining({ side: 'giver', via: 'app', decision: 'ok' })]);
+
+    await http.post('/v1/demo/simulate-reply').send({ weighingId: correctionId, decision: 'ok' }).expect(201);
+    expect((await http.get(`/v1/weighings/${correctionId}`).set(auth).expect(200)).body.status).toBe('locked');
+    const after = (await http.get('/v1/disputes').set(auth).expect(200)).body.find((x: { id: string }) => x.id === d.id);
+    expect(after).toMatchObject({ stage: 'closed', weighing: { status: 'disputed' }, correction: { id: correctionId, status: 'locked' } });
+
     const ev = await http.get('/v1/lots/lot_demo_4/events').set(auth).expect(200);
     const closed = ev.body.events.find((e: { type: string }) => e.type === 'dispute.closed');
-    expect(closed.payload.data).toMatchObject({ readWeight: '4.000', agreedWeight: '3.990' });
+    expect(closed.payload.data).toMatchObject({ readWeight: '4.000', agreedWeight: '3.990', correctionId });
+    const captured = ev.body.events.find((e: { type: string; payload: { data: { weighingId?: string } } }) => e.type === 'weighing.captured' && e.payload.data.weighingId === correctionId);
+    expect(captured.payload.data).toMatchObject({ correctionOf: 'wgh_demo_6', disputeId: d.id, weight: '3.990' });
     expect(ev.body.verify.ok).toBe(true);
   });
 

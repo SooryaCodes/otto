@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { ApiProblem } from "@/components/otto/api-problem";
+import { formatWeight, parseWeight } from "@otto/domain";
 import { Art } from "@/components/otto/art";
 import { LotHallmarking } from "@/components/otto/hallmark-trip";
 import { EvidencePdfLink, LotPapers } from "@/components/otto/lot-papers";
@@ -161,6 +162,9 @@ const fileButton = "inline-flex h-11 items-center gap-2 rounded-full bg-surface-
 
 function Totals({ lot }: { lot: LotDetail }) {
   const loss = lot.loss;
+  // Given less what came back so far, in whole milligrams. The API sends no loss until the lot closes.
+  const notBack = formatWeight(Math.max(0, parseWeight(lot.issued) - parseWeight(lot.returned)));
+  const scrapBack = loss?.scrap ?? lot.returnedSoFar?.scrap ?? null;
   const issued = gramsNumber(lot.issued);
   const share = issued > 0 ? Math.min(100, (gramsNumber(lot.returned) / issued) * 100) : 0;
   return (
@@ -185,10 +189,12 @@ function Totals({ lot }: { lot: LotDetail }) {
       </div>
       {/* The facts under the two figures: aligned rows (what is out, the stones, the pure weights), label over value. */}
       <dl className={factRow}>
-        <Fact label="Scrap">{loss?.scrap ? <Grams value={loss.scrap} /> : <span className="text-ink-2">None yet</span>}</Fact>
+        <Fact label="Scrap">{scrapBack && scrapBack !== "0.000" ? <Grams value={scrapBack} /> : <span className="text-ink-2">None yet</span>}</Fact>
         {lot.status === "open" ? (
           // While a lot is open, given minus back is gold still out, not loss. The verdict comes at close.
-          <Fact label="Not back yet">{loss ? <Grams value={loss.loss} /> : <Grams value={lot.issued} />}</Fact>
+          <Fact label="Not back yet">
+            <Grams value={notBack} />
+          </Fact>
         ) : loss ? (
           <Fact label="Loss">
             <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -225,7 +231,7 @@ function Totals({ lot }: { lot: LotDetail }) {
             <Fact label="Pure back">
               <Grams value={lot.fine.returned} />
             </Fact>
-            <Fact label="Pure still out" strong>
+            <Fact label={lot.status === "closed" ? "Pure lost" : "Pure still out"} strong>
               <Grams value={lot.fine.out} />
             </Fact>
         </dl>

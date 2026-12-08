@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { chooseRoute, inServiceWindow, optInStatus, type RouteReason, type SendRoute } from '@otto/domain';
+import { chooseRoute, optInStatus, type RouteReason, type SendRoute, windowOpenFor } from '@otto/domain';
 import { and, eq } from 'drizzle-orm';
 import { ENV, type Env } from '../config/env.js';
 import { newId } from '../common/ids.js';
@@ -140,8 +140,11 @@ export class OutboxService {
       ? optInStatus({ status: party.guardianOptInStatus, phone: party.guardianOptInPhone }, number) === 'in'
       : optInStatus({ status: party.optInStatus, phone: party.optInPhone }, number) === 'in';
     const lastInbound = guardian ? party.guardianLastInboundAt : party.lastInboundAt;
+    // The window was opened by the number on file. Another number (a new one being proposed, an old one
+    // told it was replaced) has none, however recently he wrote from the number on file.
+    const onFile = guardian ? party.guardianWhatsapp : party.whatsapp;
     const templateName = this.templateName(msg.purpose);
-    const decision = chooseRoute({ hasNumber: !!number, inWindow: inServiceWindow(lastInbound), optedIn, hasTemplate: !!templateName && !!msg.template });
+    const decision = chooseRoute({ hasNumber: !!number, inWindow: windowOpenFor(number, onFile, lastInbound), optedIn, hasTemplate: !!templateName && !!msg.template });
     const base = { workshopId: party.workshopId, to: { partyId: party.id, name, language: party.language, whatsapp: number ?? null }, recipient, body: msg.body, purpose: msg.purpose, weighingId: msg.weighingId ?? null, lotId: msg.lotId ?? null, inReplyTo: msg.inReplyTo ?? null };
 
     if (decision.route === 'link_only' || decision.route === 'skip') {

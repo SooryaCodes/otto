@@ -23,6 +23,8 @@ export interface LockedWeighing {
   stoneMg?: Milligrams | null;
   /** Gold unless the lot says silver. */
   metal?: Metal;
+  /** The lot is closed: its loss is final, so none of its metal is held by anyone any more. */
+  lotClosed?: boolean;
 }
 
 /** The touch this weighing counts at. */
@@ -47,24 +49,32 @@ export function metalOf(w: Pick<LockedWeighing, 'metal'>): Metal {
 
 export interface PartyBalance {
   partyId: string;
-  /** Fine metal the party holds that belongs to the giver. */
+  /** Fine metal the party holds that belongs to the giver: open lots only. */
   heldFineMg: Milligrams;
   issuedFineMg: Milligrams;
   returnedFineMg: Milligrams;
+  /**
+   * Fine metal lost in making on closed lots (issued less returned, fixed when the lot closed). It is
+   * judged against the agreed wastage and settled; nobody holds it. held = issued - returned - lost.
+   */
+  lostFineMg: Milligrams;
 }
 
 /**
  * Fine metal held per party, for one metal (gold unless asked). Silver weighings never reach a gold
- * balance and gold never reaches a silver one.
+ * balance and gold never reaches a silver one. A closed lot's loss is final: it is counted as lost,
+ * not as metal the karigar still holds, as in the record of gold held and entrusted.
  */
 export function balancesByParty(weighings: readonly LockedWeighing[], metal: Metal = 'gold'): Map<string, PartyBalance> {
   const out = new Map<string, PartyBalance>();
   for (const w of weighings) {
     if (metalOf(w) !== metal) continue;
-    const b = out.get(w.partyId) ?? { partyId: w.partyId, heldFineMg: 0, issuedFineMg: 0, returnedFineMg: 0 };
-    if (w.direction === 'issue') b.issuedFineMg += fineOf(w);
-    else b.returnedFineMg += fineOf(w);
-    b.heldFineMg = b.issuedFineMg - b.returnedFineMg;
+    const b = out.get(w.partyId) ?? { partyId: w.partyId, heldFineMg: 0, issuedFineMg: 0, returnedFineMg: 0, lostFineMg: 0 };
+    const fine = fineOf(w);
+    if (w.direction === 'issue') b.issuedFineMg += fine;
+    else b.returnedFineMg += fine;
+    if (w.lotClosed) b.lostFineMg += w.direction === 'issue' ? fine : -fine;
+    b.heldFineMg = b.issuedFineMg - b.returnedFineMg - b.lostFineMg;
     out.set(w.partyId, b);
   }
   return out;

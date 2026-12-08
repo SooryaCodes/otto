@@ -29,6 +29,20 @@ export function inServiceWindow(lastInboundAt: Date | string | null | undefined,
   return windowOpenUntil(lastInboundAt, now) !== null;
 }
 
+function phoneDigits(phone: string | null | undefined): string {
+  return (phone ?? '').replace(/[^0-9]/g, '');
+}
+
+/**
+ * The window belongs to the number that wrote in, which is the one on file. A message to any other
+ * number (a new number not confirmed yet, or an old one being told it was replaced) is outside the
+ * window, however recently the person wrote from the number on file.
+ */
+export function windowOpenFor(sendTo: string | null | undefined, numberOnFile: string | null | undefined, lastInboundAt: Date | string | null | undefined, now: Date | string = new Date()): boolean {
+  const to = phoneDigits(sendTo);
+  return to.length > 0 && to === phoneDigits(numberOnFile) && inServiceWindow(lastInboundAt, now);
+}
+
 export type MessageCategory = 'utility' | 'service';
 
 /**

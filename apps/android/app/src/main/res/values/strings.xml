@@ -268,6 +268,8 @@
     <string name="money_status_locked">He said OK</string>
     <string name="money_status_disputed">He said Problem</string>
     <string name="money_gold_with">Pure gold with him</string>
+    <string name="money_silver_with">Pure silver with him</string>
+    <string name="lot_close_waiting">Something on this lot still waits for his OK or a dispute. Close it once that is decided.</string>
     <string name="money_settlement_now">Settlement now</string>
     <string name="money_settlement_hint">Labour on confirmed returns, less money he signed for.</string>
     <string name="money_no_labour">No confirmed returns to settle yet.</string>

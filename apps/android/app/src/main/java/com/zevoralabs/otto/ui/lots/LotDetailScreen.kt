@@ -31,6 +31,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zevoralabs.otto.R
+import com.zevoralabs.otto.data.api.ApiException
 import com.zevoralabs.otto.data.OttoRepository
 import com.zevoralabs.otto.data.model.ChainedEvent
 import com.zevoralabs.otto.data.model.Lot
@@ -100,7 +101,8 @@ class LotDetailViewModel(private val repo: OttoRepository, private val lotId: St
                 repo.closeLot(lotId)
                 refresh()
             } catch (e: Exception) {
-                error = UiText.of(e)
+                // A lot cannot close over a weighing still waiting for his OK or an open dispute.
+                error = if (e is ApiException && e.code == "WEIGHINGS_WAITING") UiText.Res(R.string.lot_close_waiting) else UiText.of(e)
             } finally {
                 closing = false
             }

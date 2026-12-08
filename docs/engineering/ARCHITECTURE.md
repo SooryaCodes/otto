@@ -28,7 +28,7 @@ Web: Next.js                                                  [apps/web]
 1. **Models propose, code decides, people approve.** Models read displays, understand replies and draft text. Code computes every number and decides whether a weighing can go forward. A person approves anything that leaves the system or moves money.
 2. **Two independent readings.** The phone reads the scale display on the device; the API asks a cloud vision model to read the same photo. The Checker accepts a weight only when both agree to the last digit.
 3. **Integers only for gold and money.** Weights are integer milligrams; money is integer paise; rates are basis points. Strings with decimals exist only at the edges.
-4. **Locked means locked.** A weighing confirmed by both sides is locked. A correction is a new entry that both sides confirm.
+4. **Locked means locked.** A weighing confirmed by both sides is locked, and database triggers refuse any change to it, to a locked money entry or to a signature (migration 0010). A correction is a new entry that both sides confirm: closing a dispute with an agreed weight or touch makes one, and it locks only on the karigar's OK.
 5. **One hash chain.** Every state change is an event whose hash covers its payload and the previous event's hash (`packages/domain/src/hash-chain.ts`). Any order can be replayed and verified.
 6. **Balances are computed,** from locked weighings, never typed.
 7. **Thin apps.** All rules live in the API and `packages/domain`. Apps display data, take photos and queue them offline, so a new platform (iOS) never re-implements logic.
@@ -42,7 +42,7 @@ Web: Next.js                                                  [apps/web]
 4. Blocked: the app shows why (readings disagree, photo reused, too old, and so on) and asks for a retake.
 5. Passed: the weighing is `pending`. The other side gets a WhatsApp message in their language with OK and Problem buttons (or a link, or a bench PIN).
 6. OK: the weighing is `locked`, an event is chained, balances update.
-7. Problem: a dispute opens. The usual scale gap first, then a third scale both named, then a neutral person. Every weighing is kept.
+7. Problem: a dispute opens. The usual scale gap first, then a third scale both named, then a neutral person. Every weighing is kept; what both agree is a new weighing he confirms. A lot closes only when nothing on it waits.
 
 ## Money and numbers are signed the same way
 

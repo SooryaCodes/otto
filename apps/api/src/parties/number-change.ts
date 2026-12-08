@@ -85,7 +85,8 @@ export class NumberChangeService {
       }
       if (plan === 'first') {
         const [row] = await tx.insert(numberChanges).values({ id, workshopId, partyId, fromNumber: null, toNumber: to, status: 'confirmed', via: 'first', requestedBy: by, decidedAt: new Date() }).returning();
-        await tx.update(parties).set({ whatsapp: to }).where(eq(parties.id, partyId));
+        // A new number has no 24-hour window of its own until it writes in.
+        await tx.update(parties).set({ whatsapp: to, lastInboundAt: null }).where(eq(parties.id, partyId));
         await this.events.append(tx, workshopId, { type: 'party.number_changed', data: { changeId: id, partyId, from: null, to, via: 'first', reason: null, by } });
         return row!;
       }
@@ -142,7 +143,8 @@ export class NumberChangeService {
       const reason = answer.via === 'forced' ? answer.reason.trim() : null;
       const [row] = await tx.update(numberChanges).set({ status: outcome.status, via, reason, decidedAt: new Date() }).where(eq(numberChanges.id, changeId)).returning();
       if (outcome.applies) {
-        await tx.update(parties).set({ whatsapp: c.toNumber }).where(eq(parties.id, c.partyId));
+        // The window the old number opened does not carry over: the new number has none until it writes in.
+        await tx.update(parties).set({ whatsapp: c.toNumber, lastInboundAt: null }).where(eq(parties.id, c.partyId));
         await this.events.append(tx, c.workshopId, { type: 'party.number_changed', data: { changeId, partyId: c.partyId, from: c.fromNumber, to: c.toNumber, via, reason, byParty: who.partyId ?? null, byUser: who.userId ?? null } });
       } else {
         await this.events.append(tx, c.workshopId, { type: 'party.number_change_refused', data: { changeId, partyId: c.partyId, from: c.fromNumber, to: c.toNumber, via, byParty: who.partyId ?? null } });

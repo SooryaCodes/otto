@@ -262,6 +262,8 @@
     <string name="money_status_locked">उसने OK कहा</string>
     <string name="money_status_disputed">उसने Problem कहा</string>
     <string name="money_gold_with">उसके पास शुद्ध सोना</string>
+    <string name="money_silver_with">उसके पास शुद्ध चांदी</string>
+    <string name="lot_close_waiting">इस लॉट का एक तौल अभी उसके OK या विवाद के फ़ैसले का इंतज़ार कर रहा है। उसके बाद बंद करें।</string>
     <string name="money_settlement_now">अभी का हिसाब</string>
     <string name="money_settlement_hint">पक्की वापसी पर मज़दूरी, उसके पक्के किए पैसे घटाकर।</string>
     <string name="money_no_labour">हिसाब के लिए अभी कोई पक्की वापसी नहीं।</string>

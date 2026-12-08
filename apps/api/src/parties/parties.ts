@@ -10,7 +10,7 @@ import { DB, type Db } from '../db/db.module.js';
 import { lots, parties, workshops } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
 import { OutboxService } from '../messaging/outbox.js';
-import { termsChangedText } from '../messaging/texts.js';
+import { pinChangedLine, termsChangedText } from '../messaging/texts.js';
 import { lockedWeighings } from '../lots/ledger-read.js';
 import { NumberChangeService, numberChangeView } from './number-change.js';
 import { PrivacyService, trustView } from '../trust/privacy.service.js';
@@ -93,8 +93,14 @@ const forceSchema = z.object({ reason: z.string().max(500) });
 
 type PartyRow = typeof parties.$inferSelect;
 
-type BalanceMg = { heldFineMg: number; issuedFineMg: number; returnedFineMg: number };
-const balanceText = (b?: BalanceMg) => ({ heldFine: formatWeight(b?.heldFineMg ?? 0), issuedFine: formatWeight(b?.issuedFineMg ?? 0), returnedFine: formatWeight(b?.returnedFineMg ?? 0) });
+type BalanceMg = { heldFineMg: number; issuedFineMg: number; returnedFineMg: number; lostFineMg?: number };
+/** heldFine is open lots only; lostFine is what closed lots lost in making. held = issued - returned - lost. */
+const balanceText = (b?: BalanceMg) => ({
+  heldFine: formatWeight(b?.heldFineMg ?? 0),
+  issuedFine: formatWeight(b?.issuedFineMg ?? 0),
+  returnedFine: formatWeight(b?.returnedFineMg ?? 0),
+  lostFine: formatWeight(b?.lostFineMg ?? 0),
+});
 
 /** `balance` is gold only. Silver, where the person has any, is its own account in `silver`. */
 export function partyView(p: PartyRow, balance?: BalanceMg, silver?: BalanceMg) {
@@ -243,6 +249,8 @@ export class PartiesService {
         if (!sameGuardian) {
           values.guardianStatus = 'pending';
           values.guardianDecidedAt = null;
+          // The old guardian's 24-hour window is not the new guardian's.
+          values.guardianLastInboundAt = null;
           askGuardian = true;
         }
       } else {
@@ -253,7 +261,7 @@ export class PartiesService {
 
     const changes: Record<string, { from: unknown; to: unknown }> = {};
     for (const [key, to] of Object.entries(values)) {
-      if (key === 'benchPinHash') continue;
+      if (key === 'benchPinHash' || key === 'guardianLastInboundAt') continue;
       const from = before[key as keyof PartyRow];
       if (JSON.stringify(from ?? null) !== JSON.stringify(to ?? null)) changes[key] = { from, to };
     }
@@ -268,7 +276,7 @@ export class PartiesService {
       }
       return r!;
     });
-    await this.tell(workshopId, row, before, changes).catch((error: unknown) => this.log.warn(`change notice for ${id} failed: ${error instanceof Error ? error.message : String(error)}`));
+    await this.tell(workshopId, row, before, changes, pinChanged).catch((error: unknown) => this.log.warn(`change notice for ${id} failed: ${error instanceof Error ? error.message : String(error)}`));
     if (askGuardian) await this.askGuardian(workshopId, id);
     if (input.whatsapp !== undefined) {
       const { change } = await this.numbers.propose(workshopId, id, input.whatsapp, by ?? null);
@@ -278,7 +286,7 @@ export class PartiesService {
     return partyView(askGuardian ? await this.privacy.party(workshopId, id) : row);
   }
 
-  private async tell(workshopId: string, after: PartyRow, before: PartyRow, changes: Record<string, { from: unknown; to: unknown }>) {
+  private async tell(workshopId: string, after: PartyRow, before: PartyRow, changes: Record<string, { from: unknown; to: unknown }>, pinChanged = false) {
     const [ws] = await this.db.select({ name: workshops.name }).from(workshops).where(eq(workshops.id, workshopId));
     const name = ws?.name ?? 'Your workshop';
     const pct = (bp: unknown) => `${(Number(bp) / 100).toFixed(2)}%`;
@@ -294,6 +302,8 @@ export class PartiesService {
     if (changes.creditTouchBp) lines.push(`credited at ${touch(changes.creditTouchBp.from)} → ${touch(changes.creditTouchBp.to)}`);
     if (changes.wastageByTypeBp) lines.push(`wastage by item type ${JSON.stringify(changes.wastageByTypeBp.from ?? {})} → ${JSON.stringify(changes.wastageByTypeBp.to ?? {})}`);
     if (changes.wastageIsWage) lines.push(`wastage as wage ${changes.wastageIsWage.from ? 'yes' : 'no'} → ${changes.wastageIsWage.to ? 'yes' : 'no'}`);
+    // A new bench PIN signs for him at the tablet: he is always told, so a PIN he did not set cannot sign quietly.
+    if (pinChanged && before.benchPinHash) lines.push(pinChangedLine(after.language));
     if (lines.length && after.whatsapp) await this.outbox.toParty(after, { purpose: 'terms_changed', body: termsChangedText(after.language, name, lines), template: { params: [name, lines.join('; ')] } });
   }
 }

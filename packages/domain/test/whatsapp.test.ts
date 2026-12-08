@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { billingMonth, chooseRoute, inServiceWindow, meterOf, milliToPaise, priceMessages, windowOpenUntil } from '../src/whatsapp.js';
+import { billingMonth, chooseRoute, inServiceWindow, meterOf, milliToPaise, priceMessages, windowOpenFor, windowOpenUntil } from '../src/whatsapp.js';
 
 const rates = { utilityPaisePer1000: 11_500, servicePaisePer1000: 11_500, serviceFreePerMonth: 3, gstBp: 1800 };
 
@@ -10,6 +10,16 @@ describe('24-hour service window', () => {
     expect(inServiceWindow(new Date('2026-11-29T12:00:00Z'), now)).toBe(false);
     expect(inServiceWindow(null, now)).toBe(false);
     expect(windowOpenUntil('2026-11-30T10:00:00Z', now)?.toISOString()).toBe('2026-12-01T10:00:00.000Z');
+  });
+
+  it('belongs to the number on file: a new or old number never shares it', () => {
+    const now = new Date('2026-11-30T12:00:00Z');
+    const wrote = new Date('2026-11-30T11:00:00Z');
+    expect(windowOpenFor('+91 10000 00011', '+911000000011', wrote, now)).toBe(true);
+    // He wrote from 0011 an hour ago; 0021 (the number being proposed) never wrote in.
+    expect(windowOpenFor('+911000000021', '+911000000011', wrote, now)).toBe(false);
+    expect(windowOpenFor(null, '+911000000011', wrote, now)).toBe(false);
+    expect(windowOpenFor('+911000000011', '+911000000011', null, now)).toBe(false);
   });
 });
 
