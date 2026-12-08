@@ -64,17 +64,28 @@ P0 stops the job, P1 hurts it or breaks WCAG AA, P2 is friction with a workaroun
 | Dimension | Before | After | Main remaining gap |
 |---|---|---|---|
 | Accessibility | 3 | 3 | Owner pages are English only; `html lang` stays `en` on karigar pages (each `main` carries his language) |
-| Performance | 3 | 3 | See below |
+| Performance | 2 | 3 | Karigar pages still ship React for small parts (see Performance) |
 | Theming | 3 | 4 | Tokens throughout; `ink-hint` added |
 | Responsive | 3 | 4 | Tablet hero alignment (24) |
 | Implementation integrity | 3 | 4 | Sample and API now agree on wastage and gold handled |
-| **Total** | **15/20** | **18/20** | |
+| **Total** | **14/20** | **18/20** | |
 
 Detector: the source scan is clean. Page scans flag Geist as an overused face and the cream ground; both are the founder's pinned choices (`DESIGN.md`), so they stay. Two short last lines ("approve.", "sent.") on Today are left: they are sentences, not headings.
 
 ## Performance
 
-Production build, `next start`, measured in headless Chrome at 390 by 844 with no throttling (`docs/screenshots/refine-perf.txt`): see the numbers in the CHANGELOG entry. The hero painting is served by `next/image` at the width shown (620 px on desktops, 520 px or the screen on phones) and preloaded once; before, the page drew it twice (a desktop copy and a phone copy). Fonts: Anek Latin preloaded, each Indian script's Anek only when its script appears.
+Production build, `next start`, headless Chrome with no throttling and a fresh cache for each page (`docs/screenshots/refine-perf.txt`). Layout shift is 0 on every page measured; the largest paint is under 0.4 s on a phone with no throttling.
+
+| Page, 390 wide | Fonts before | Fonts after | All bytes before | All bytes after |
+|---|---|---|---|---|
+| Landing | 969 KB | 450 KB | 1,334 KB | 814 KB |
+| Confirm (Malayalam) | 226 KB | 161 KB | 466 KB | 401 KB |
+| Account (Malayalam) | 177 KB | 153 KB | 431 KB | 407 KB |
+| Today (1440 wide) | 450 KB | 65 KB | 732 KB | 346 KB |
+
+What changed: Anek is only ever set at 600, so it loads as one static weight instead of the variable file with its width axis; owner pages name languages in English (one word in each script cost that script's font); the landing's reply test names its languages in the Anek the language spines already load. The hero painting is drawn once, served by `next/image` at the width shown (620 px on desktops, up to 520 px on phones); before, the page drew it twice, a desktop copy and a phone copy.
+
+Not done: the karigar pages still ship React's runtime (about 176 KB) for a few small client parts (help, language menu); WEB-SPEC asks for few scripts on these pages. Noto Sans for each script stays a variable font, since body text uses three weights.
 
 ## Checked and left as they are
 

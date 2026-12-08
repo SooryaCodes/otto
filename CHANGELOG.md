@@ -72,6 +72,7 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 - Web: pages opened from a link share one bar (the Otto mark, help, language) with the secure-link line on its own line; bilingual buttons put the English under his language in small type instead of breaking mid-phrase.
 - Web: on a short phone (360 by 640) the confirm page sets the photo beside the weight, so OK and Problem are on the first screen.
 - Web: placeholders use a new `ink-hint` (4.6:1); selected text takes a pale gold; a lot's Given and Back sit side by side on phones.
+- Web: Anek loads as one static 600 weight and owner pages name languages in English: the landing's fonts drop from 969 KB to 450 KB, the confirm page's from 226 KB to 161 KB and Today's from 450 KB to 65 KB.
 - Web: the share image matches the landing: "Manoj, 9 PM, Thrissur. 124.300 g on his bench." in Anek, one line saying what Otto is, and the hero painting on the page ground. Static cuts of Anek and Geist and a PNG of the painting sit in `apps/web/assets/og`.
 - The lot's chain line on the web and Android says what each number counts: "The workshop's record checks out: 214 entries, 9 of them for this lot", in all five languages. It said "All N steps verified".
 - Gold and silver are separate accounts on balances, the board, the karigar's account, settlements and receipts. They never add into each other.

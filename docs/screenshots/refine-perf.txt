@@ -1,0 +1,21 @@
+Otto web, production build (next start, OTTO_FAKE_API=1), headless Chrome, no throttling, a fresh cache for each page. 8 Dec 2026.
+
+Before the font change (this branch after the hero work; fonts and owner pages as on ae785a4):
+390px /: LCP 400 ms (P lp-lead mt-7 max-w-[34ch]), CLS 0.000, 1334 KB in 31 requests (JS 177 KB, images 141 KB, fonts 969 KB)
+390px /c/demo-w120: LCP 216 ms (IMG block bg-surface-2 object-cover aspect-[ calhost:3032/sample-photo?reading=35.000), CLS 0.000, 466 KB in 19 requests (JS 176 KB, images 42 KB, fonts 226 KB)
+390px /a?t=demo-manoj: LCP 200 ms (P figure mt-4), CLS 0.000, 431 KB in 18 requests (JS 176 KB, images 41 KB, fonts 177 KB)
+390px /board: LCP 112 ms (P mt-1.5 text-sm text-ink-2), CLS 0.000, 353 KB in 27 requests (JS 178 KB, images 43 KB, fonts 89 KB)
+1440px /: LCP 200 ms (P lp-lead mt-7 max-w-[34ch]), CLS 0.000, 1308 KB in 34 requests (JS 177 KB, images 113 KB, fonts 969 KB)
+1440px /c/demo-w120: LCP 220 ms (IMG block bg-surface-2 object-cover aspect-[ calhost:3032/sample-photo?reading=35.000), CLS 0.000, 465 KB in 19 requests (JS 176 KB, images 41 KB, fonts 226 KB)
+1440px /a?t=demo-manoj: LCP 200 ms (DT text-ink-2), CLS 0.000, 430 KB in 19 requests (JS 176 KB, images 41 KB, fonts 177 KB)
+1440px /board: LCP 136 ms (P mt-1.5 text-sm text-ink-2), CLS 0.000, 732 KB in 51 requests (JS 178 KB, images 40 KB, fonts 450 KB)
+
+After (feat/refine):
+390px /: LCP 364 ms (P lp-lead mt-7 max-w-[34ch]), CLS 0.000, 814 KB in 29 requests (JS 177 KB, images 141 KB, fonts 450 KB)
+390px /c/demo-w120: LCP 180 ms (IMG block bg-surface-2 object-cover aspect-[ calhost:3032/sample-photo?reading=35.000), CLS 0.000, 401 KB in 19 requests (JS 176 KB, images 42 KB, fonts 161 KB)
+390px /a?t=demo-manoj: LCP 148 ms (P figure mt-4), CLS 0.000, 407 KB in 18 requests (JS 176 KB, images 41 KB, fonts 153 KB)
+390px /board: LCP 84 ms (P mt-1.5 text-sm text-ink-2), CLS 0.000, 329 KB in 27 requests (JS 178 KB, images 43 KB, fonts 65 KB)
+1440px /: LCP 152 ms (P lp-lead mt-7 max-w-[34ch]), CLS 0.000, 789 KB in 32 requests (JS 177 KB, images 113 KB, fonts 450 KB)
+1440px /c/demo-w120: LCP 184 ms (IMG block bg-surface-2 object-cover aspect-[ calhost:3032/sample-photo?reading=35.000), CLS 0.000, 399 KB in 19 requests (JS 176 KB, images 41 KB, fonts 161 KB)
+1440px /a?t=demo-manoj: LCP 116 ms (DT text-ink-2), CLS 0.000, 406 KB in 19 requests (JS 176 KB, images 41 KB, fonts 153 KB)
+1440px /board: LCP 76 ms (P mt-1.5 text-sm text-ink-2), CLS 0.000, 346 KB in 45 requests (JS 178 KB, images 40 KB, fonts 65 KB)
