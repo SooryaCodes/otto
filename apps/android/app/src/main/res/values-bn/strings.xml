@@ -262,6 +262,8 @@
     <string name="money_status_locked">সে OK বলেছে</string>
     <string name="money_status_disputed">সে Problem বলেছে</string>
     <string name="money_gold_with">তার কাছে খাঁটি সোনা</string>
+    <string name="money_silver_with">তার কাছে খাঁটি রুপো</string>
+    <string name="lot_close_waiting">এই লটের একটি ওজন এখনও তার OK বা বিবাদের মীমাংসার অপেক্ষায়। সেটা মিটলে বন্ধ করুন।</string>
     <string name="money_settlement_now">এখনকার হিসাব</string>
     <string name="money_settlement_hint">নিশ্চিত ফেরতের মজুরি, সে যে টাকা নিশ্চিত করেছে তা বাদ দিয়ে।</string>
     <string name="money_no_labour">হিসাবের জন্য এখনও কোনো নিশ্চিত ফেরত নেই।</string>

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,6 +46,7 @@ import com.zevoralabs.otto.ui.components.EmptyState
 import com.zevoralabs.otto.ui.components.ArtPiece
 import com.zevoralabs.otto.ui.components.FieldLabel
 import com.zevoralabs.otto.ui.components.FigureWeight
+import com.zevoralabs.otto.ui.components.Weight
 import com.zevoralabs.otto.ui.components.ListRow
 import com.zevoralabs.otto.ui.components.LoadState
 import com.zevoralabs.otto.ui.components.LoadingBox
@@ -238,6 +240,15 @@ fun PersonScreen(partyId: String, onBack: () -> Unit) {
                             Text(stringResource(R.string.money_gold_with), style = OttoType.Note)
                             Spacer(Modifier.height(8.dp))
                             FigureWeight(data.party.balance?.heldFine)
+                            // Silver is its own account: shown apart, never added into the gold figure.
+                            data.party.silver?.let { silver ->
+                                Spacer(Modifier.height(8.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(stringResource(R.string.money_silver_with), style = OttoType.Note)
+                                    Spacer(Modifier.width(8.dp))
+                                    Weight(silver.heldFine, style = OttoType.BodyStrong)
+                                }
+                            }
                         }
                     }
                     // Nothing they confirm counts until they read the notice: shown here, before everything else.

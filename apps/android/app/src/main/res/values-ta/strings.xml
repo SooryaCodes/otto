@@ -262,6 +262,8 @@
     <string name="money_status_locked">அவர் OK சொன்னார்</string>
     <string name="money_status_disputed">அவர் Problem சொன்னார்</string>
     <string name="money_gold_with">அவரிடம் உள்ள சுத்த தங்கம்</string>
+    <string name="money_silver_with">அவரிடம் உள்ள சுத்த வெள்ளி</string>
+    <string name="lot_close_waiting">இந்த லாட்டில் ஒரு எடை இன்னும் அவரின் OK அல்லது தகராறு முடிவுக்காகக் காத்திருக்கிறது. அது முடிந்ததும் மூடுங்கள்.</string>
     <string name="money_settlement_now">இப்போதைய கணக்கு</string>
     <string name="money_settlement_hint">உறுதி செய்த திருப்பங்களுக்கான கூலி, அவர் உறுதி செய்த பணம் கழித்து.</string>
     <string name="money_no_labour">கணக்கிட இன்னும் உறுதி செய்த திருப்பம் இல்லை.</string>
