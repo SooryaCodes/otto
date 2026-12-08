@@ -23,6 +23,7 @@ export class AccountService {
     @Inject(FILE_STORE) private readonly files: FileStore,
     private readonly lotsService: LotsService,
     private readonly settlements: SettlementsService,
+    private readonly links: LinksService,
   ) {}
 
   async forParty(workshopId: string, partyId: string) {
@@ -55,6 +56,8 @@ export class AccountService {
             photoUrl: await this.files.url(r.w.photoKey),
             confirmations: cs.map((c) => ({ side: c.side, via: c.via, decision: c.decision, at: c.createdAt })),
             createdAt: r.w.createdAt,
+            // A weight still waiting for his OK carries its own answer link, so his account is never a dead end.
+            confirmUrl: r.w.status === 'pending' ? this.links.confirmUrl(this.links.sign({ kind: 'confirm', partyId, weighingId: r.w.id, workshopId }, 7)) : null,
             ...weighingExtras(r.w, lotTouchBp(r.lot), r.w.slipKey ? await this.files.url(r.w.slipKey) : null),
           };
         }),

@@ -342,6 +342,8 @@ export interface AccountEntry {
   stones?: Stones | null;
   gross?: WeightText | null;
   net?: WeightText | null;
+  /** Running API: a signed confirm link on a weighing still waiting for his OK, null otherwise. */
+  confirmUrl?: string | null;
 }
 
 export interface Account {

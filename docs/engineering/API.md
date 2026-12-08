@@ -172,7 +172,7 @@ Errors: 400 `BAD_AWAY_DATES` with `details.problem` (`bad_date`, `ends_before_st
 
 | Method | Path | Query | Returns |
 |---|---|---|---|
-| GET | /account | `?t=<token>` | `{ party, balance, silver, lots: Lot[], entries: [{ id, lot: { id, ref, item, purity, metal, itemType }, direction, kind, weight, status, photoUrl, confirmations, createdAt, touch, stones, gross, net, fine }], settlements: Settlement[], money: MoneyEntry[] }` |
+| GET | /account | `?t=<token>` | `{ party, balance, silver, lots: Lot[], entries: [{ id, lot: { id, ref, item, purity, metal, itemType }, direction, kind, weight, status, photoUrl, confirmations, createdAt, touch, stones, gross, net, fine, confirmUrl }], settlements: Settlement[], money: MoneyEntry[] }`. `confirmUrl` is a signed confirm link (7 days) on an entry still `pending`, null otherwise, so his account can open each weight that waits for his OK |
 
 His away days, voice receipts, privacy choices and complaints are in Away dates and Trust and privacy.
 
