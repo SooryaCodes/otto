@@ -193,7 +193,7 @@ export function BenchPin({
                 {item.figure ? (
                   <span className="num whitespace-nowrap">
                     {item.figure}
-                    {item.unit ? <span className="unit">{" "}{item.unit}</span> : null}
+                    {item.unit ? <span className="unit">{"\u202F"}{item.unit}</span> : null}
                   </span>
                 ) : null}
               </p>

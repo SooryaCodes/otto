@@ -269,7 +269,7 @@ function WeighingRow({ w }: { w: Weighing }) {
             <p className="text-sm text-ink-2">
               {directionLabel[w.direction]} · {kindLabel[w.kind]}
               {w.touch?.measured ? ` · touch ${w.touch.value}` : ""}
-              {w.stones && w.direction === "return" && w.net ? ` · net ${w.net} g` : ""} · {formatDateTime(w.createdAt)}
+              {w.stones && w.direction === "return" && w.net ? ` · net ${w.net}\u202Fg` : ""} · {formatDateTime(w.createdAt)}
             </p>
           </div>
           <Status tone={statusTone[w.status]} className="hidden sm:inline-flex">

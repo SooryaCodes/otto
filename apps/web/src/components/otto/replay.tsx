@@ -82,11 +82,11 @@ function summary(e: ChainedEvent): string {
       return `Occasion ${str(d.occasion)}, due from karigar ${str(d.dueFromKarigar)}`;
     case "weighing.captured": {
       const findings = Array.isArray(d.findings) && d.findings.length ? ` Findings: ${d.findings.join(", ")}.` : "";
-      const agreed = weight ? ` Weight ${weight} g.` : "";
+      const agreed = weight ? ` Weight ${weight}\u202Fg.` : "";
       return `Phone read ${str(d.phoneReading) ?? "nothing"}, cloud read ${str(d.cloudReading) ?? "nothing"}.${agreed}${findings}`;
     }
     case "weighing.locked":
-      return `${weight ? `${weight} g` : "Weight"} locked after ${by && by !== "owner" ? `${by}'s` : "the"} OK${via ? ` on ${via}` : ""}.`;
+      return `${weight ? `${weight}\u202Fg` : "Weight"} locked after ${by && by !== "owner" ? `${by}'s` : "the"} OK${via ? ` on ${via}` : ""}.`;
     case "confirmation.requested":
       const language = str(d.language);
       return `Sent to ${str(d.to) ?? "the karigar"}${via ? ` on ${via}` : ""}${language ? ` in ${LANGUAGE[language] ?? language}` : ""}.`;

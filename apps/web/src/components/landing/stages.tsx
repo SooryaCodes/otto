@@ -51,11 +51,11 @@ const stages: Stage[] = [
         <dl className="space-y-3">
           <div className="flex items-baseline justify-between gap-4">
             <dt className="text-ink-2">Phone read</dt>
-            <dd className="num text-lg font-semibold">{WEIGHT} g</dd>
+            <dd className="num text-lg font-semibold">{WEIGHT}{"\u202F"}g</dd>
           </div>
           <div className="flex items-baseline justify-between gap-4">
             <dt className="text-ink-2">Cloud read</dt>
-            <dd className="num text-lg font-semibold">{WEIGHT} g</dd>
+            <dd className="num text-lg font-semibold">{WEIGHT}{"\u202F"}g</dd>
           </div>
         </dl>
         <p className="mt-4 flex items-center gap-2 rounded-[14px] bg-surface-2 px-4 py-3 font-medium">
@@ -96,7 +96,7 @@ const stages: Stage[] = [
       <Fragment>
         <p className="display num text-[34px] leading-none">
           {WEIGHT}
-          <span className="unit"> g</span>
+          <span className="unit">{"\u202F"}g</span>
         </p>
         <p className="mt-2 flex items-center gap-2 font-medium">
           <span aria-hidden className="size-2 shrink-0 rounded-full bg-good" />

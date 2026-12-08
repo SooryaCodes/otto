@@ -290,7 +290,7 @@
       "settlement": "এখনকার হিসাব",
       "settlementHint": "নিশ্চিত ফেরতের মজুরি, সে যে টাকা নিশ্চিত করেছে তা বাদ দিয়ে।",
       "noLabour": "হিসাবের জন্য এখনও কোনো নিশ্চিত ফেরত নেই।",
-      "labour": "মজুরি, {ref} {item}, {weight} g",
+      "labour": "মজুরি, {ref} {item}, {weight}\u202Fg",
       "toPay": "তাকে দিতে হবে",
       "givenAhead": "মজুরির আগেই দেওয়া",
       "notCounted": "কাটা হয়নি: তার OK-র অপেক্ষা, অথবা সে Problem বলেছে",
@@ -500,7 +500,7 @@
       "weightBack": "ফেরত আসা ওজন (g)",
       "markBack": "ফেরত এসেছে লিখুন",
       "sentLine": "{weight} g পাঠানো",
-      "backLine": "{weight} g ফেরত, সেন্টার {kept} g রেখেছে",
+      "backLine": "{weight}\u202Fg ফেরত, সেন্টার {kept}\u202Fg রেখেছে",
       "none": "এখনও হলমার্কিংয়ে পাঠানো হয়নি।"
     }
   },

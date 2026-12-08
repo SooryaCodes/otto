@@ -49,7 +49,7 @@ Changed 2 December 2026: the serif (Instrument Serif) was ruled out for this aud
 | body | 16px, 400 | Geist | everything readable |
 | note | 14px | Geist, ink-2 | dates, secondary notes |
 
-Weights always show three decimals, then the unit after a narrow no-break space (U+202F), so the unit never wraps onto a line alone: `62.000 g`. The unit is ink-2 and smaller than the figure. Android uses U+202F everywhere; the web's `Grams` still puts a thin space (U+2009) inside a span that never wraps, which looks the same.
+Weights always show three decimals, then the unit after a narrow no-break space (U+202F), so the unit never wraps onto a line alone: `62.000 g`. The unit is ink-2 and smaller than the figure. The web (`Grams`, and every weight written into a sentence) and Android both use U+202F.
 
 ## Components
 

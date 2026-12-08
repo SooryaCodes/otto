@@ -354,7 +354,7 @@ export default async function Home() {
                       <li key={name} className="flex items-center justify-between gap-3">
                         <span className="font-medium">{name}</span>
                         <span className="flex items-center gap-5">
-                          <span className="num font-semibold">{g} g</span>
+                          <span className="num font-semibold">{g}{"\u202F"}g</span>
                           <span className="flex w-20 items-center gap-2 text-sm">
                             <span aria-hidden className={`size-2 rounded-full ${dot}`} />
                             {s}

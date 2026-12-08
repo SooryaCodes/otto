@@ -338,7 +338,7 @@ export function toWebSettlement(raw: unknown): Settlement | null {
     id: s.id,
     period: month,
     counterparty: { id: "", name: "" },
-    lines: [...s.lines.map((l) => ({ label: `Labour, ${l.ref} ${l.item}, ${l.piece} g`, amountText: l.labour })), ...(s.money?.lines ?? []).map(moneyLine)],
+    lines: [...s.lines.map((l) => ({ label: `Labour, ${l.ref} ${l.item}, ${l.piece}\u202Fg`, amountText: l.labour })), ...(s.money?.lines ?? []).map(moneyLine)],
     totalPaise: s.netPaise ?? s.labourPaise ?? 0,
     totalText: s.net ?? s.labour,
     status: s.status === "sent" ? "pending" : s.status,

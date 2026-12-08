@@ -290,7 +290,7 @@
       "settlement": "अभी का हिसाब",
       "settlementHint": "पक्की वापसी पर मज़दूरी, उसके पक्के किए पैसे घटाकर।",
       "noLabour": "हिसाब के लिए अभी कोई पक्की वापसी नहीं।",
-      "labour": "मज़दूरी, {ref} {item}, {weight} g",
+      "labour": "मज़दूरी, {ref} {item}, {weight}\u202Fg",
       "toPay": "उसे देना है",
       "givenAhead": "मज़दूरी से पहले दिया",
       "notCounted": "नहीं काटा: उसके OK का इंतज़ार, या उसने Problem कहा",
@@ -500,7 +500,7 @@
       "weightBack": "वापस आया वज़न (g)",
       "markBack": "वापस आया दर्ज करें",
       "sentLine": "{weight} g भेजा",
-      "backLine": "{weight} g वापस, सेंटर ने {kept} g रखा",
+      "backLine": "{weight}\u202Fg वापस, सेंटर ने {kept}\u202Fg रखा",
       "none": "अभी हॉलमार्किंग के लिए नहीं भेजा।"
     }
   },
