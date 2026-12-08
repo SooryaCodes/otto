@@ -283,6 +283,7 @@
     },
     "owner": {
       "goldWith": "তার কাছে খাঁটি সোনা",
+      "silverWith": "তার কাছে খাঁটি রুপো",
       "givenPure": "দেওয়া (খাঁটি)",
       "backPure": "ফেরত (খাঁটি)",
       "showNumber": "দেখান",

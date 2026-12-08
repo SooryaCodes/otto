@@ -36,7 +36,8 @@ export async function getSampleLinks(): Promise<SampleLinks> {
   };
   if (isFakeApi()) return { ...FIXTURE_LINKS, ...Object.fromEntries(Object.entries(env).filter(([, v]) => v)) };
   try {
-    const res = await fetch(`${apiBaseUrl()}/demo/links`, { cache: "no-store" });
+    // The landing page waits for these links; a slow API must not hold the page, it falls back to /demo.
+    const res = await fetch(`${apiBaseUrl()}/demo/links`, { cache: "no-store", signal: AbortSignal.timeout(5_000) });
     if (!res.ok) throw new Error(String(res.status));
     const links = (await res.json()) as DemoLinks;
     return {

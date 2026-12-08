@@ -1,4 +1,4 @@
-import { ApiError, apiBaseUrl } from "./client";
+import { ApiError, apiBaseUrl, fetchApi } from "./client";
 import type { IsoDate, Metal } from "./types";
 
 /**
@@ -174,12 +174,8 @@ export function createHttpPapersApi(options: { token?: string | null; baseUrl?: 
       headers["content-type"] = "application/json";
       payload = JSON.stringify(body);
     }
-    let res: Response;
-    try {
-      res = await fetch(`${baseUrl}${path}`, { method, headers, body: payload, cache: "no-store" });
-    } catch (cause) {
-      throw new ApiError(0, "NETWORK", `Could not reach the Otto API at ${baseUrl}`, { cause: String(cause) });
-    }
+    // PDFs are rendered on the API, so papers wait longer than a page does.
+    const res = await fetchApi(`${baseUrl}${path}`, { method, headers, body: payload, cache: "no-store" }, 60_000);
     if (!res.ok) {
       const text = await res.text();
       let err: { code?: string; message?: string; details?: Record<string, unknown> } | undefined;

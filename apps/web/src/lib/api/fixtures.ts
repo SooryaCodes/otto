@@ -716,6 +716,8 @@ function lockedFor(s: Store): LockedWeighing[] {
       touchBp: w.touch?.bp ?? lotTouchBp(lot),
       stoneMg: w.direction === "return" && w.stones ? parseWeight(w.stones.weight) : 0,
       metal: lot.metal ?? "gold",
+      // As the API does: a closed lot's loss is lost, not gold still held.
+      lotClosed: lot.status === "closed",
     });
   }
   return out;
@@ -727,6 +729,7 @@ function balanceOf(s: Store, partyId: string, metal: "gold" | "silver" = "gold")
     heldFine: formatWeight(b?.heldFineMg ?? 0),
     issuedFine: formatWeight(b?.issuedFineMg ?? 0),
     returnedFine: formatWeight(b?.returnedFineMg ?? 0),
+    lostFine: formatWeight(b?.lostFineMg ?? 0),
   };
 }
 
@@ -751,9 +754,9 @@ function toLot(s: Store, seedLot: LotSeed): Lot {
     status: seedLot.status,
     issued: formatWeight(loss.issuedMg),
     returned: formatWeight(loss.pieceMg + loss.scrapMg),
-    // As in the running API: loss means something only once a piece has come back.
+    // As in the running API: the loss is final, and shown, only once the lot is closed with a piece back.
     loss:
-      loss.pieceMg === 0
+      seedLot.status !== "closed" || loss.pieceMg === 0
         ? null
         : {
             issued: formatWeight(loss.issuedMg),
@@ -761,8 +764,9 @@ function toLot(s: Store, seedLot: LotSeed): Lot {
             scrap: formatWeight(loss.scrapMg),
             loss: formatWeight(loss.lossMg),
             lossBp: loss.lossBp,
-            verdict: seedLot.status === "closed" ? judgeLoss(loss, p.terms.wastageBp) : null,
+            verdict: judgeLoss(loss, p.terms.wastageBp),
           },
+    returnedSoFar: seedLot.status === "closed" ? null : { piece: formatWeight(loss.pieceMg), scrap: formatWeight(loss.scrapMg) },
     // Away days that push the work past its due date make it late before the date comes.
     risk: away ? "late" : seedLot.risk,
     away,

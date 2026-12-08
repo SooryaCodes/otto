@@ -62,9 +62,12 @@ export interface Terms {
 }
 
 export interface Balance {
+  /** Open lots only: what he holds now. */
   heldFine: WeightText;
   issuedFine: WeightText;
   returnedFine: WeightText;
+  /** Lost in making on closed lots, judged at close. held = issued - returned - lost. Older servers leave it out. */
+  lostFine?: WeightText;
 }
 
 export interface Party {
@@ -142,8 +145,10 @@ export interface Lot {
   status: "open" | "closed";
   issued: WeightText;
   returned: WeightText;
-  /** Running API: null until a piece has come back. */
+  /** Final loss: set only once the lot is closed and a piece came back. */
   loss: LotLoss | null;
+  /** While the lot is open: what has come back so far. Null once it is closed. */
+  returnedSoFar?: { piece: WeightText; scrap: WeightText } | null;
   risk: Risk;
   occasionDate?: IsoDate | null;
   itemType?: ItemType;

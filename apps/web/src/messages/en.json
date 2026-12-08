@@ -282,6 +282,7 @@
     },
     "owner": {
       "goldWith": "Pure gold with him",
+      "silverWith": "Pure silver with him",
       "givenPure": "Given, pure",
       "backPure": "Back, pure",
       "showNumber": "Show",

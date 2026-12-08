@@ -193,6 +193,23 @@ function withQuery(path: string, query?: Query): string {
   return text ? `${path}?${text}` : path;
 }
 
+/**
+ * How long a page waits for the API before it shows the "could not reach" state instead of hanging.
+ * PDFs (papers) get longer: Chromium renders them on the API.
+ */
+export const API_TIMEOUT_MS = 15_000;
+
+/** A fetch that fails as NETWORK instead of hanging when the API is down or too slow. */
+export async function fetchApi(url: string, init: RequestInit, timeoutMs: number = API_TIMEOUT_MS): Promise<Response> {
+  try {
+    return await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+  } catch (cause) {
+    const slow = cause instanceof Error && cause.name === "TimeoutError";
+    const base = url.replace(/\/v1\/.*$/, "/v1");
+    throw new ApiError(0, "NETWORK", slow ? `The Otto API at ${base} did not answer in ${timeoutMs / 1000} seconds` : `Could not reach the Otto API at ${base}`, { cause: String(cause) });
+  }
+}
+
 /** The real client: plain fetch, no caching, JSON in and out. */
 export function createHttpApi(options: { token?: string | null; baseUrl?: string } = {}): OttoApi {
   const baseUrl = options.baseUrl ?? apiBaseUrl();
@@ -203,18 +220,13 @@ export function createHttpApi(options: { token?: string | null; baseUrl?: string
     if (body !== undefined && !multipart) headers["content-type"] = "application/json";
     if (options.token) headers.authorization = `Bearer ${options.token}`;
 
-    let res: Response;
-    try {
-      res = await fetch(`${baseUrl}${withQuery(path, query)}`, {
-        method,
-        headers,
-        // FormData sets its own multipart boundary.
-        body: body === undefined ? undefined : multipart ? body : JSON.stringify(body),
-        cache: "no-store",
-      });
-    } catch (cause) {
-      throw new ApiError(0, "NETWORK", `Could not reach the Otto API at ${baseUrl}`, { cause: String(cause) });
-    }
+    const res = await fetchApi(`${baseUrl}${withQuery(path, query)}`, {
+      method,
+      headers,
+      // FormData sets its own multipart boundary.
+      body: body === undefined ? undefined : multipart ? body : JSON.stringify(body),
+      cache: "no-store",
+    });
 
     const text = await res.text();
     const json: unknown = text ? safeJson(text) : undefined;

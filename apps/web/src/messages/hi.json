@@ -283,6 +283,7 @@
     },
     "owner": {
       "goldWith": "उसके पास शुद्ध सोना",
+      "silverWith": "उसके पास शुद्ध चांदी",
       "givenPure": "दिया (शुद्ध)",
       "backPure": "वापस (शुद्ध)",
       "showNumber": "दिखाएँ",
