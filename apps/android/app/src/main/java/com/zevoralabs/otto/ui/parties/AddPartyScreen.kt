@@ -106,13 +106,28 @@ class AddPartyViewModel(private val repo: OttoRepository) : ViewModel() {
     val guardianProblems: List<GuardianProblem>
         get() = GuardianCheck.problems(minor, guardianName, guardianWhatsapp.replace(" ", ""), whatsapp.replace(" ", ""))
 
-    /** The guardian fields as they were sent, so the API's answer shows only until one of them changes. */
+    /** The guardian fields as they were sent, so each of the API's problems shows until its own field changes. */
     private data class GuardianInput(val minor: Boolean, val name: String, val number: String, val own: String)
     private fun guardianInput() = GuardianInput(minor, guardianName.trim(), guardianWhatsapp.replace(" ", ""), whatsapp.replace(" ", ""))
     private var refused by mutableStateOf<Pair<GuardianInput, GuardianRefusal>?>(null)
 
-    /** The API's 400 GUARDIAN_NEEDED for the fields as they are now, or null. */
-    val apiRefusal: GuardianRefusal? get() = refused?.takeIf { it.first == guardianInput() }?.second
+    /**
+     * The API's 400 GUARDIAN_NEEDED, kept to what still applies: the name problem while the name is
+     * as sent, the number problems while both numbers are, the general sentence while nothing changed.
+     */
+    val apiRefusal: GuardianRefusal?
+        get() {
+            val (sent, refusal) = refused ?: return null
+            val now = guardianInput()
+            if (sent.minor != now.minor) return null
+            val still = refusal.problems.filter { problem ->
+                when (problem) {
+                    GuardianProblem.NAME_NEEDED -> sent.name == now.name
+                    GuardianProblem.NUMBER_NEEDED, GuardianProblem.SAME_NUMBER -> sent.number == now.number && sent.own == now.own
+                }
+            }
+            return GuardianRefusal(still, unknown = refusal.unknown && sent == now)
+        }
 
     /** Every problem to show under the guardian's fields: this app's check once Save is pressed, and the API's answer. */
     val shownGuardianProblems: Set<GuardianProblem>
