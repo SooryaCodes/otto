@@ -72,7 +72,7 @@ export function BoardView({ board, drafts = [], today }: { board: Board; drafts?
             {holders.map((r) => (
               <span
                 key={r.party.id}
-                title={`${r.party.name}: ${r.heldFine} g`}
+                title={`${r.party.name}: ${r.heldFine}\u202Fg`}
                 className="h-full min-w-1 basis-0"
                 style={{ flexGrow: gramsNumber(r.heldFine), backgroundColor: tone.get(r.party.id) }}
               />

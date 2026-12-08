@@ -46,7 +46,11 @@
     <string name="hallmarks_maker">செய்பவர்</string>
     <string name="hallmarks_shop">கடை</string>
     <string name="history_broken">நிகழ்வு %1$s-இல் சங்கிலி உடைந்துள்ளது</string>
-    <string name="history_ok">%1$s படிகளும் சரிபார்க்கப்பட்டன</string>
+    <string name="history_checks_out_plain">பட்டறையின் பதிவு சரியாக உள்ளது</string>
+    <plurals name="history_checks_out">
+        <item quantity="one">பட்டறையின் பதிவு சரியாக உள்ளது: %1$s பதிவு, அதில் %2$s இந்த லாட்டுக்கானது</item>
+        <item quantity="other">பட்டறையின் பதிவு சரியாக உள்ளது: %1$s பதிவுகள், அவற்றில் %2$s இந்த லாட்டுக்கானவை</item>
+    </plurals>
     <string name="home_counts">%1$s திறந்தவை · %2$s ஆபத்தில்</string>
     <string name="home_gold_out">வெளியே உள்ள தங்கம் (சுத்தம்)</string>
     <string name="home_lots_at_risk">ஆபத்தில் உள்ள லாட்கள்</string>
@@ -454,4 +458,20 @@
     <string name="hallmark_weight_back">திரும்பிய எடை (g)</string>
     <string name="hallmark_grams_sent">%1$s g அனுப்பப்பட்டது</string>
     <string name="hallmark_grams_back">%1$s g திரும்பியது, மையம் %2$s g வைத்துக்கொண்டது</string>
+    <!-- The privacy notice shown in person, guardian errors from the API, and voice complaints. -->
+    <string name="notice_title">தனியுரிமை அறிவிப்பு</string>
+    <string name="notice_add_note">முதல் OK-க்கு முன் இதைப் படிக்க வேண்டும். இப்போது அவரது மொழியில் காட்டுங்கள், இல்லையென்றால் அவர் இணைப்பில் படிப்பார்.</string>
+    <string name="notice_show">அறிவிப்பைக் காட்டு</string>
+    <string name="notice_hide">அறிவிப்பை மறை</string>
+    <string name="notice_loading">அறிவிப்பு வருகிறது…</string>
+    <string name="notice_failed">அறிவிப்பு கிடைக்கவில்லை. மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="notice_i_showed">இந்த அறிவிப்பை நான் காட்டினேன்</string>
+    <string name="notice_i_showed_note">நேரில் · %1$s</string>
+    <string name="notice_needed_note">%1$s இன்னும் இதைப் படிக்கவில்லை, அதனால் எதையும் உறுதி செய்ய முடியாது. இங்கே அவரது மொழியில் காட்டுங்கள்.</string>
+    <string name="notice_recorded">இன்று நேரில் காட்டியது பதிவானது.</string>
+    <string name="guardian_needed">18 வயதுக்குக் கீழானவருக்கு சொந்த WhatsApp எண் உள்ள பாதுகாவலர் வேண்டும்.</string>
+    <string name="voice_play">குரல் செய்தியை இயக்கு</string>
+    <string name="voice_pause">குரல் செய்தியை நிறுத்து</string>
+    <string name="voice_heard">Otto கேட்டது</string>
+    <string name="voice_failed">குரல் செய்தியை இயக்க முடியவில்லை.</string>
 </resources>

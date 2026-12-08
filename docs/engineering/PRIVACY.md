@@ -5,7 +5,7 @@ Draft for a lawyer to review. How Otto meets the DPDP Act 2023 and Rules 2025 (c
 ## The notice
 - One standalone notice per language (en, ml, hi, bn, ta) in `packages/domain/src/privacy.ts`: each data item Otto keeps and why, what is never asked for, how long it is kept, and what the person can do. Non-English text says it is a draft until a native speaker checks it.
 - Public at `GET /v1/notice?lang=` and on the web at `/n`, linked from the account page and the confirm page.
-- **Shown before the first confirmation.** Nobody can confirm a weight, money, a settlement or a share until they have read the current version (`confirmGate`). They read it on the confirm page, on their account page, at the bench after their PIN, on WhatsApp (a short version with a button, sent when a tap was stopped), or the owner shows it in person when adding them (`noticeShown`).
+- **Shown before the first confirmation.** Nobody can confirm a weight, money, a settlement or a share until they have read the current version (`confirmGate`). They read it on the confirm page, on their account page, at the bench after their PIN, on WhatsApp (a short version with a button, sent when a tap was stopped), or the owner shows it in person, when adding them (`noticeShown`) or later from their page (`POST /parties/:id/notice`), in their language on the web or Android.
 - A new `NOTICE_VERSION` must be read again before the next confirmation.
 
 ## What is stored for every text shown

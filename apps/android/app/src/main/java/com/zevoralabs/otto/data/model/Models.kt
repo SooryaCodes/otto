@@ -113,6 +113,8 @@ data class NewParty(
     val guardian: NewGuardian? = null,
     /** Sent only when the person agreed to WhatsApp messages. */
     val optIn: OptInChoice? = null,
+    /** Sent only when the owner showed them the privacy notice in their language. */
+    val noticeShown: NoticeShown? = null,
 )
 
 @Serializable

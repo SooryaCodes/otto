@@ -49,7 +49,7 @@ Changed 2 December 2026: the serif (Instrument Serif) was ruled out for this aud
 | body | 16px, 400 | Geist | everything readable |
 | note | 14px | Geist, ink-2 | dates, secondary notes |
 
-Weights always show three decimals, then the unit after a narrow no-break space (U+202F), so the unit never wraps onto a line alone: `62.000 g`. The unit is ink-2 and smaller than the figure. Android uses U+202F everywhere; the web's `Grams` still puts a thin space (U+2009) inside a span that never wraps, which looks the same.
+Weights always show three decimals, then the unit after a narrow no-break space (U+202F), so the unit never wraps onto a line alone: `62.000 g`. The unit is ink-2 and smaller than the figure. The web (`Grams`, and every weight written into a sentence) and Android both use U+202F.
 
 ## Components
 
@@ -61,6 +61,7 @@ Weights always show three decimals, then the unit after a narrow no-break space 
 - **Status:** an 8px dot in the status colour followed by the word in ink ("Late", "Due Thu", "Confirmed"). No pill outlines. A status word may wrap to two lines but is never clipped.
 - **Person:** a round avatar with their initial on a pale tint of their own hue (stable per person), name in ink, role or language in ink-2.
 - **Weighing:** photo thumbnail (rounded 14px), the weight at heading size, what and when in ink-2, status on the right.
+- **Voice note (Android):** a round play and pause button, a 4 px gold bar on a surface-3 track for how far it has played, and the time in ink-2. What Otto heard sits under it on surface-2, under a "What Otto heard" note, because a transcript can be wrong.
 - **Card:** surface, 20px radius, no border, no shadow. Its heading is 18px 600 with an optional text button on the right. When the heading and its action do not both fit (a long Malayalam or Tamil heading), the action drops below the heading.
 - **Switch:** gold when on; when off, an ink-3 thumb on a surface-3 track, so it still reads as a switch on a white card.
 - **List row:** 64px tall minimum, avatar or thumbnail on the left, one main line and one note line, a value or action on the right. Hover and press: surface-2.
@@ -76,7 +77,7 @@ Weights always show three decimals, then the unit after a narrow no-break space 
 | Screen | The question | Biggest thing | Then |
 |---|---|---|---|
 | Board (owner) | How much gold is out, and what needs me? | Pure gold out, with a bar split by karigar in gold tones | Needs you (up to 3, each with its action), then karigars as list rows |
-| Lot | Where is this gold and is it on time? | Issued and returned weights, and the status | The steps as a simple vertical sequence with photos; the chain check as one line ("All 14 steps verified"); the event list behind "Details" |
+| Lot | Where is this gold and is it on time? | Issued and returned weights, and the status | The steps as a simple vertical sequence with photos; the chain check as one line ("The workshop's record checks out: 214 entries, 9 of them for this lot"); the event list behind "Details" |
 | Otto AI | What do I need to approve? | The next draft, its title and its effect | Approve (primary), Edit, Reject; reason behind "Why?" |
 | Karigar account (phone) | How much do I hold? | Gold held, in a gold-wash card | Waiting for you (if any), open lots, recent entries, settlements |
 | Confirm (phone) | Is this weight right? | The weight, and the photo | OK (primary) and Problem (secondary), full width |

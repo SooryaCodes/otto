@@ -289,7 +289,7 @@
       "settlement": "Settlement now",
       "settlementHint": "Labour on confirmed returns, less money he signed for.",
       "noLabour": "No confirmed returns to settle yet.",
-      "labour": "Labour, {ref} {item}, {weight} g",
+      "labour": "Labour, {ref} {item}, {weight}\u202Fg",
       "toPay": "To pay him",
       "givenAhead": "Given ahead of his labour",
       "notCounted": "Not taken off: waiting for his OK, or he said Problem",
@@ -499,7 +499,7 @@
       "weightBack": "Weight back (g)",
       "markBack": "Mark as back",
       "sentLine": "{weight} g sent",
-      "backLine": "{weight} g back, the centre kept {kept} g",
+      "backLine": "{weight}\u202Fg back, the centre kept {kept}\u202Fg",
       "none": "Not sent for hallmarking yet."
     }
   },
@@ -514,6 +514,10 @@
     "chai": "A glass of chai on the bench, the tools laid down",
     "bead": "A single gold bead on its own",
     "touchstone": "A touchstone with gold streaks beside a ring"
+  },
+  "chain": {
+    "checksOut": "The workshop's record checks out: {total} {count, plural, one {entry} other {entries}}, {lot} of them for this lot",
+    "checksOutPlain": "The workshop's record checks out"
   },
   "oops": {
     "notFoundTitle": "This page is not here",

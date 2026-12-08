@@ -5,6 +5,8 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 ## [Unreleased]
 
 ### Added
+- Android: the privacy notice shown in person. Adding someone has "Show the notice", in their language from `GET /notice?lang=`, then "I showed this notice", which sends `noticeShown`. A person whose notice is still needed has the same card on their page, which records it with `POST /parties/:id/notice`. The sample shows the domain's own text, with the same SHA-256 in all five languages.
+- Android: a complaint that came as a voice note plays in the answer sheet in Needs you (play and pause, a gold bar, the time; the platform's MediaPlayer, no new library), with what Otto heard under it. The sample has one from Manoj.
 - Touch on every weighing, with a photo of the testing slip. Fine gold is worked out from each weighing's own touch, rounded once to the nearest milligram.
 - A return tested below the touch given, beyond the agreed tolerance (0.40 by default), becomes a Needs you item. Its dispute can go to melt and fire assay at a centre both sides name, and the result is recorded.
 - Stone-set, kundan and enamel work: stones given and returned in grams or carats, gross and net kept, and wastage that can differ by kind of work.
@@ -61,6 +63,8 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 - Docs: `OTTO-AI.md` (how the agent works, its limits, Lyzr set-up), `WHATSAPP.md` (template, webhook).
 
 ### Changed
+- Web: the share image matches the landing: "Manoj, 9 PM, Thrissur. 124.300 g on his bench." in Anek, one line saying what Otto is, and the hero painting on the page ground. Static cuts of Anek and Geist and a PNG of the painting sit in `apps/web/assets/og`.
+- The lot's chain line on the web and Android says what each number counts: "The workshop's record checks out: 214 entries, 9 of them for this lot", in all five languages. It said "All N steps verified".
 - Gold and silver are separate accounts on balances, the board, the karigar's account, settlements and receipts. They never add into each other.
 - A WhatsApp number change waits for his tap from the old number or his bench PIN. A lost phone can be forced by the owner with a written reason, which is logged and sent to both numbers. `PATCH /parties/:id` with a new number now only proposes it.
 - Every business message goes through one send policy: free-form inside the 24-hour window; outside it, a utility template only to a number that opted in; otherwise it is withheld and the owner gets the signed link to hand over.
@@ -89,6 +93,8 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 - `@nestjs/observe` and `@nestjs/mau`, which `nest new` adds by default (no telemetry to outside services).
 
 ### Fixed
+- Web: a narrow no-break space (U+202F) before every weight's unit, as on Android, so the "g" never wraps onto a line alone. `Grams` and the bench used a thin space, and weights in sentences a plain one.
+- Android: a 400 `GUARDIAN_NEEDED` from adding a person shows each of `details.problems` under its field, in the user's language, instead of the API's English message at the foot of the form.
 - "Not right" in Bengali (ঠিক নেই, thik nei) was read as OK and could have locked a weighing. An OK word with a negation beside it now counts as a problem, and a colon or semicolon after a word no longer hides it from the classifier.
 - Challans and labour bills printed 999 silver as 24K. Paper templates fall back to Noto fonts for Indian scripts.
 - Web: the settlement page expected fields the API never sent (period and pending status); one adapter in `client.ts` maps them.

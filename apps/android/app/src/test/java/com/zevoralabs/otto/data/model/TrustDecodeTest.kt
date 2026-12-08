@@ -27,7 +27,15 @@ class TrustDecodeTest {
         assertEquals(OptInChannel.IN_PERSON, party.whatsappOptIn.channel)
         assertNull(party.notice.version)
         assertEquals("notice-2026-12-01", party.notice.current)
+        assertTrue(party.notice.needed)
         assertEquals("2026-12-02T05:00:00.000Z", party.windowOpenUntil)
+    }
+
+    @Test
+    fun `the notice is needed until the current version is read, and never on an API without it`() {
+        assertTrue(NoticeState(version = "notice-2026-11-01", current = "notice-2026-12-01").needed)
+        assertFalse(NoticeState(version = "notice-2026-12-01", at = "2026-12-08T10:00:00.000Z", current = "notice-2026-12-01").needed)
+        assertFalse(NoticeState().needed)
     }
 
     @Test
@@ -42,6 +50,7 @@ class TrustDecodeTest {
         assertNull(ravi.guardian)
         assertEquals(OptInStatus.NONE, ravi.whatsappOptIn.status)
         assertNull(ravi.notice.version)
+        assertFalse(ravi.notice.needed)
         assertNull(ravi.windowOpenUntil)
     }
 

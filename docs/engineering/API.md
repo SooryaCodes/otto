@@ -92,7 +92,7 @@ Errors: 400 `BAD_AWAY_DATES` with `details.problem` (`bad_date`, `ends_before_st
 | GET | /lots | `?status=open\|closed&karigarId=` | Lot[] with `risk` |
 | GET | /lots/:id | | Lot with `weighings`, `loss`, `plan`, `risk` and `touchCheck` |
 | POST | /lots/:id/close | | Lot (loss becomes final) |
-| GET | /lots/:id/events | | `{ events: [{ seq, prevHash, hash, payload: { type, lotId, data, at }, type, lotId, createdAt }], verify: { ok, length } \| { ok: false, brokenAtSeq, reason } }`. The lot's events are a slice of the workshop chain (seq has gaps); `verify` covers the whole chain. |
+| GET | /lots/:id/events | | `{ events: [{ seq, prevHash, hash, payload: { type, lotId, data, at }, type, lotId, createdAt }], verify: { ok, length } \| { ok: false, brokenAtSeq, reason } }`. The lot's events are a slice of the workshop chain (seq has gaps); `verify` covers the whole chain. The web and Android show both counts: "The workshop's record checks out: `verify.length` entries, `events.length` of them for this lot". |
 | GET | /lots/:id/evidence | | A downloadable file (`otto-evidence-<ref>.json`): `{ format, generatedAt, record: { lot, weighings (with photoSha256, touch, slipSha256, stones and confirmations), events }, integrity: { algorithm: 'SHA-256', recordSha256, workshopChain: { length, headSeq, headHash, verify } }, producedFrom, certificate }`. `recordSha256` is SHA-256 of `record` as RFC 8785 canonical JSON, so anyone can recompute it. The PDF is in Evidence. |
 | GET | /events/verify | | the whole workshop chain |
 

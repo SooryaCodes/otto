@@ -24,12 +24,12 @@ Phone and password. Server URL setting behind a long-press on the logo (for loca
 - List: lots at risk first, then recent weighings with status chips (pending, locked, blocked, disputed).
 
 ### 3. Parties
-List of karigars, shops and specialists with what each holds (pure gold). Add a party: name, type, language, WhatsApp number, terms (wastage %, labour rate per gram, payment days, who hallmarks, usual scale gap, purity).
+List of karigars, shops and specialists with what each holds (pure gold). Add a party: name, type, language, WhatsApp number, terms (wastage %, labour rate per gram, payment days, who hallmarks, usual scale gap, purity). Under 18: a guardian's name and own number; a 400 `GUARDIAN_NEEDED` shows each of `details.problems` under its field, in the user's language. The privacy notice: **Show the notice** opens `GET /notice?lang=` in the person's language, and **I showed this notice** sends `noticeShown: { channel: 'in_person' }`. A person whose notice is still needed has the same card on their page, which records it with `POST /parties/:id/notice`.
 
 ### 4. Lots
 - List with filters (open, at risk, closed).
 - New lot: karigar, item, metal, purity (22K default), occasion date or due date. If an occasion date is given, show the plan the API returns (fitting, hallmarking, due from karigar).
-- Lot detail: issued, returned, scrap, loss against terms, risk, every weighing with photo and status, and a **History** tab (events with the chain check result).
+- Lot detail: issued, returned, scrap, loss against terms, risk, every weighing with photo and status, and a **History** tab (events with the chain check result, said as "The workshop's record checks out: 19 entries, 5 of them for this lot").
 
 ### 5. Weigh (the core)
 1. Choose lot and step: give (issue), take back (return piece, then scrap), deliver, metal in.
@@ -43,7 +43,7 @@ List of karigars, shops and specialists with what each holds (pure gold). Add a 
 6. Status updates live: pending, then locked when the karigar taps OK, or disputed.
 
 ### 6. Needs you (approval queue)
-Otto AI drafts, newest first: reminders, re-plans, settlements, challans, labour bills, payment matches, alerts. Each card: title, the draft text or document preview, why Otto AI suggested it, which model, and **Approve**, **Edit**, **Reject**. Nothing is sent until approved.
+Otto AI drafts, newest first: reminders, re-plans, settlements, challans, labour bills, payment matches, alerts. Each card: title, the draft text or document preview, why Otto AI suggested it, which model, and **Approve**, **Edit**, **Reject**. Nothing is sent until approved. Then money waiting for the karigar's OK, and complaints with their 90-day clock; a complaint that came as a voice note plays in the answer sheet (play and pause, a gold bar, the time), with what Otto heard under it.
 
 ### 7. Settings
 Language, workshop details, scale profile (2 or 3 decimals, capacity), sign out.

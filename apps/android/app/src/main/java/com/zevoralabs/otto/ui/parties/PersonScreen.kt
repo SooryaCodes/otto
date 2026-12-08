@@ -53,6 +53,7 @@ import com.zevoralabs.otto.ui.components.OttoField
 import com.zevoralabs.otto.ui.components.PrimaryButton
 import com.zevoralabs.otto.ui.components.ScreenPadding
 import com.zevoralabs.otto.ui.components.ScreenTitle
+import com.zevoralabs.otto.ui.components.SecondaryButton
 import com.zevoralabs.otto.ui.components.StatusDot
 import com.zevoralabs.otto.ui.components.UiText
 import com.zevoralabs.otto.ui.components.UpdatedNote
@@ -64,6 +65,7 @@ import com.zevoralabs.otto.ui.nav.LocalContainer
 import com.zevoralabs.otto.ui.theme.OttoColors
 import com.zevoralabs.otto.ui.theme.OttoShapes
 import com.zevoralabs.otto.ui.theme.OttoType
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -88,6 +90,54 @@ class PersonViewModel(private val repo: OttoRepository, private val partyId: Str
 
     /** One id per entry, so a retry after a dropped connection returns the first entry instead of a second. */
     private var clientId = UUID.randomUUID().toString()
+
+    // The privacy notice, when they still need to read it: shown here, then recorded as shown in person.
+    var noticeOpen by mutableStateOf(false)
+    var noticeText by mutableStateOf<NoticeTextState?>(null)
+        private set
+    var noticeBusy by mutableStateOf(false)
+        private set
+    var noticeDone by mutableStateOf(false)
+        private set
+    var noticeError by mutableStateOf<UiText?>(null)
+        private set
+
+    /** GET /notice?lang= in the person's own language. */
+    fun loadNotice(lang: String, force: Boolean = false) {
+        val current = noticeText
+        if (!force && (current is NoticeTextState.Ready || current == NoticeTextState.Loading)) return
+        noticeText = NoticeTextState.Loading
+        viewModelScope.launch {
+            noticeText = try {
+                NoticeTextState.Ready(repo.notice(lang))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                NoticeTextState.Failed
+            }
+        }
+    }
+
+    /** POST /parties/:id/notice { channel: 'in_person' }, once the owner has shown the words above. */
+    fun recordNotice() {
+        if (noticeBusy || noticeText !is NoticeTextState.Ready) return
+        viewModelScope.launch {
+            noticeBusy = true
+            noticeError = null
+            try {
+                repo.noticeShownInPerson(partyId)
+                noticeDone = true
+                noticeOpen = false
+                refresh()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                noticeError = UiText.of(e)
+            } finally {
+                noticeBusy = false
+            }
+        }
+    }
 
     val amountPaise: Long? get() = Units.rupeesToPaise(amount.replace(",", ""))?.takeIf { it > 0 }
 
@@ -190,6 +240,8 @@ fun PersonScreen(partyId: String, onBack: () -> Unit) {
                             FigureWeight(data.party.balance?.heldFine)
                         }
                     }
+                    // Nothing they confirm counts until they read the notice: shown here, before everything else.
+                    if (data.party.notice.needed || vm.noticeDone) item { PersonNoticeCard(vm, data.party, Modifier.padding(horizontal = ScreenPadding)) }
                     // Away days and voice receipts (the Planner), for the people who do the work.
                     if (data.party.type != PartyType.SHOP) item { PersonPlannerSections(partyId, Modifier.padding(horizontal = ScreenPadding)) }
                     item { SettlementCard(data.preview, Modifier.padding(horizontal = ScreenPadding)) }
@@ -198,6 +250,36 @@ fun PersonScreen(partyId: String, onBack: () -> Unit) {
                     item { UpdatedNote(s, Modifier.padding(horizontal = ScreenPadding)) }
                 }
             }
+        }
+    }
+}
+
+/** The notice still to read: their name and why, the words in their language, then "I showed this notice". */
+@Composable
+private fun PersonNoticeCard(vm: PersonViewModel, party: Party, modifier: Modifier) {
+    OttoCard(modifier) {
+        CardHeading(stringResource(R.string.notice_title))
+        if (vm.noticeDone && !party.notice.needed) {
+            StatusDot(OttoColors.Good, stringResource(R.string.notice_recorded))
+        } else {
+            Text(stringResource(R.string.notice_needed_note, party.name), style = OttoType.Note)
+            Spacer(Modifier.height(12.dp))
+            NoticeStep(
+                vm.noticeOpen,
+                { open -> vm.noticeOpen = open; if (open) vm.loadNotice(party.language) },
+                vm.noticeText,
+                onRetry = { vm.loadNotice(party.language, force = true) },
+            )
+            if (vm.noticeOpen && vm.noticeText is NoticeTextState.Ready) {
+                Spacer(Modifier.height(8.dp))
+                SecondaryButton(stringResource(R.string.notice_i_showed), { vm.recordNotice() }, Modifier.fillMaxWidth(), enabled = !vm.noticeBusy)
+                Text(
+                    stringResource(R.string.notice_i_showed_note, languageLabel(party.language)),
+                    style = OttoType.Note,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            vm.noticeError?.let { Text(it.asString(), style = OttoType.Note.copy(color = OttoColors.Bad), modifier = Modifier.padding(top = 8.dp)) }
         }
     }
 }

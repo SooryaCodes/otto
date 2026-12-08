@@ -1,5 +1,7 @@
 package com.zevoralabs.otto.data.fake
 
+import com.zevoralabs.otto.data.GuardianProblem
+import com.zevoralabs.otto.data.GuardianRefusal
 import com.zevoralabs.otto.data.api.ApiException
 import com.zevoralabs.otto.data.model.GrievanceState
 import com.zevoralabs.otto.data.model.GrievanceVia
@@ -7,6 +9,7 @@ import com.zevoralabs.otto.data.model.GuardianStatus
 import com.zevoralabs.otto.data.model.NewGuardian
 import com.zevoralabs.otto.data.model.NewLot
 import com.zevoralabs.otto.data.model.NewParty
+import com.zevoralabs.otto.data.model.NoticeShown
 import com.zevoralabs.otto.data.model.OptInChannel
 import com.zevoralabs.otto.data.model.OptInChoice
 import com.zevoralabs.otto.data.model.OptInStatus
@@ -63,7 +66,8 @@ class FakeTrustTest {
     fun `answering the open complaint stops its clock and takes it off the open list`() = runTest {
         val api = fake()
         val open = api.grievances(GrievanceState.OPEN)
-        val biswajit = open.single()
+        assertEquals(2, open.size)
+        val biswajit = open.single { it.via == GrievanceVia.WHATSAPP }
         assertEquals("Biswajit", biswajit.party!!.name)
         assertEquals(GrievanceVia.WHATSAPP, biswajit.via)
         assertEquals(80, biswajit.daysLeft)
@@ -77,14 +81,14 @@ class FakeTrustTest {
         assertEquals("Checked the photo with you. The weight was right.", answered.answer)
         assertNotNull(answered.answeredAt)
         assertFalse(answered.answeredLate)
-        assertTrue(api.grievances(GrievanceState.OPEN).isEmpty())
+        assertEquals(listOf("Manoj"), api.grievances(GrievanceState.OPEN).map { it.party!!.name })
         assertEquals(2, api.grievances(GrievanceState.ANSWERED).size)
     }
 
     @Test
     fun `an answer must be 2 to 1000 characters and only one is taken`() = runTest {
         val api = fake()
-        val id = api.grievances(GrievanceState.OPEN).single().id
+        val id = api.grievances(GrievanceState.OPEN).first().id
         expectError(400) { api.answerGrievance(id, " x ") }
         expectError(400) { api.answerGrievance(id, "a".repeat(1001)) }
         api.answerGrievance(id, "OK")
@@ -146,6 +150,83 @@ class FakeTrustTest {
         assertEquals(OptInStatus.IN, created.guardian.optIn)
         assertEquals(OptInStatus.IN, created.whatsappOptIn.status)
         assertEquals(OptInChannel.IN_PERSON, created.whatsappOptIn.channel)
+    }
+
+    @Test
+    fun `the notice hashes the same as the domain's privacyNotice in every language`() = runTest {
+        // From packages/domain: privacyNotice(lang).sha256 for notice-2026-12-01
+        val domain = mapOf(
+            "en" to "cf9e14864829facfacc4a1a98367383b527c9237fd4e391657a61e5a3aeb82de",
+            "ml" to "1fb6fd99618a1f44a12bcbc55b0c9d355bf749d233e91b33c408794e2dd7c2e9",
+            "hi" to "b9f8b78f8ed3a232fae97fd7c967dbc1b15f8f43345ef81ae882a39049ac765d",
+            "bn" to "8df4edda0f7c05c8aa50afe7c9a6a53d3ca7ff1f687b5c28cc45b374664a7a29",
+            "ta" to "57c889b3d6457eac400f305e9e5c6209660349e5262d108c4e5911544acc9625",
+        )
+        val api = fake()
+        domain.forEach { (lang, sha) ->
+            val notice = api.notice(lang)
+            assertEquals(lang, sha, notice.sha256)
+            assertEquals("notice-2026-12-01", notice.version)
+            assertEquals(lang, notice.lang)
+            assertEquals(notice.text, notice.lines.joinToString("\n"))
+            assertTrue(notice.lines.last().endsWith("notice-2026-12-01"))
+        }
+        assertEquals("How Otto uses your data", api.notice("en").lines.first())
+        assertEquals("en", api.notice("xx").lang)
+    }
+
+    @Test
+    fun `a notice shown while adding someone counts as read, and only then`() = runTest {
+        val api = fake()
+        val shown = api.createParty(
+            NewParty("Asha", PartyType.KARIGAR, "ml", "+911000000009", terms, noticeShown = NoticeShown(OptInChannel.IN_PERSON)),
+        )
+        assertFalse(shown.notice.needed)
+        assertEquals("notice-2026-12-01", shown.notice.version)
+        assertNotNull(shown.notice.at)
+
+        val notShown = api.createParty(NewParty("Mini", PartyType.KARIGAR, "ml", "+911000000010", terms))
+        assertTrue(notShown.notice.needed)
+    }
+
+    @Test
+    fun `showing Rahul the notice in person records it on his page`() = runTest {
+        val api = fake()
+        assertTrue(api.party("p-rahul").notice.needed)
+
+        val after = api.noticeShown("p-rahul", OptInChannel.IN_PERSON)
+
+        assertFalse(after.notice.needed)
+        assertFalse(api.parties().single { it.id == "p-rahul" }.notice.needed)
+        expectError(404) { api.noticeShown("nobody", OptInChannel.IN_PERSON) }
+        expectError(400) { api.noticeShown("p-rahul", OptInChannel.LINK) }
+    }
+
+    @Test
+    fun `a missing guardian is refused with the API's problems`() = runTest {
+        try {
+            fake().createParty(
+                NewParty("Asha", PartyType.KARIGAR, "ml", "+911000000009", terms, under18 = true, guardian = NewGuardian("", "+91 1000000009")),
+            )
+            fail("expected GUARDIAN_NEEDED")
+        } catch (e: ApiException) {
+            assertEquals("GUARDIAN_NEEDED", e.code)
+            val refusal = GuardianRefusal.of(e)!!
+            assertEquals(listOf(GuardianProblem.NAME_NEEDED, GuardianProblem.SAME_NUMBER), refusal.problems)
+            assertFalse(refusal.unknown)
+        }
+    }
+
+    @Test
+    fun `Manoj's voice complaint has a playable sample and what was heard`() = runTest {
+        val voice = fake().grievances(GrievanceState.OPEN).single { it.via == GrievanceVia.VOICE }
+        assertEquals("Manoj", voice.party!!.name)
+        assertTrue(voice.text.isNotBlank())
+        val file = java.io.File(java.net.URI(voice.audioUrl!!))
+        assertTrue(file.exists())
+        val head = file.readBytes().copyOfRange(0, 12).toString(Charsets.US_ASCII)
+        assertEquals("RIFF", head.substring(0, 4))
+        assertEquals("WAVE", head.substring(8, 12))
     }
 
     private suspend fun expectError(status: Int, block: suspend () -> Unit) {

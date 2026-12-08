@@ -1,6 +1,9 @@
 package com.zevoralabs.otto.data
 
+import com.zevoralabs.otto.data.api.ApiException
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -51,5 +54,20 @@ class GuardianCheckTest {
         assertFalse(GuardianCheck.sameNumber("", ""))
         assertFalse(GuardianCheck.sameNumber(null, "+911000000001"))
         assertTrue(GuardianCheck.sameNumber("+91-1000-000001", "911000000001"))
+    }
+
+    @Test
+    fun `reads the API's GUARDIAN_NEEDED problems, and says when one is new to this app`() {
+        fun refusal(details: String?) = GuardianRefusal.of(
+            ApiException(400, "GUARDIAN_NEEDED", "needed", details?.let { Json.parseToJsonElement(it) }),
+        )
+        assertEquals(
+            GuardianRefusal(listOf(GuardianProblem.NAME_NEEDED, GuardianProblem.NUMBER_NEEDED), unknown = false),
+            refusal("""{"problems":["GUARDIAN_NAME_NEEDED","GUARDIAN_NUMBER_NEEDED"]}"""),
+        )
+        assertEquals(GuardianRefusal(listOf(GuardianProblem.SAME_NUMBER), unknown = true), refusal("""{"problems":["GUARDIAN_SAME_NUMBER","GUARDIAN_AGE"]}"""))
+        assertEquals(GuardianRefusal(emptyList(), unknown = true), refusal(null))
+        assertNull(GuardianRefusal.of(ApiException(400, "VALIDATION", "bad")))
+        assertNull(GuardianRefusal.of(IllegalStateException("x")))
     }
 }

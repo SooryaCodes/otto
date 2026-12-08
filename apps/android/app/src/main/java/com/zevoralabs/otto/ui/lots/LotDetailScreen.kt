@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -274,7 +275,7 @@ private fun ChainCard(state: LoadState<LotEvents>, modifier: Modifier) {
                     )
                     Spacer(Modifier.width(14.dp))
                     Text(
-                        if (verify.ok) stringResource(R.string.history_ok, (verify.length ?: state.value.events.size).toString())
+                        if (verify.ok) chainLine(verify.length, state.value.events.size)
                         else stringResource(R.string.history_broken, (verify.brokenAtSeq ?: 0).toString()),
                         style = OttoType.BodyStrong,
                         modifier = Modifier.weight(1f),
@@ -287,6 +288,15 @@ private fun ChainCard(state: LoadState<LotEvents>, modifier: Modifier) {
         }
     }
 }
+
+/**
+ * The API verifies the whole workshop chain ([total] entries); Details lists only this lot's
+ * [forLot]. The line says both, so neither number is mistaken for the other.
+ */
+@Composable
+private fun chainLine(total: Int?, forLot: Int): String =
+    if (total == null) stringResource(R.string.history_checks_out_plain)
+    else pluralStringResource(R.plurals.history_checks_out, total, total.toString(), forLot.toString())
 
 @Composable
 private fun EventLine(event: ChainedEvent) {
