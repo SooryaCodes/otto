@@ -119,3 +119,12 @@ Names and numbers are the sample workshop's placeholders and test people added f
 - **A real scale reading on Android.** The emulator camera shows a room, so ML Kit read nothing and the API blocked the weighing ("The phone could not read the display"), which is the right answer. Readings that disagree need the OpenAI vision driver.
 - **Lyzr.** Otto AI ran on its rule driver.
 - **Supabase storage and Railway.** Files were on local disk.
+
+## Screenshots after the fixes
+
+In `docs/screenshots/`, all on the real API with the sample workshop and test people:
+
+- `e2e-dispute-correction-waiting.jpg`: a lot after a dispute closed at 4.950 g. The 5.000 g reading stays as Problem; the agreed 4.950 g waits for his OK.
+- `e2e-board-owed.jpg`: Today with gold out matching the held record and "Owed to karigars" computed.
+- `e2e-account-lost-in-making-ml.jpg`: a karigar's account in Malayalam: gold with him, and what finished lots lost in making.
+- `e2e-android-today-biggest-first.jpg` and `e2e-android-person-silver.jpg`: Android Today naming the biggest holders, and a person's silver.
