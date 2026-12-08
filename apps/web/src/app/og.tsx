@@ -9,10 +9,9 @@ const INK = "#1C140B";
 const INK_2 = "#5F574D";
 const GROUND = "#F6F3EE";
 
-/** Reads a file under apps/web as a data URL, for an <img> in the share card. */
-async function dataUrl(path: string, type: string): Promise<string> {
-  const bytes = await readFile(join(process.cwd(), path));
-  return `data:${type};base64,${bytes.toString("base64")}`;
+/** A PNG as a data URL, for an <img> in the share card. */
+function png(bytes: Buffer): string {
+  return `data:image/png;base64,${bytes.toString("base64")}`;
 }
 
 /**
@@ -21,12 +20,15 @@ async function dataUrl(path: string, type: string): Promise<string> {
  * variable fonts nor WebP, so the fonts and the painting are static copies (assets/og/README.md).
  */
 export async function ottoShareImage() {
-  const [anek, geist, owl, hero] = await Promise.all([
+  // Literal paths, so the build traces only these files.
+  const [anek, geist, owlPng, heroPng] = await Promise.all([
     readFile(join(process.cwd(), "assets/og/AnekLatin-SemiBold.ttf")),
     readFile(join(process.cwd(), "assets/og/Geist-Regular.ttf")),
-    dataUrl("public/otto.png", "image/png"),
-    dataUrl("assets/og/hero-scale.png", "image/png"),
+    readFile(join(process.cwd(), "public/otto.png")),
+    readFile(join(process.cwd(), "assets/og/hero-scale.png")),
   ]);
+  const owl = png(owlPng);
+  const hero = png(heroPng);
 
   return new ImageResponse(
     (
