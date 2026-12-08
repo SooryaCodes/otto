@@ -28,9 +28,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.zevoralabs.otto.R
 import com.zevoralabs.otto.data.GuardianCheck
 import com.zevoralabs.otto.data.GuardianProblem
+import com.zevoralabs.otto.data.GuardianRefusal
 import com.zevoralabs.otto.data.OttoRepository
 import com.zevoralabs.otto.data.model.NewGuardian
 import com.zevoralabs.otto.data.model.NewParty
+import com.zevoralabs.otto.data.model.NoticeShown
 import com.zevoralabs.otto.data.model.OptInChannel
 import com.zevoralabs.otto.data.model.OptInChoice
 import com.zevoralabs.otto.data.model.Party
@@ -103,6 +105,58 @@ class AddPartyViewModel(private val repo: OttoRepository) : ViewModel() {
     val minor get() = under18 && type != PartyType.SHOP
     val guardianProblems: List<GuardianProblem>
         get() = GuardianCheck.problems(minor, guardianName, guardianWhatsapp.replace(" ", ""), whatsapp.replace(" ", ""))
+
+    /** The guardian fields as they were sent, so the API's answer shows only until one of them changes. */
+    private data class GuardianInput(val minor: Boolean, val name: String, val number: String, val own: String)
+    private fun guardianInput() = GuardianInput(minor, guardianName.trim(), guardianWhatsapp.replace(" ", ""), whatsapp.replace(" ", ""))
+    private var refused by mutableStateOf<Pair<GuardianInput, GuardianRefusal>?>(null)
+
+    /** The API's 400 GUARDIAN_NEEDED for the fields as they are now, or null. */
+    val apiRefusal: GuardianRefusal? get() = refused?.takeIf { it.first == guardianInput() }?.second
+
+    /** Every problem to show under the guardian's fields: this app's check once Save is pressed, and the API's answer. */
+    val shownGuardianProblems: Set<GuardianProblem>
+        get() = buildSet {
+            if (showErrors) addAll(guardianProblems)
+            apiRefusal?.let { addAll(it.problems) }
+        }
+
+    // The privacy notice, shown in person while adding them.
+    var noticeOpen by mutableStateOf(false)
+    private var notice by mutableStateOf<Pair<String, NoticeTextState>?>(null)
+    private var noticeJob: Job? = null
+
+    /** The language the notice was shown in when "I showed this notice" was turned on. */
+    private var noticeShownIn by mutableStateOf<String?>(null)
+
+    /** The notice in the person's current language, or null before it is asked for. */
+    val noticeNow: NoticeTextState? get() = notice?.takeIf { it.first == language }?.second
+
+    /** On only for the language it was shown in: change the language and it must be shown again. */
+    val noticeShown: Boolean get() = noticeShownIn == language
+
+    fun setNoticeShown(on: Boolean) {
+        noticeShownIn = if (on && noticeNow is NoticeTextState.Ready) language else null
+    }
+
+    /** GET /notice?lang= in the person's language. Asked again when the language changes. */
+    fun loadNotice(force: Boolean = false) {
+        val lang = language
+        val current = noticeNow
+        if (!force && (current is NoticeTextState.Ready || current == NoticeTextState.Loading)) return
+        noticeJob?.cancel()
+        notice = lang to NoticeTextState.Loading
+        noticeJob = viewModelScope.launch {
+            val result = try {
+                NoticeTextState.Ready(repo.notice(lang))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                NoticeTextState.Failed
+            }
+            if (notice?.first == lang) notice = lang to result
+        }
+    }
     val wantsOptIn get() = optInSelf || (minor && optInGuardian)
 
     /** The opt-in words for the person's current language, or null before they are asked for. */
@@ -144,6 +198,7 @@ class AddPartyViewModel(private val repo: OttoRepository) : ViewModel() {
         // Opt-in counts only for words the person was shown.
         if (guardianProblems.isNotEmpty() || (wantsOptIn && wordsNow !is OptInWordsState.Ready)) return
         val minor = minor
+        val sent = guardianInput()
         viewModelScope.launch {
             busy = true
             error = null
@@ -166,13 +221,21 @@ class AddPartyViewModel(private val repo: OttoRepository) : ViewModel() {
                             null
                         },
                         optIn = if (optInSelf) OptInChoice(optInSelfChannel) else null,
+                        noticeShown = if (noticeShown) NoticeShown(OptInChannel.IN_PERSON) else null,
                     ),
                 )
                 if (party.under18) created = party else onDone()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = UiText.of(e)
+                // GUARDIAN_NEEDED goes under the guardian's fields, in the user's language.
+                val refusal = GuardianRefusal.of(e)
+                if (refusal != null) {
+                    refused = sent to refusal
+                    error = null
+                } else {
+                    error = UiText.of(e)
+                }
             } finally {
                 busy = false
             }
@@ -186,6 +249,7 @@ fun AddPartyScreen(onDone: () -> Unit) {
     val vm: AddPartyViewModel = viewModel { AddPartyViewModel(container.repository) }
     val required = stringResource(R.string.field_required)
     LaunchedEffect(vm.wantsOptIn, vm.language) { if (vm.wantsOptIn) vm.loadWords() }
+    LaunchedEffect(vm.noticeOpen, vm.language) { if (vm.noticeOpen) vm.loadNotice() }
 
     vm.created?.let { party ->
         GuardianAsked(party, onDone)
@@ -233,6 +297,7 @@ fun AddPartyScreen(onDone: () -> Unit) {
             }
            }
            if (vm.minor) GuardianCard(vm)
+           NoticeCard(vm)
            OptInCard(vm)
            OttoCard {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

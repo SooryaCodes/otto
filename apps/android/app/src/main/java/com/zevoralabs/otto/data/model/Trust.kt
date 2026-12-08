@@ -54,7 +54,28 @@ data class NoticeState(
     val version: String? = null,
     val at: String? = null,
     val current: String = "",
+) {
+    /** They must read the current notice before they can confirm anything. Unknown on an API without the notice. */
+    val needed: Boolean get() = current.isNotBlank() && version != current
+}
+
+/**
+ * GET /notice?lang=: the privacy notice in one language, exactly as the API stores it when it is
+ * shown. `lines[0]` is the title, "" separates blocks and "- " starts a list item.
+ */
+@Serializable
+data class PrivacyNoticeText(
+    val version: String,
+    val lang: String,
+    val text: String,
+    val sha256: String,
+    val lines: List<String> = emptyList(),
+    val draft: Boolean = true,
 )
+
+/** POST /parties `noticeShown` and POST /parties/:id/notice: the owner showed the notice in person or on paper. */
+@Serializable
+data class NoticeShown(val channel: String)
 
 /** POST /parties: the person (or guardian) agreed face to face or on a signed paper. */
 @Serializable

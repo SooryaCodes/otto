@@ -33,7 +33,9 @@ import com.zevoralabs.otto.data.model.HallmarkReceived
 import com.zevoralabs.otto.data.model.HallmarkTrip
 import com.zevoralabs.otto.data.model.NewAway
 import com.zevoralabs.otto.data.model.NewHallmarkTrip
+import com.zevoralabs.otto.data.model.NoticeShown
 import com.zevoralabs.otto.data.model.PartyPatch
+import com.zevoralabs.otto.data.model.PrivacyNoticeText
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okhttp3.Interceptor
@@ -140,6 +142,10 @@ class RetrofitOttoApi(
     override suspend fun settlementPreview(partyId: String): SettlementPreview = call { service.settlementPreview(partyId) }
     override suspend fun optInWords(lang: String): ShownText = call { service.optInWords(lang) }
 
+    override suspend fun notice(lang: String): PrivacyNoticeText = call { service.notice(lang) }
+
+    override suspend fun noticeShown(partyId: String, channel: String): Party = call { service.noticeShown(partyId, NoticeShown(channel)) }
+
     override suspend fun grievances(status: String?): List<OwnerGrievance> = call { service.grievances(status) }
 
     override suspend fun answerGrievance(id: String, answer: String): OwnerGrievance =
@@ -156,6 +162,7 @@ class RetrofitOttoApi(
                 httpStatus = e.code(),
                 code = parsed?.error?.code ?: "HTTP_${e.code()}",
                 message = parsed?.error?.message ?: e.message(),
+                details = parsed?.error?.details,
             )
         } catch (e: SerializationException) {
             Log.e(TAG, "Response did not match the contract", e)

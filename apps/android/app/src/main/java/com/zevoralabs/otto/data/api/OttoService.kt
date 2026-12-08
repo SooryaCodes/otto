@@ -28,7 +28,9 @@ import com.zevoralabs.otto.data.model.AwayResult
 import com.zevoralabs.otto.data.model.HallmarkCentres
 import com.zevoralabs.otto.data.model.HallmarkTrip
 import com.zevoralabs.otto.data.model.NewAway
+import com.zevoralabs.otto.data.model.NoticeShown
 import com.zevoralabs.otto.data.model.PartyPatch
+import com.zevoralabs.otto.data.model.PrivacyNoticeText
 import okhttp3.MultipartBody
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -147,6 +149,12 @@ interface OttoService {
 
     @GET("whatsapp/opt-in-words")
     suspend fun optInWords(@Query("lang") lang: String): ShownText
+
+    @GET("notice")
+    suspend fun notice(@Query("lang") lang: String): PrivacyNoticeText
+
+    @POST("parties/{id}/notice")
+    suspend fun noticeShown(@Path("id") id: String, @Body body: NoticeShown): Party
 
     @GET("grievances")
     suspend fun grievances(@Query("status") status: String?): List<OwnerGrievance>

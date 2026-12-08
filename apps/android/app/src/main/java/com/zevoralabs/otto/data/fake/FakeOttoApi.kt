@@ -66,6 +66,7 @@ import com.zevoralabs.otto.data.model.GuardianStatus
 import com.zevoralabs.otto.data.model.GrievanceParty
 import com.zevoralabs.otto.data.model.GrievanceVia
 import com.zevoralabs.otto.data.model.NoticeState
+import com.zevoralabs.otto.data.model.PrivacyNoticeText
 import com.zevoralabs.otto.data.model.OptInChannel
 import com.zevoralabs.otto.data.model.OptInStatus
 import com.zevoralabs.otto.data.model.OwnerGrievance
@@ -86,6 +87,7 @@ import com.zevoralabs.otto.data.model.PartyPatch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -214,7 +216,12 @@ class FakeOttoApi(
         if (party.name.isBlank()) throw ApiException(400, "VALIDATION", "Name is required.")
         val problems = GuardianCheck.problems(party.under18, party.guardian?.name, party.guardian?.whatsapp, party.whatsapp)
         if (problems.isNotEmpty()) {
-            throw ApiException(400, "GUARDIAN_NEEDED", "A person under 18 needs a guardian's name and their own WhatsApp number (${problems.joinToString { it.code }}).")
+            // The API's shape: { error: { code, message, details: { problems: [...] } } }.
+            throw ApiException(
+                400, "GUARDIAN_NEEDED",
+                "Someone under 18 needs a parent or guardian with their own WhatsApp number, who must agree first.",
+                details = buildJsonObject { put("problems", JsonArray(problems.map { JsonPrimitive(it.code) })) },
+            )
         }
         val at = nowIso()
         val created = Party(
@@ -230,7 +237,12 @@ class FakeOttoApi(
                 Guardian(g.name.trim(), g.whatsapp, GuardianStatus.PENDING, null, if (g.optIn != null) OptInStatus.IN else OptInStatus.NONE)
             },
             whatsappOptIn = party.optIn?.let { WhatsAppOptIn(OptInStatus.IN, at, it.channel, FakeOptInWords.VERSION) } ?: WhatsAppOptIn(),
-            notice = NoticeState(current = FakeOptInWords.NOTICE_VERSION),
+            // Shown in person while adding them: recorded as read, as the API's noticeShown does.
+            notice = if (party.noticeShown != null) {
+                NoticeState(FakeNotice.VERSION, at, FakeNotice.VERSION)
+            } else {
+                NoticeState(current = FakeNotice.VERSION)
+            },
         )
         parties += created
         if (created.under18) Log.i(TAG, "Guardian of ${created.name} asked for their OK (simulated)")
@@ -442,6 +454,18 @@ class FakeOttoApi(
 
     /** The opt-in words for this workshop's name, as `optInWords(lang, workshop.name)` in the domain. */
     override suspend fun optInWords(lang: String): ShownText = io { FakeOptInWords.words(lang, workshop.name) }
+
+    /** The notice in the asked language, as `privacyNotice(lang)` in the domain. */
+    override suspend fun notice(lang: String): PrivacyNoticeText = io { FakeNotice.notice(lang) }
+
+    /** As POST /parties/:id/notice: the current notice counts as read, shown in person, from now. */
+    override suspend fun noticeShown(partyId: String, channel: String): Party = io {
+        if (channel != OptInChannel.IN_PERSON && channel != OptInChannel.PAPER) throw ApiException(400, "VALIDATION", "channel must be in_person or paper")
+        val index = parties.indexOfFirst { it.id == partyId }
+        if (index < 0) throw ApiException(404, "NOT_FOUND", "Person not found")
+        Log.i(TAG, "Notice shown to ${parties[index].name} ($channel, simulated)")
+        parties[index].copy(notice = NoticeState(FakeNotice.VERSION, nowIso(), FakeNotice.VERSION)).also { parties[index] = it }
+    }
 
     override suspend fun grievances(status: String?): List<OwnerGrievance> = io { grievances.list(status) }
 

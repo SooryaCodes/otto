@@ -458,4 +458,16 @@
     <string name="hallmark_weight_back">वापस आया वज़न (g)</string>
     <string name="hallmark_grams_sent">%1$s g भेजा</string>
     <string name="hallmark_grams_back">%1$s g वापस, सेंटर ने %2$s g रखा</string>
+    <!-- The privacy notice shown in person, and guardian errors from the API. -->
+    <string name="notice_title">गोपनीयता सूचना</string>
+    <string name="notice_add_note">पहले OK से पहले इसे पढ़ना ज़रूरी है। अभी उनकी भाषा में दिखाएँ, या वे अपने लिंक पर पढ़ेंगे।</string>
+    <string name="notice_show">सूचना दिखाएँ</string>
+    <string name="notice_hide">सूचना छिपाएँ</string>
+    <string name="notice_loading">सूचना ला रहे हैं…</string>
+    <string name="notice_failed">सूचना नहीं मिली। फिर कोशिश करें।</string>
+    <string name="notice_i_showed">मैंने यह सूचना दिखाई</string>
+    <string name="notice_i_showed_note">आमने-सामने · %1$s</string>
+    <string name="notice_needed_note">%1$s ने इसे अभी तक नहीं पढ़ा है, इसलिए वे कुछ भी पक्का नहीं कर सकते। इसे यहाँ उनकी भाषा में दिखाएँ।</string>
+    <string name="notice_recorded">आज आमने-सामने दिखाना दर्ज हुआ।</string>
+    <string name="guardian_needed">18 से कम उम्र वाले के लिए अपने WhatsApp नंबर वाला अभिभावक चाहिए।</string>
 </resources>

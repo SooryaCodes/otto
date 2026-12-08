@@ -28,6 +28,8 @@ import com.zevoralabs.otto.data.model.HallmarkTrip
 import com.zevoralabs.otto.data.model.NewAway
 import com.zevoralabs.otto.data.model.NewHallmarkTrip
 import com.zevoralabs.otto.data.model.PartyPatch
+import com.zevoralabs.otto.data.model.PrivacyNoticeText
+import kotlinx.serialization.json.JsonElement
 
 /**
  * Everything the app asks of the Otto API (docs/engineering/API.md). Two implementations:
@@ -117,6 +119,12 @@ interface OttoApi {
     /** GET /whatsapp/opt-in-words?lang=: the words to show before recording an opt-in in person. */
     suspend fun optInWords(lang: String): ShownText
 
+    /** GET /notice?lang=: the privacy notice in the person's language, to show before recording it in person. */
+    suspend fun notice(lang: String): PrivacyNoticeText
+
+    /** POST /parties/:id/notice: the owner showed them the full notice in their language (`in_person` or `paper`). */
+    suspend fun noticeShown(partyId: String, channel: String): Party
+
     /** GET /grievances?status=open|answered: complaints, newest first, with who raised them. */
     suspend fun grievances(status: String? = GrievanceState.OPEN): List<OwnerGrievance>
 
@@ -129,6 +137,8 @@ class ApiException(
     val httpStatus: Int,
     val code: String,
     override val message: String,
+    /** The error's `details`, when the API sends any (GUARDIAN_NEEDED sends `problems`). */
+    val details: JsonElement? = null,
 ) : Exception("$httpStatus $code: $message")
 
 /** The server could not be reached (no network, DNS, timeout, refused). */

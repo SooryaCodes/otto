@@ -36,7 +36,9 @@ import com.zevoralabs.otto.data.model.HallmarkCentres
 import com.zevoralabs.otto.data.model.HallmarkTrip
 import com.zevoralabs.otto.data.model.NewAway
 import com.zevoralabs.otto.data.model.NewHallmarkTrip
+import com.zevoralabs.otto.data.model.OptInChannel
 import com.zevoralabs.otto.data.model.PartyPatch
+import com.zevoralabs.otto.data.model.PrivacyNoticeText
 import com.zevoralabs.otto.data.queue.DrainResult
 import com.zevoralabs.otto.data.queue.SendOutcome
 import com.zevoralabs.otto.data.queue.WeighingQueue
@@ -326,6 +328,13 @@ class OttoRepository(
 
     /** The exact WhatsApp opt-in words in [lang], as the API would record them. Online only. */
     suspend fun optInWords(lang: String): ShownText = withContext(Dispatchers.IO) { api().optInWords(lang) }
+
+    /** The privacy notice in [lang], exactly as the API records it when it is shown. Never cached: the words must be current. */
+    suspend fun notice(lang: String): PrivacyNoticeText = withContext(Dispatchers.IO) { api().notice(lang) }
+
+    /** The owner showed them the notice in person (POST /parties/:id/notice). */
+    suspend fun noticeShownInPerson(partyId: String): Party =
+        withContext(Dispatchers.IO) { api().noticeShown(partyId, OptInChannel.IN_PERSON) }
 
     /** Open complaints, newest first (cached, so they still show offline). */
     suspend fun openGrievances(): Loaded<List<OwnerGrievance>> =

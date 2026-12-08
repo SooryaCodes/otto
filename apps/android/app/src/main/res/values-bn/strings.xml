@@ -458,4 +458,16 @@
     <string name="hallmark_weight_back">ফেরত আসা ওজন (g)</string>
     <string name="hallmark_grams_sent">%1$s g পাঠানো</string>
     <string name="hallmark_grams_back">%1$s g ফেরত, সেন্টার %2$s g রেখেছে</string>
+    <!-- The privacy notice shown in person, and guardian errors from the API. -->
+    <string name="notice_title">গোপনীয়তার নোটিশ</string>
+    <string name="notice_add_note">প্রথম OK-র আগে এটা পড়া দরকার। এখন তাঁর ভাষায় দেখান, নইলে তিনি লিংক থেকে পড়বেন।</string>
+    <string name="notice_show">নোটিশ দেখান</string>
+    <string name="notice_hide">নোটিশ লুকান</string>
+    <string name="notice_loading">নোটিশ আনা হচ্ছে…</string>
+    <string name="notice_failed">নোটিশ পাওয়া যায়নি। আবার চেষ্টা করুন।</string>
+    <string name="notice_i_showed">আমি এই নোটিশ দেখিয়েছি</string>
+    <string name="notice_i_showed_note">সামনাসামনি · %1$s</string>
+    <string name="notice_needed_note">%1$s এখনও এটা পড়েননি, তাই কিছুই নিশ্চিত করতে পারবেন না। এখানে তাঁর ভাষায় দেখান।</string>
+    <string name="notice_recorded">আজ সামনাসামনি দেখানো লেখা হলো।</string>
+    <string name="guardian_needed">18-র কম বয়সীর জন্য নিজের WhatsApp নম্বরসহ একজন অভিভাবক লাগবে।</string>
 </resources>

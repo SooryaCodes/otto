@@ -464,4 +464,16 @@
     <string name="hallmark_weight_back">Weight back (g)</string>
     <string name="hallmark_grams_sent">%1$s g sent</string>
     <string name="hallmark_grams_back">%1$s g back, the centre kept %2$s g</string>
+    <!-- The privacy notice shown in person, and guardian errors from the API. -->
+    <string name="notice_title">Privacy notice</string>
+    <string name="notice_add_note">Needed before their first OK. Show it now, in their language, or they read it from their link.</string>
+    <string name="notice_show">Show the notice</string>
+    <string name="notice_hide">Hide the notice</string>
+    <string name="notice_loading">Getting the notice…</string>
+    <string name="notice_failed">Could not get the notice. Try again.</string>
+    <string name="notice_i_showed">I showed this notice</string>
+    <string name="notice_i_showed_note">In person, in %1$s</string>
+    <string name="notice_needed_note">%1$s has not read it yet, so cannot confirm anything. Show it here, in their language.</string>
+    <string name="notice_recorded">Shown in person today.</string>
+    <string name="guardian_needed">Someone under 18 needs a guardian with their own WhatsApp number.</string>
 </resources>
