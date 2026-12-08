@@ -171,8 +171,8 @@ export class ConfirmationsService {
           lotId: w.lotId,
           data: { weighingId, weight: formatWeight(w.weightMg!), via: d.via, partyId: d.partyId ?? null, userId: d.userId ?? null },
         });
-        // Scrap is weighed back last: once it is locked, the lot is complete.
-        if (w.direction === 'return' && w.kind === 'scrap') await this.lots.close(w.workshopId, w.lotId, 'otto', tx);
+        // Scrap is weighed back last: once it is locked and nothing else on the lot waits, the lot is complete.
+        if (w.direction === 'return') await this.lots.closeIfComplete(w.workshopId, w.lotId, tx);
         lockedNow = true;
         return locked!;
       }

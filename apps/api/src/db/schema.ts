@@ -234,6 +234,8 @@ export const disputes = pgTable('disputes', {
   assayTouchBp: integer('assay_touch_bp'),
   assayNote: text('assay_note'),
   assayAt: timestamp('assay_at', { withTimezone: true }),
+  /** What both agreed when the dispute closed: a new weighing the karigar confirms. The disputed one is never changed. */
+  correctionWeighingId: text('correction_weighing_id').references((): AnyPgColumn => weighings.id),
 });
 
 export const agentActions = pgTable(

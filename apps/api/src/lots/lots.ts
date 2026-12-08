@@ -1,13 +1,13 @@
-import { Body, Controller, Get, Inject, Injectable, Module, Param, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpStatus, Inject, Injectable, Module, Param, Post, Query, Res } from '@nestjs/common';
 import { type AwayPeriod, type IsoDate, type RiskLevel, daysBetween, formatTouch, formatWeight, judgeLoss, parseTouch, planBack, riskFor, wastageFor } from '@otto/domain';
 import type { Response } from 'express';
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { type AuthUser, CurrentUser } from '../auth/auth.js';
 import { AppError, notFound } from '../common/errors.js';
 import { newId } from '../common/ids.js';
 import { DB, type Db } from '../db/db.module.js';
-import { confirmations, lots, orderLines, orders, parties, weighings } from '../db/schema.js';
+import { confirmations, disputes, lots, orderLines, orders, parties, weighings } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
 import { PrivacyService } from '../trust/privacy.service.js';
 import { PlannerModule, PlannerService } from '../planner/planner.service.js';
@@ -164,13 +164,24 @@ export class LotsService {
     );
     const { settings, hallmark } = await this.planner.settingsFor(workshopId, id);
     const away = await this.planner.confirmedAway(workshopId, [r.lot.karigarId]);
+    const superseded = new Set(
+      rows.length
+        ? (
+            await this.db
+              .select({ id: disputes.weighingId })
+              .from(disputes)
+              .where(and(inArray(disputes.weighingId, rows.map((w) => w.id)), isNotNull(disputes.correctionWeighingId)))
+          ).map((d) => d.id)
+        : [],
+    );
     return {
       ...this.view(r.lot, r.karigar.name, locked, r.lot.wastageBp ?? r.karigar.wastageBp, away.get(r.lot.karigarId)),
       // Hallmarking days are the centre's measured turnaround once it has three trips, else the fixed allowance.
       plan: r.lot.occasionDate ? { ...planBack(r.lot.occasionDate, settings), hallmark } : null,
       weighings: ws,
       /** The touch given out against the lowest touch tested on a returned piece, with the agreed tolerance. */
-      touchCheck: touchCheck(rows, lotTouch, r.karigar.touchToleranceBp),
+      // A disputed weighing replaced by what both agreed no longer speaks for the lot's touch; its correction does.
+      touchCheck: touchCheck(rows.filter((w) => !superseded.has(w.id)), lotTouch, r.karigar.touchToleranceBp),
     };
   }
 
@@ -210,9 +221,26 @@ export class LotsService {
     };
   }
 
-  /** Closes a lot: its loss becomes final and is judged against terms. */
+  /**
+   * Weighings on this lot still waiting for a signature: pending, or disputed while the dispute is open.
+   * A lot cannot close over them, or its "final" loss would change when one of them is decided.
+   */
+  async waitingOn(db: import('../db/db.module.js').DbOrTx, lotId: string): Promise<string[]> {
+    const rows = await db
+      .select({ id: weighings.id, status: weighings.status, stage: disputes.stage })
+      .from(weighings)
+      .leftJoin(disputes, eq(disputes.weighingId, weighings.id))
+      .where(and(eq(weighings.lotId, lotId), inArray(weighings.status, ['pending', 'disputed'])));
+    return [...new Set(rows.filter((r) => r.status === 'pending' || r.stage !== 'closed').map((r) => r.id))];
+  }
+
+  /** Closes a lot: its loss becomes final and is judged against terms. Refused while a weighing on it still waits. */
   async close(workshopId: string, lotId: string, by: string, tx?: import('../db/db.module.js').DbOrTx) {
     const run = async (db: import('../db/db.module.js').DbOrTx) => {
+      const waiting = await this.waitingOn(db, lotId);
+      if (waiting.length) {
+        throw new AppError('WEIGHINGS_WAITING', 'Some weighings on this lot still wait for a confirmation or a dispute. Close it once they are decided.', HttpStatus.CONFLICT, { weighingIds: waiting });
+      }
       const [row] = await db.update(lots).set({ status: 'closed', closedAt: new Date() }).where(and(eq(lots.workshopId, workshopId), eq(lots.id, lotId), eq(lots.status, 'open'))).returning();
       if (!row) return null;
       const locked = await lockedWeighings(db, workshopId, { lotIds: [lotId] });
@@ -221,6 +249,20 @@ export class LotsService {
       return row;
     };
     return tx ? run(tx) : this.db.transaction(run);
+  }
+
+  /**
+   * After a return locks: scrap is weighed back last, so once scrap is locked and nothing else on the
+   * lot waits, the lot is complete and closes. If a piece is still waiting, it closes when that locks.
+   */
+  async closeIfComplete(workshopId: string, lotId: string, db: import('../db/db.module.js').DbOrTx) {
+    const [scrap] = await db
+      .select({ id: weighings.id })
+      .from(weighings)
+      .where(and(eq(weighings.lotId, lotId), eq(weighings.direction, 'return'), eq(weighings.kind, 'scrap'), eq(weighings.status, 'locked')))
+      .limit(1);
+    if (!scrap || (await this.waitingOn(db, lotId)).length) return null;
+    return this.close(workshopId, lotId, 'otto', db);
   }
 
   /** Weighings of a lot as stored facts: weights, photo hashes and every confirmation. */
