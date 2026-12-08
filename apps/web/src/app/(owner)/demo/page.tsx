@@ -1,13 +1,14 @@
-import { ArrowRight, Landmark, MessageCircle, RotateCcw, Smartphone, Tablet, UserCheck } from "lucide-react";
+import { ArrowRight, CircleCheck, Landmark, MessageCircle, RotateCcw, Smartphone, Tablet, TriangleAlert, UserCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { resetDemo, simulateReply, startDemo } from "@/app/actions";
 import { ApiProblem } from "@/components/otto/api-problem";
+import { Art } from "@/components/otto/art";
 import { Avatar } from "@/components/otto/avatar";
 import { Grams } from "@/components/otto/grams";
 import { Simulated } from "@/components/otto/simulated";
 import { Button } from "@/components/ui/button";
-import { getApi, isFakeApi } from "@/lib/api";
+import { getApi, isFakeApi, type OttoApi } from "@/lib/api";
 import { FAKE_WORKSHOP_ID } from "@/lib/api/fixtures";
 import { getSampleLinks, inDemo } from "@/lib/demo";
 import { directionLabel, kindLabel } from "@/lib/labels";
@@ -18,7 +19,7 @@ export const metadata: Metadata = { title: "Sample workshop" };
 
 export default async function DemoPage({ searchParams }: PageProps<"/demo">) {
   const sampleLinks = await getSampleLinks();
-  const { error, reset } = await searchParams;
+  const { error, reset, did } = await searchParams;
   const token = await getSessionToken();
 
   if (!(await inDemo()) || !token) return <StartDemo error={typeof error === "string" ? error : undefined} />;
@@ -32,6 +33,7 @@ export default async function DemoPage({ searchParams }: PageProps<"/demo">) {
   );
   if (!res.ok) return <ApiProblem error={res.error} title="The sample workshop could not load" />;
   const waiting = res.data;
+  const replied = typeof did === "string" ? await replyOutcome(api, did) : null;
 
   const views = [
     { href: sampleLinks.confirm, label: "The confirm link a karigar gets", icon: MessageCircle },
@@ -67,6 +69,7 @@ export default async function DemoPage({ searchParams }: PageProps<"/demo">) {
             </h2>
             <Simulated />
           </div>
+          {replied ? <Replied {...replied} /> : null}
           {waiting.length === 0 ? (
             <p className="px-3 pb-4 text-ink-2">Nothing is waiting. Start over to bring the sample back.</p>
           ) : (
@@ -130,11 +133,67 @@ function StartDemo({ error }: { error?: string }) {
       <p className="mt-3 text-ink-2">Made-up karigars, lots and weighings. You open it as its owner.</p>
       {error ? <p className="mt-4 text-bad">The sample workshop is not available right now ({error}).</p> : null}
       <form action={startDemo} className="mt-8 w-full sm:w-auto">
+        <input type="hidden" name="confirm" value="1" />
         <Button type="submit" size="lg" className="w-full sm:w-auto">
           Open the sample workshop
         </Button>
       </form>
       <p className="mt-4 text-sm text-ink-2">If you are signed in to your own workshop, this signs you out of it.</p>
+    </div>
+  );
+}
+
+interface Outcome {
+  name: string;
+  weight: string | null;
+  lotId: string;
+  status: string;
+}
+
+/** What the reply just did, read back from the ledger: the weighing's status and whose lot it is. */
+async function replyOutcome(api: OttoApi, weighingId: string): Promise<Outcome | null> {
+  const res = await load(async () => {
+    const w = await api.getWeighing(weighingId);
+    if (!w.lotId) return null;
+    const lot = await api.getLot(w.lotId);
+    return { name: lot.karigar.name, weight: w.weight, lotId: lot.id, status: w.status };
+  });
+  return res.ok ? res.data : null;
+}
+
+/**
+ * The answer to "what did that do?": the moment a weighing locks is the product's whole point, so the
+ * sample says it in words and sends the owner to the lot where it now sits, instead of the row just vanishing.
+ */
+function Replied({ name, weight, lotId, status }: Outcome) {
+  const locked = status === "locked";
+  return (
+    <div role="status" className="mx-1 mb-2 flex items-center gap-4 rounded-[16px] bg-gold-wash p-4 sm:mx-0">
+      {locked ? (
+        <Art name="handover" size="spot" enter={false} className="-my-1 shrink-0" />
+      ) : (
+        <TriangleAlert aria-hidden className="size-6 shrink-0 text-watch" />
+      )}
+      <div className="min-w-0">
+        <p className="font-semibold">
+          {locked ? <CircleCheck aria-hidden className="mr-1.5 inline size-[18px] -translate-y-px align-middle text-good" /> : null}
+          {locked ? (
+            <>
+              {name} said OK. <Grams value={weight} /> is locked, signed by both sides.
+            </>
+          ) : (
+            <>
+              {name} said Problem. <Grams value={weight} /> is not locked.
+            </>
+          )}
+        </p>
+        <p className="mt-1 text-[15px] text-ink-2">
+          {locked ? "It now counts in the gold he holds, and neither side can change it alone." : "The lot shows the problem. You weigh it again together."}
+        </p>
+        <Link href={`/lots/${lotId}`} className="mt-1 inline-flex min-h-11 items-center gap-1 text-[15px] font-medium text-gold-deep hover:underline hover:underline-offset-4">
+          See it on the lot <ArrowRight aria-hidden className="size-4" />
+        </Link>
+      </div>
     </div>
   );
 }
