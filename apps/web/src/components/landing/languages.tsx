@@ -46,7 +46,7 @@ export function Languages({ sheets, weight, held, initial }: { sheets: LanguageS
                   {weight}
                   <span className="unit"> g</span>
                 </p>
-                <div className="mt-6 grid max-w-sm grid-cols-2 gap-2">
+                <div className="mt-6 grid max-w-sm gap-2 min-[440px]:grid-cols-2">
                   <span className="flex min-h-12 items-center justify-center rounded-full bg-ink px-3 text-center font-semibold text-ground">{s.ok}</span>
                   <span className="flex min-h-12 items-center justify-center rounded-full bg-surface/70 px-3 text-center font-semibold">{s.problem}</span>
                 </div>

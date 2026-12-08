@@ -31,7 +31,7 @@ type Messages = typeof en;
 
 /** The sample's one weighing, used the whole way down: Manoj's 22K bangles, lot L-0024, in the fixtures. */
 const WEIGHT = "124.300";
-const LOT = "L-0024 · 22K bangles, set of 2";
+const LOT = "L-0024 · 22K bangles, set\u00A0of\u00A02";
 
 /** Colour chapters: each section's ground and ink, from the one gold ramp. The bar takes them as it passes. */
 const CHAPTER = {
@@ -184,46 +184,50 @@ export default async function Home() {
 
       <main id="main">
         {/* 1. The moment, and the product that answers it, live. */}
-        <section {...chapter("hero")} aria-labelledby="hero-title" className="lp-chapter bg-ground pt-28 lg:pt-32">
-          <div className="lp-frame grid items-center gap-x-12 gap-y-10 lg:grid-cols-12">
-            <div className="lg:col-span-7">
+        {/*
+          One scene in two halves. Left: who, when, and what Otto is. Right: the workshop's hands on the scale,
+          and in front of it, on the bench, the page Manoj opens. On a phone the page comes first and the
+          painting sits under it, so the live card is on the first screen.
+        */}
+        <section {...chapter("hero")} aria-labelledby="hero-title" className="lp-chapter lp-hero bg-ground">
+          <div className="lp-frame grid gap-x-12 gap-y-10 lg:grid-cols-12">
+            <div className="lp-hero-copy lg:col-span-6">
               <h1 id="hero-title" className="lp-h1">
                 <span className="lp-soft block">Manoj, 9 PM, Thrissur.</span>
                 <span className="block">124.300 g on his bench.</span>
               </h1>
-              <p className="lp-lead mt-7 max-w-[36ch]">
+              <p className="lp-lead mt-7 max-w-[34ch]">
                 Otto is a gold ledger both sides sign. The workshop weighs, Manoj checks the scale photo on WhatsApp, taps OK, and the weight is locked for
                 good.
               </p>
-              <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2">
-                <Link href="/demo" className="lp-btn lp-btn-ink">
-                  Try the sample workshop <ArrowRight aria-hidden className="size-[18px]" />
-                </Link>
+              <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-2">
+                <form action={startDemo}>
+                  <button type="submit" className="lp-btn lp-btn-ink">
+                    Try the sample workshop <ArrowRight aria-hidden className="size-[18px]" />
+                  </button>
+                </form>
                 <Link href={sampleLinks.account} className="lp-link">
                   See a karigar&apos;s account <ArrowRight aria-hidden className="size-4" />
                 </Link>
               </div>
-              <Art
-                name="hero-scale"
-                alt={art("heroScale")}
-                preload
-                sizes="(min-width: 1024px) 500px, 100vw"
-                delay={160}
-                className="mt-10 hidden w-[min(100%,500px)] lg:block"
-              />
+              <p className="lp-note mt-10 hidden max-w-[40ch] text-ink-2 lg:block">
+                <a href="#proof" className="lp-proof-link">
+                  <span className="num font-semibold text-ink">{testTotal.falseOk}</span> of {testTotal.replies} test replies taken as an OK by mistake.
+                </a>
+              </p>
             </div>
-            <div className="lg:col-span-5">
-              <div className="mx-auto max-w-[440px] lg:mr-0">
+            <div className="lp-hero-scene lg:col-span-6 lg:col-start-7">
+              <Art name="hero-scale" alt={art("heroScale")} preload sizes="(min-width: 1024px) 620px, (min-width: 560px) 520px, 100vw" delay={120} className="lp-hero-art" />
+              <div className="lp-hero-card">
                 <ConfirmCard words={card} weight={WEIGHT} />
-                <p className="lp-note mt-3 text-center text-ink-2">This is the page Manoj opens. Tap OK or Problem.</p>
               </div>
+              <p className="lp-hero-caption lp-note text-ink-2">This is the page Manoj opens. Tap OK or Problem.</p>
             </div>
-            <Art name="hero-scale" alt="" sizes="100vw" className="mx-auto w-full max-w-[520px] lg:hidden" />
           </div>
         </section>
 
         {/* 2. Proof before promises: the reply test, as its own slip. */}
-        <section {...chapter("proof")} aria-labelledby="proof-title" className="lp-chapter bg-ink text-ground" data-tall>
+        <section id="proof" {...chapter("proof")} aria-labelledby="proof-title" className="lp-chapter scroll-mt-16 bg-ink text-ground" data-tall>
           <div className="lp-frame grid items-end gap-x-12 gap-y-12 lg:grid-cols-12">
             <div className="lg:col-span-6">
               <h2 id="proof-title" className="lp-h2" data-reveal>
@@ -268,7 +272,7 @@ export default async function Home() {
                     {testRows.map((r) => (
                       <tr key={r.code}>
                         <th scope="row" className="py-1.5 text-left font-normal">
-                          <span lang={r.code}>{r.name}</span>
+                          <span lang={r.code} className="font-[family-name:var(--font-display)] font-semibold">{r.name}</span>
                         </th>
                         <td className="num py-1.5 text-right">{r.replies}</td>
                         <td className="num py-1.5 text-right">{r.right}</td>
@@ -388,7 +392,7 @@ export default async function Home() {
                     <p className="text-sm text-ink-2">{mlm.account.youReceive}</p>
                     <p className="num mt-0.5 text-2xl font-semibold">₹7,171.06</p>
                   </div>
-                  <div className="mt-3 grid grid-cols-2 gap-2">
+                  <div className="mt-3 grid gap-2 min-[440px]:grid-cols-2">
                     <span className="flex min-h-11 items-center justify-center rounded-full bg-ink px-3 text-center text-sm font-semibold text-ground">
                       {mlm.account.approve}
                     </span>
@@ -437,7 +441,7 @@ export default async function Home() {
                 Sign your first weight
               </h2>
               <p className="lp-lead mt-6 max-w-[36ch]" data-reveal style={{ "--i": 1 } as React.CSSProperties}>
-                You open a made-up workshop as its owner. Give gold to a karigar, answer for him, and watch the weight lock.
+                You open a made-up workshop as its owner. Answer as the karigar would, and watch his weight lock.
               </p>
             </div>
             <div className="lg:col-span-5 lg:col-start-8">
@@ -450,7 +454,6 @@ export default async function Home() {
                     Open the sample workshop <ArrowRight aria-hidden className="size-[18px]" />
                   </button>
                 </form>
-                <p className="mt-3 text-sm text-ink-2">If you are signed in to your own workshop, this signs you out of it.</p>
               </div>
             </div>
           </div>
@@ -467,21 +470,21 @@ export default async function Home() {
               </p>
             </div>
             <nav aria-label="Try it" className="flex flex-col items-start md:col-span-3">
-              <Link href="/demo" className="py-1.5 hover:underline hover:underline-offset-4">
+              <Link href="/demo" className="inline-flex min-h-11 items-center hover:underline hover:underline-offset-4">
                 Sample workshop
               </Link>
-              <Link href={sampleLinks.account} className="py-1.5 hover:underline hover:underline-offset-4">
+              <Link href={sampleLinks.account} className="inline-flex min-h-11 items-center hover:underline hover:underline-offset-4">
                 A karigar&apos;s account
               </Link>
-              <Link href="/n" className="py-1.5 hover:underline hover:underline-offset-4">
+              <Link href="/n" className="inline-flex min-h-11 items-center hover:underline hover:underline-offset-4">
                 Privacy notice
               </Link>
-              <Link href="/login" className="py-1.5 hover:underline hover:underline-offset-4">
+              <Link href="/login" className="inline-flex min-h-11 items-center hover:underline hover:underline-offset-4">
                 Sign in
               </Link>
             </nav>
             <div className="flex flex-col items-start md:col-span-4">
-              <a href="https://github.com/SooryaCodes/otto" className="py-1.5 hover:underline hover:underline-offset-4">
+              <a href="https://github.com/SooryaCodes/otto" className="inline-flex min-h-11 items-center hover:underline hover:underline-offset-4">
                 Code on GitHub
               </a>
               <p className="lp-note mt-2 text-ground/75">Every name and number on this page is made up.</p>

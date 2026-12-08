@@ -76,7 +76,7 @@ function RecordBody({ data }: { data: RecordView }) {
               <span className="text-ink-2"> agreed</span>
             </>
           ) : (
-            <span className="text-ink-2">No piece back yet</span>
+            <span className="text-ink-2">No finished lot yet</span>
           )}
         </Row>
         <Row label="Disputes">{disputes}</Row>

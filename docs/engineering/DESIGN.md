@@ -19,7 +19,8 @@ One look for the web, Android and later iOS. Written 30 Nov 2026 after a review 
 | surface-3 | `#E6DFD3` | selected rows, chips |
 | ink | `#1C140B` | text, primary button |
 | ink-2 | `#5F574D` | secondary text only (notes, dates) |
-| ink-3 | `#948B7F` | placeholders, disabled |
+| ink-3 | `#948B7F` | disabled, decorative icons |
+| ink-hint | `#70675C` | placeholder text (4.6:1 on surface-2; ink-3 was 2.8:1) |
 | gold | `#A8812A` | the one data hue: gold held, progress, the active item's mark |
 | gold-deep | `#7A5A16` | gold text links on light grounds |
 | gold-wash | `#F3EAD6` | gold-tinted fields (the karigar's balance card) |
@@ -55,6 +56,7 @@ Weights always show three decimals, then the unit after a narrow no-break space 
 
 - **Primary button:** ink fill, ivory text, full round, 48px tall (52px on phones). One per screen.
 - **Button labels** stay on one line. On Android a label that would wrap steps down from 16 sp to 12 sp first, with 16 dp side padding.
+- **Bilingual button (web):** his language on the first line, the English under it at 13 px (`DualLabel`). Two lines on purpose, so a long Malayalam, Tamil or Bengali label never breaks at a random word. One line when the page is in English. Headings and links keep the inline form ("എന്റെ രേഖ · My record").
 - **Round icon buttons** (back, settings, "?"): 48 dp on Android, 44 px at least on the web.
 - **Secondary button:** surface-2 fill, ink text, full round. No outlines.
 - **Text button:** gold-deep text, no fill, for "See all", "Why?", "Edit".
@@ -68,6 +70,9 @@ Weights always show three decimals, then the unit after a narrow no-break space 
 - **Disclosure:** "Why?" or "Details" as a text button that opens the explanation in place.
 - **Owner shell (web):** on wide screens a full-height sticky sidebar on surface-2: the Otto mark and the workshop's name at the top; Today, Lots, People, Otto AI; then a "Records" group (Hallmarking, Papers, Complaints); at the foot the sample marker (only in the sample workshop), the bench tablet and the signed-in person (name, then role; the role is never said twice). On phones and tablets, a top bar with the workshop and "?", and a light tab bar at the bottom: Today, Lots, People, Otto AI and More (the records, the bench tablet, the person).
 - **Android bottom bar:** Today, Lots, Needs you, People. A tab tap pops back to Today, the root once signed in, so Back and tab taps stay true.
+- **Link bar (web, pages opened from a link):** the Otto mark on the left, the "?" and the language on the right, and under them one full-width line with a lock: the secure-link sentence. Used on the confirm, money, guardian, notice and account pages (`LinkBar`).
+- **Waiting for OK:** metal weighed but not yet OK'd by the other side is not in the ledger, so it never counts in a balance; it is shown as a note beside the balance ("35.000 g waits for OK") on the owner's side, and as "Waiting for you" with a "Check this weight" button at the top of the karigar's account.
+- **Selection and focus:** selected text on a pale gold (`#EAD9AD`), focus a 2 px gold ring; on the landing's bar the ring takes the bar's ink so it shows over the gold chapter.
 - **Sample marker:** made-up data is marked with a gold dot and the word "Sample", never "simulated", "fixtures" or "placeholder".
 - **Form fields:** a 14px ink-2 label over a filled surface-2 field, 48px tall; buttons beside a field are 48px too, so a row of field and buttons lines up. No white fields inside grey panels.
 - **Empty state:** one sentence of what will appear here, and the action that makes it appear.
@@ -79,11 +84,13 @@ Weights always show three decimals, then the unit after a narrow no-break space 
 | Board (owner) | How much gold is out, and what needs me? | Pure gold out, with a bar split by karigar in gold tones | Needs you (up to 3, each with its action), then karigars as list rows |
 | Lot | Where is this gold and is it on time? | Issued and returned weights, and the status | The steps as a simple vertical sequence with photos; the chain check as one line ("The workshop's record checks out: 214 entries, 9 of them for this lot"); the event list behind "Details" |
 | Otto AI | What do I need to approve? | The next draft, its title and its effect | Approve (primary), Edit, Reject; reason behind "Why?" |
-| Karigar account (phone) | How much do I hold? | Gold held, in a gold-wash card | Waiting for you (if any), open lots, recent entries, settlements |
-| Confirm (phone) | Is this weight right? | The weight, and the photo | OK (primary) and Problem (secondary), full width |
+| Karigar account (phone) | How much do I hold? | Gold held, in a gold-wash card | Waiting for you (weights to check, each with its button, then settlements), open lots, recent entries, settlements |
+| Confirm (phone) | Is this weight right? | The weight, and the photo | OK (primary) and Problem (secondary), full width. On a short phone (under 740 px tall) the photo sits beside the weight, so both buttons are on the first screen of a 360 by 640 phone |
 | Bench (tablet) | Who am I, and what is waiting for me? | Name tiles, then a PIN pad | The weighings waiting, each with OK |
 | Record (lender) | Can I trust this karigar? | Gold handled and on-time share | Wastage against terms, disputes, consent end date |
 | Landing | What is Otto? | A named karigar in one moment, and the live confirm page beside it | Proof (the held-out reply test), the four steps as stops, five languages, what each side gets, the honest limits, one action: the sample workshop |
+
+**Landing hero.** One scene. From 1024 px: the words on the left (two-line headline, one sentence, the sample button, a quiet proof line), centred on the scene; the scene on the right starts at the bar's lower edge, so the workshop's hands in the hero painting reach in from above, and the live confirm card stands on the bench in front of the scale, overlapping the painting's foot by 13% of its width. The painting's width comes from the screen's height (420 to 620 px), so OK and Problem stay on the first screen at 1440 by 900 and 1280 by 800. Phones and tablets: the words, the caption, the card, then the painting tucked under the card's foot (its top edge, a cut through a sleeve, sits behind the card). The sample buttons post straight into the sample.
 
 ## Illustrations
 
@@ -91,7 +98,7 @@ Ten painted pieces in one series: gouache and gold leaf, one gold hue and ink br
 
 **When to use art**
 - Empty: a list or section with nothing in it yet. The piece sits above the one sentence and its action.
-- Done: the moment a weighing locks (the confirm page after OK, the Weigh result once the other side says OK).
+- Done: the moment a weighing locks (the confirm page after OK, the Weigh result once the other side says OK, the sample workshop after Reply OK).
 - All clear: nothing needs you.
 - Sign-in: one piece to open on.
 - Errors and missing pages: the bead.
@@ -110,7 +117,7 @@ Ten painted pieces in one series: gouache and gold leaf, one gold hue and ink br
 | spot | 80 px | 96 px | 72 dp | beside one line: an all-clear row, the evidence card, the lender record |
 | empty | 168 px | 208 px | 160 dp | empty states, the confirm page after OK, the Weigh result once locked |
 | moment | 224 px | 288 px | 220 dp | not found, errors |
-| hero | full width | two of six masthead columns (from 1024 px) | 82% of the width, up to 300 dp | landing hero, Android sign-in |
+| hero | full width, up to 520 px, under the live card | the right half from 1024 px, 420 to 620 px wide by the screen's height | 82% of the width, up to 300 dp | landing hero, Android sign-in |
 
 The web sign-in bench is 128 px on phones and 200 px from 640 px.
 

@@ -147,6 +147,10 @@
       background-color 300ms ease,
       color 300ms ease;
   }
+  /* Over the gold chapter a gold ring would vanish: the bar's focus ring takes the bar's ink. */
+  .lp-bar :focus-visible {
+    outline-color: var(--bar-ink, var(--gold));
+  }
   .lp-bar a:not(.lp-btn):hover {
     text-decoration: underline;
     text-underline-offset: 4px;
@@ -163,6 +167,77 @@
       transform 120ms ease;
   }
 
+  /*
+    The hero. Phones: the words, then the page Manoj opens, with the painting tucked under its foot.
+    From 1024 px: the words on the left, centred on the scene; the scene on the right starts at the
+    bar's edge, so the workshop's hands reach in from above, and the card stands on the bench in front of
+    the scale. The painting is sized from the screen's height, so the card's buttons stay on the first
+    screen at 1440 by 900 and 1280 by 800.
+  */
+  .lp-hero {
+    padding-top: 96px;
+  }
+  .lp-hero-scene {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .lp-hero-caption {
+    order: 1;
+    margin-bottom: 12px;
+    text-align: center;
+  }
+  .lp-hero-card {
+    order: 2;
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 440px;
+  }
+  .lp-hero-scene .otto-art.lp-hero-art {
+    order: 3;
+    width: min(100%, 520px);
+    /* The painting's top edge is a cut through a sleeve: it sits under the card's foot instead. */
+    margin-top: calc(min(100%, 520px) * -0.1);
+  }
+  .lp-proof-link {
+    text-underline-offset: 4px;
+  }
+  .lp-proof-link:hover {
+    text-decoration: underline;
+  }
+  @media (min-width: 1024px) {
+    .lp-hero {
+      padding-top: 64px;
+      padding-bottom: clamp(48px, 6vw, 88px);
+    }
+    .lp-hero-copy {
+      align-self: center;
+      padding-block: 32px;
+    }
+    .lp-hero-scene {
+      --art-w: clamp(420px, calc((100svh - 560px) * 1.875), 100%);
+      align-self: start;
+      align-items: stretch;
+    }
+    .lp-hero-scene .otto-art.lp-hero-art {
+      order: 1;
+      width: var(--art-w);
+      margin-top: 0;
+    }
+    .lp-hero-card {
+      order: 2;
+      width: 420px;
+      margin-top: calc(var(--art-w) * -0.13);
+      margin-left: auto;
+    }
+    .lp-hero-caption {
+      order: 3;
+      width: 420px;
+      margin: 12px 0 0 auto;
+    }
+  }
+
   /* The live confirm card: a real piece of the product, at true size. */
   .lp-card {
     border-radius: 24px;
@@ -176,22 +251,42 @@
   }
 
   /* How it works: four stops. Radios drive it, so it works without script and with the arrow keys. */
-  .lp-stages .lp-stage,
-  .lp-stages .lp-clause {
+  .lp-stages .lp-stage {
     display: none;
   }
-  .lp-stages:has(#stage-1:checked) [data-stage="1"],
-  .lp-stages:has(#stage-2:checked) [data-stage="2"],
-  .lp-stages:has(#stage-3:checked) [data-stage="3"],
-  .lp-stages:has(#stage-4:checked) [data-stage="4"] {
+  /* Every step's words share one cell, so the block is as tall as the longest and nothing below it jumps. */
+  .lp-clauses {
+    display: grid;
+  }
+  .lp-stages .lp-clause {
+    grid-area: 1 / 1;
+    visibility: hidden;
+  }
+  .lp-stages:has(#stage-1:checked) .lp-stage[data-stage="1"],
+  .lp-stages:has(#stage-2:checked) .lp-stage[data-stage="2"],
+  .lp-stages:has(#stage-3:checked) .lp-stage[data-stage="3"],
+  .lp-stages:has(#stage-4:checked) .lp-stage[data-stage="4"] {
     display: block;
+    animation: lp-swap 220ms ease both;
+  }
+  .lp-stages:has(#stage-1:checked) .lp-clause[data-stage="1"],
+  .lp-stages:has(#stage-2:checked) .lp-clause[data-stage="2"],
+  .lp-stages:has(#stage-3:checked) .lp-clause[data-stage="3"],
+  .lp-stages:has(#stage-4:checked) .lp-clause[data-stage="4"] {
+    visibility: visible;
     animation: lp-swap 220ms ease both;
   }
   /* Browsers without :has() show every stage, in order. */
   @supports not selector(:has(*)) {
-    .lp-stages .lp-stage,
-    .lp-stages .lp-clause {
+    .lp-stages .lp-stage {
       display: block;
+    }
+    .lp-clauses {
+      display: block;
+    }
+    .lp-stages .lp-clause {
+      visibility: visible;
+      margin-bottom: 16px;
     }
   }
   .lp-stop {

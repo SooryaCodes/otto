@@ -10,6 +10,18 @@ export const localeNames: Record<Locale, string> = {
   en: "English",
 };
 
+/**
+ * Each language named in English, for the owner's pages: an owner in Kerala may not read Tamil or Bengali
+ * script, and one name in each script cost a font download of its own (about 90 KB each) on Today.
+ */
+export const localeEnglishNames: Record<Locale, string> = {
+  ml: "Malayalam",
+  bn: "Bengali",
+  hi: "Hindi",
+  ta: "Tamil",
+  en: "English",
+};
+
 /** Order shown in the switcher, as in WEB-SPEC.md. */
 export const switcherOrder: Locale[] = ["ml", "bn", "hi", "ta", "en"];
 

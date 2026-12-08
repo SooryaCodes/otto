@@ -170,6 +170,20 @@ describe('weighing flow (e2e)', () => {
     expect(res.body.entries.every((e: { status: string }) => e.status !== 'blocked')).toBe(true);
     await http.get('/v1/account?t=not-a-token').expect(401);
   });
+
+  it('puts an answer link on each weight in his account that still waits for his OK', async () => {
+    const waiting = await weigh({ lotId, direction: 'issue', phoneReading: '3.210', clientId: 'e2e-account-link' }).expect(201);
+    const token = app.get(LinksService).sign({ kind: 'account', partyId: 'pty_demo_ravi', workshopId: 'ws_demo' });
+    const res = await http.get(`/v1/account?t=${token}`).expect(200);
+    type Entry = { id: string; status: string; confirmUrl: string | null };
+    const entry = (res.body.entries as Entry[]).find((e) => e.id === waiting.body.id);
+    expect(entry?.status).toBe('pending');
+    expect(entry?.confirmUrl).toMatch(/\/c\/[^/?]+$/);
+    expect((res.body.entries as Entry[]).filter((e) => e.status !== 'pending').every((e) => e.confirmUrl === null)).toBe(true);
+    // The link opens that same weight, for him.
+    const view = await http.get(`/v1/confirm/${entry!.confirmUrl!.split('/c/')[1]}`).expect(200);
+    expect(view.body.weighing.id).toBe(waiting.body.id);
+  });
 });
 
 describe('disputes and records (e2e)', () => {

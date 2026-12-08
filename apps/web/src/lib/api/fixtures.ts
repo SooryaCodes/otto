@@ -813,8 +813,15 @@ function entriesFor(s: Store, partyId: string): AccountEntry[] {
         stones: w.stones,
         gross: w.gross,
         net: w.net,
+        confirmUrl: w.status === "pending" ? confirmPathFor(s, w.id) : null,
       };
     });
+}
+
+/** The sample's confirm link for a weighing, as the running API signs one for each weight waiting for his OK. */
+function confirmPathFor(s: Store, weighingId: string): string | null {
+  const token = Object.entries(s.confirmTokens).find(([, id]) => id === weighingId)?.[0];
+  return token ? `/c/${token}` : null;
 }
 
 const RISK_ORDER: Risk[] = ["on_track", "watch", "late"];
@@ -1191,12 +1198,14 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
         delivered += 1;
         if (!l.dueDate || first <= l.dueDate) onTime += 1;
       }
-      const returned = new Set(locked.filter((w) => w.direction === "return" && w.grossMg > 0).map((w) => w.lotId));
-      const loss = lotLoss(locked.filter((w) => returned.has(w.lotId)));
+      // As the running API does: wastage is judged only on closed lots, where the loss is final. A lot with
+      // only part of the work back (Biswajit's chain without the pendant) would otherwise read as 38% lost.
+      const closed = new Set(lots.filter((l) => l.status === "closed").map((l) => l.id));
+      const loss = lotLoss(locked.filter((w) => closed.has(w.lotId)));
       const disputed = entriesFor(s, rec.partyId).filter((e) => e.status === "disputed").length;
       const view: RecordView = {
         party: { name: p.name, type: p.type },
-        goldHandled: formatWeight(locked.filter((w) => w.direction === "issue").reduce((sum, w) => sum + w.grossMg, 0)),
+        goldHandled: formatWeight(locked.filter((w) => w.direction === "issue" && (w.metal ?? "gold") === "gold").reduce((sum, w) => sum + w.grossMg, 0)),
         lotsDelivered: delivered,
         onTimePercent: delivered ? Math.round((onTime * 100) / delivered) : null,
         wastage: loss.issuedMg ? { lossBp: loss.lossBp, agreedBp: p.terms.wastageBp } : null,

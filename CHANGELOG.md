@@ -5,6 +5,11 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 ## [Unreleased]
 
 ### Added
+- Web: a karigar's account lists each weight waiting for his OK under "Waiting for you", right under his gold, with "Check this weight" to its confirm page. `GET /account` signs a confirm link (`confirmUrl`, 7 days) on every pending entry.
+- Web: Today notes gold given but not yet OK'd on the karigar's row ("35.000 g waits for OK"), and Lots shows the waiting weight with "Waits for OK", so gold out of the ledger is never out of sight.
+- Web: the sample workshop says what a reply did ("Shafeeq said OK. 35.000 g is locked, signed by both sides") with the handover painting and a link to the lot.
+- Web: the bench tablet's name tiles say how much waits for each person, in five languages.
+- `docs/engineering/PRODUCT-AUDIT.md`: seven journeys timed before and after, and the findings by importance.
 - Android: the privacy notice shown in person. Adding someone has "Show the notice", in their language from `GET /notice?lang=`, then "I showed this notice", which sends `noticeShown`. A person whose notice is still needed has the same card on their page, which records it with `POST /parties/:id/notice`. The sample shows the domain's own text, with the same SHA-256 in all five languages.
 - Android: a complaint that came as a voice note plays in the answer sheet in Needs you (play and pause, a gold bar, the time; the platform's MediaPlayer, no new library), with what Otto heard under it. The sample has one from Manoj.
 - Touch on every weighing, with a photo of the testing slip. Fine gold is worked out from each weighing's own touch, rounded once to the nearest milligram.
@@ -63,6 +68,11 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 - Docs: `OTTO-AI.md` (how the agent works, its limits, Lyzr set-up), `WHATSAPP.md` (template, webhook).
 
 ### Changed
+- Web landing: the hero is one scene at every width. From 1024 px the words sit on the left and the scene on the right starts at the bar's edge, the hands reaching in, the live card standing on the bench in front of the scale, sized so OK stays on the first screen at 1440 by 900 and 1280 by 800; on phones the card comes first with the painting under it. A proof line under the buttons links to the reply test. How it works puts its stops under the heading. The sample buttons open the sample in one tap.
+- Web: pages opened from a link share one bar (the Otto mark, help, language) with the secure-link line on its own line; bilingual buttons put the English under his language in small type instead of breaking mid-phrase.
+- Web: on a short phone (360 by 640) the confirm page sets the photo beside the weight, so OK and Problem are on the first screen.
+- Web: placeholders use a new `ink-hint` (4.6:1); selected text takes a pale gold; a lot's Given and Back sit side by side on phones.
+- Web: Anek loads as one static 600 weight and owner pages name languages in English: the landing's fonts drop from 969 KB to 450 KB, the confirm page's from 226 KB to 161 KB and Today's from 450 KB to 65 KB.
 - Web: the share image matches the landing: "Manoj, 9 PM, Thrissur. 124.300 g on his bench." in Anek, one line saying what Otto is, and the hero painting on the page ground. Static cuts of Anek and Geist and a PNG of the painting sit in `apps/web/assets/og`.
 - The lot's chain line on the web and Android says what each number counts: "The workshop's record checks out: 214 entries, 9 of them for this lot", in all five languages. It said "All N steps verified".
 - Gold and silver are separate accounts on balances, the board, the karigar's account, settlements and receipts. They never add into each other.
@@ -93,6 +103,10 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 - `@nestjs/observe` and `@nestjs/mau`, which `nest new` adds by default (no telemetry to outside services).
 
 ### Fixed
+- Web: the Kerala stock record no longer shows minus grams for held and in hand before an opening stock is entered.
+- Web: the sample lender record judged wastage on half-finished lots (38.4% against 4.5% for Biswajit); it now uses finished lots only and gold only, as the API does.
+- Web: the landing no longer promises "Give gold to a karigar" in the sample, which the web cannot do.
+- Web: status dots on a lot's weighings carry their word on phones; Needs you, People notes and hallmarking centre names are no longer cut; landing footer links are 44 px.
 - Web: a narrow no-break space (U+202F) before every weight's unit, as on Android, so the "g" never wraps onto a line alone. `Grams` and the bench used a thin space, and weights in sentences a plain one.
 - Android: a 400 `GUARDIAN_NEEDED` from adding a person shows each of `details.problems` under its field, in the user's language, instead of the API's English message at the foot of the form.
 - "Not right" in Bengali (ঠিক নেই, thik nei) was read as OK and could have locked a weighing. An OK word with a negation beside it now counts as a problem, and a colon or semicolon after a word no longer hides it from the classifier.

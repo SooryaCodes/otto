@@ -90,7 +90,7 @@ export async function LotPapers({ lot, sp }: { lot: LotDetail; sp: Sp }) {
             </div>
             <label className={field}>
               <span>{t("huid.lines")}</span>
-              <textarea name="lines" rows={4} required placeholder={t("huid.linesPlaceholder")} className="num w-full rounded-[14px] bg-surface-2 p-4 text-base text-ink placeholder:text-ink-3" />
+              <textarea name="lines" rows={4} required placeholder={t("huid.linesPlaceholder")} className="num w-full rounded-[14px] bg-surface-2 p-4 text-base text-ink placeholder:text-ink-hint" />
             </label>
             <Button type="submit">{t("huid.save")}</Button>
           </form>

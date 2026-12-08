@@ -1,13 +1,14 @@
-import { Download, Lock, ShieldCheck } from "lucide-react";
+import { Download, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { headers } from "next/headers";
 import { addAwayDays, confirmAwayDays, decideSettlement, setVoiceReceipts, shareRecord, stopSharing, takeOffAwayDays } from "@/app/actions";
+import { LinkBar } from "@/components/otto/link-bar";
 import { ComplaintsPart, GuardianCard, NoticeFirst, WhatsAppPart, accountErrorText, noticeHref } from "@/components/otto/account-trust";
 import { Art } from "@/components/otto/art";
 import { HelpButton } from "@/components/otto/help-button";
 import { helpCopy } from "@/i18n/help";
-import { Dual, dualInline } from "@/components/otto/dual";
+import { Dual, dualInline, DualLabel } from "@/components/otto/dual";
 import { EmptyState } from "@/components/otto/empty-state";
 import { Grams } from "@/components/otto/grams";
 import { LangSwitcher } from "@/components/otto/lang-switcher";
@@ -56,6 +57,8 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
   const account = res.data;
   const openLots = account.lots.filter((l) => l.status === "open");
   const waiting = account.settlements.filter((s) => s.status === "pending");
+  // Weights still waiting for his OK, each with its own answer link: the first thing he can act on.
+  const toAnswer = account.entries.filter((e) => e.status === "pending" && e.confirmUrl);
   const settled = account.settlements.filter((s) => s.status !== "pending");
   // Nothing waits for his OK: no settlement, no weighing and no money.
   const allClear = waiting.length === 0 && !account.entries.some((e) => e.status === "pending") && !account.money?.some((e) => e.status === "pending");
@@ -78,15 +81,10 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
 
   return (
     <main lang={locale} className="mx-auto w-full max-w-md px-5 pb-16">
-      <div className="flex min-h-16 items-center justify-between gap-3 py-2">
-        <p className="flex min-w-0 items-center gap-1.5 text-[13px] leading-snug text-ink-2">
-          <Lock className="size-3.5 shrink-0" aria-hidden /> <span>{c("secureLink")}</span>
-        </p>
-        <div className="flex shrink-0 items-center gap-2">
-          <HelpButton copy={help} lang={locale} />
-          <LangSwitcher current={locale} path="/a" query={{ t: token }} />
-        </div>
-      </div>
+      <LinkBar secure={c("secureLink")}>
+        <HelpButton copy={help} lang={locale} />
+        <LangSwitcher current={locale} path="/a" query={{ t: token }} />
+      </LinkBar>
 
       <header className="mt-4">
         <h1 className="title">{account.party.name}</h1>
@@ -106,7 +104,6 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
         <p className="figure mt-4">
           <Grams value={account.balance.heldFine} />
         </p>
-        <p className="mt-2 text-sm text-ink-2">{c("pureGold")}</p>
         <dl className="mt-6 grid grid-cols-2 gap-4">
           {/* Label on top, figure at the foot: the two figures share one baseline however long the labels run. */}
           <div className="flex flex-col justify-between gap-1">
@@ -150,9 +147,12 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
 
       {errorCode ? <p className="mt-4 rounded-[14px] bg-bad/10 p-4 text-bad">{accountErrorText(errorCode, tr)}</p> : null}
 
-      {waiting.length > 0 ? (
+      {waiting.length > 0 || toAnswer.length > 0 ? (
         <Section id="waiting" title={t("settlementStatus.pending")}>
           <ul className="space-y-4">
+            {toAnswer.map((e) => (
+              <ToAnswer key={e.id} e={e} locale={locale} c={c} check={tr.confirm("title")} checkEn={locale === "en" ? null : tr.en.confirm("title")} />
+            ))}
             {waiting.map((s) => (
               <SettlementCard key={s.id} s={s} token={token} locale={locale} t={t} tEn={tEn} m={m} />
             ))}
@@ -304,7 +304,7 @@ function MyRecord({
 
       <details className="group mt-3 rounded-[20px] bg-surface">
         <summary className="flex min-h-14 cursor-pointer items-center justify-center rounded-[20px] px-5 text-center text-lg font-semibold text-gold-deep hover:bg-surface-2">
-          {dualInline(t("record.share"), gloss("record.share"))}
+          <DualLabel main={t("record.share")} english={gloss("record.share")} />
         </summary>
         <form action={share} className="space-y-4 px-5 pb-5">
           <input type="hidden" name="lang" value={locale} />
@@ -317,7 +317,7 @@ function MyRecord({
               maxLength={120}
               autoComplete="off"
               placeholder={t("record.viewerPlaceholder")}
-              className="mt-1.5 h-13 w-full rounded-[14px] bg-surface-2 px-4 text-base placeholder:text-ink-3"
+              className="mt-1.5 h-13 w-full rounded-[14px] bg-surface-2 px-4 text-base placeholder:text-ink-hint"
             />
           </label>
           <fieldset>
@@ -433,12 +433,12 @@ function AwayDays({
                   <form action={confirmAwayDays.bind(null, token, a.id)}>
                     <input type="hidden" name="lang" value={locale} />
                     <button className="min-h-14 w-full rounded-full bg-ink px-5 py-3 text-lg font-semibold text-ground active:translate-y-px">
-                      {dualInline(t("away.confirm"), gloss("away.confirm"))}
+                      <DualLabel main={t("away.confirm")} english={gloss("away.confirm")} />
                     </button>
                   </form>
                   <form action={takeOffAwayDays.bind(null, token, a.id)}>
                     <input type="hidden" name="lang" value={locale} />
-                    <button className="min-h-12 w-full rounded-full bg-surface-2 px-5 font-semibold hover:bg-surface-3">{dualInline(t("away.notRight"), gloss("away.notRight"))}</button>
+                    <button className="min-h-12 w-full rounded-full bg-surface-2 px-5 font-semibold hover:bg-surface-3"><DualLabel main={t("away.notRight")} english={gloss("away.notRight")} /></button>
                   </form>
                 </div>
               ) : (
@@ -454,7 +454,7 @@ function AwayDays({
 
       <details className="group mt-3 rounded-[20px] bg-surface">
         <summary className="flex min-h-14 cursor-pointer items-center justify-center rounded-[20px] px-5 text-center text-lg font-semibold text-gold-deep hover:bg-surface-2">
-          {dualInline(t("away.add"), gloss("away.add"))}
+          <DualLabel main={t("away.add")} english={gloss("away.add")} />
         </summary>
         <form action={addAwayDays.bind(null, token)} className="space-y-4 px-5 pb-5">
           <input type="hidden" name="lang" value={locale} />
@@ -512,6 +512,32 @@ function Section({ id, title, children }: { id: string; title: string; children:
       </h2>
       {children}
     </section>
+  );
+}
+
+/** One weight waiting for his OK, at the top of his account, with the button that opens it to answer. */
+function ToAnswer({ e, locale, c, check, checkEn }: { e: AccountEntry; locale: Locale; c: C; check: string; checkEn: string | null }) {
+  return (
+    <li className="rounded-[20px] bg-surface p-5">
+      <div className="flex items-center gap-4">
+        <ScalePhoto src={e.photoUrl} alt="" className="size-16 shrink-0" />
+        <div className="min-w-0">
+          <p className="text-2xl font-semibold">
+            <Grams value={e.weight} empty={c("notRead")} />
+          </p>
+          <p className="text-sm text-ink-2">
+            {c(`direction.${e.direction}`)} · {formatDay(e.createdAt.slice(0, 10), locale)}
+          </p>
+          <p className="truncate text-sm text-ink-2">{e.lot.item}</p>
+        </div>
+      </div>
+      <a
+        href={e.confirmUrl!}
+        className="mt-4 flex min-h-14 w-full items-center justify-center rounded-full bg-ink px-5 py-3 text-lg leading-snug font-semibold text-ground active:translate-y-px"
+      >
+        <DualLabel main={check} english={checkEn} />
+      </a>
+    </li>
   );
 }
 
@@ -592,12 +618,12 @@ function SettlementCard({ s, token, locale, t, tEn, m }: { s: Settlement; token:
             <input type="hidden" name="decision" value="approve" />
             <input type="hidden" name="lang" value={locale} />
             <button className="min-h-14 w-full rounded-full bg-ink px-5 py-3 text-lg leading-snug font-semibold text-ground active:translate-y-px">
-              {dualInline(t("approve"), en("approve"))}
+              <DualLabel main={t("approve")} english={en("approve")} />
             </button>
           </form>
           <details className="group">
             <summary className="flex min-h-12 items-center justify-center rounded-full px-5 py-2 text-center leading-snug font-semibold text-gold-deep hover:bg-surface-2">
-              {dualInline(t("question"), en("question"))}
+              <DualLabel main={t("question")} english={en("question")} />
             </summary>
             <form action={action} className="mt-3 space-y-3">
               <input type="hidden" name="decision" value="question" />
@@ -606,7 +632,7 @@ function SettlementCard({ s, token, locale, t, tEn, m }: { s: Settlement; token:
                 name="note"
                 rows={3}
                 placeholder={t("questionPlaceholder")}
-                className="w-full resize-none rounded-[14px] bg-surface-2 p-4 text-base placeholder:text-ink-3"
+                className="w-full resize-none rounded-[14px] bg-surface-2 p-4 text-base placeholder:text-ink-hint"
               />
               <button className="h-13 w-full rounded-full bg-surface-2 font-semibold hover:bg-surface-3">{t("send")}</button>
             </form>
