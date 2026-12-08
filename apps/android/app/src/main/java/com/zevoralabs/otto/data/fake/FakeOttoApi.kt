@@ -110,6 +110,8 @@ class FakeOttoApi(
     private val latencyMs: Long = 350,
     private val confirmAfterMs: Long = 8_000,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Where the sample voice note is written. Not the cache: Android clears that when storage runs low. */
+    private val voiceDir: File = photoDir,
 ) : OttoApi {
     private val mutex = Mutex()
     private val ist = ZoneOffset.ofHoursMinutes(5, 30)
@@ -467,7 +469,11 @@ class FakeOttoApi(
         parties[index].copy(notice = NoticeState(FakeNotice.VERSION, nowIso(), FakeNotice.VERSION)).also { parties[index] = it }
     }
 
-    override suspend fun grievances(status: String?): List<OwnerGrievance> = io { grievances.list(status) }
+    override suspend fun grievances(status: String?): List<OwnerGrievance> = io {
+        // Write the sample voice note again if anything removed it.
+        FakeVoiceNote.file(voiceDir)
+        grievances.list(status)
+    }
 
     override suspend fun answerGrievance(id: String, answer: String): OwnerGrievance = io { grievances.answer(id, answer) }
 
@@ -898,7 +904,8 @@ class FakeOttoApi(
             "The chain is ready to deliver. Amounts come from the API's paper rules, not from a model.",
             3, ActionSource.RULE,
         )
-        // Complaints: one open from Biswajit by WhatsApp 10 days ago, one from Ravi already answered.
+        // Complaints: one open from Biswajit by WhatsApp 10 days ago, one from Ravi already answered, and one
+        // open from Manoj by voice 3 days ago.
         grievances.add(
             "g-1", GrievanceParty("p-biswajit", "Biswajit", "bn"),
             "The weight on my receipt for lot 16 is not what I saw on the scale. Please check the photo.",
@@ -910,6 +917,14 @@ class FakeOttoApi(
             GrievanceVia.LINK, today.minusDays(20).atTime(9, 5).atOffset(ist), lotId = "l-9",
         )
         grievances.answer("g-2", "Sent it again on WhatsApp. Sorry for the delay.", today.minusDays(18).atTime(10, 30).atOffset(ist))
+        // A voice complaint from Manoj, with what the speech model heard in his language. The audio is a
+        // generated tone (FakeVoiceNote), not a recording of anyone.
+        grievances.add(
+            "g-3", GrievanceParty("p-manoj", "Manoj", "hi"),
+            "शिकायत: लॉट 11 की पायल का वज़न मेरी पर्ची से मेल नहीं खाता। फ़ोटो फिर से भेजो।",
+            GrievanceVia.VOICE, today.minusDays(3).atTime(20, 40).atOffset(ist), lotId = "l-11",
+            audioUrl = FakeVoiceNote.uri(voiceDir),
+        )
 
         seedPlanner()
         draft(

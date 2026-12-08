@@ -66,7 +66,8 @@ class FakeTrustTest {
     fun `answering the open complaint stops its clock and takes it off the open list`() = runTest {
         val api = fake()
         val open = api.grievances(GrievanceState.OPEN)
-        val biswajit = open.single()
+        assertEquals(2, open.size)
+        val biswajit = open.single { it.via == GrievanceVia.WHATSAPP }
         assertEquals("Biswajit", biswajit.party!!.name)
         assertEquals(GrievanceVia.WHATSAPP, biswajit.via)
         assertEquals(80, biswajit.daysLeft)
@@ -80,14 +81,14 @@ class FakeTrustTest {
         assertEquals("Checked the photo with you. The weight was right.", answered.answer)
         assertNotNull(answered.answeredAt)
         assertFalse(answered.answeredLate)
-        assertTrue(api.grievances(GrievanceState.OPEN).isEmpty())
+        assertEquals(listOf("Manoj"), api.grievances(GrievanceState.OPEN).map { it.party!!.name })
         assertEquals(2, api.grievances(GrievanceState.ANSWERED).size)
     }
 
     @Test
     fun `an answer must be 2 to 1000 characters and only one is taken`() = runTest {
         val api = fake()
-        val id = api.grievances(GrievanceState.OPEN).single().id
+        val id = api.grievances(GrievanceState.OPEN).first().id
         expectError(400) { api.answerGrievance(id, " x ") }
         expectError(400) { api.answerGrievance(id, "a".repeat(1001)) }
         api.answerGrievance(id, "OK")
@@ -214,6 +215,18 @@ class FakeTrustTest {
             assertEquals(listOf(GuardianProblem.NAME_NEEDED, GuardianProblem.SAME_NUMBER), refusal.problems)
             assertFalse(refusal.unknown)
         }
+    }
+
+    @Test
+    fun `Manoj's voice complaint has a playable sample and what was heard`() = runTest {
+        val voice = fake().grievances(GrievanceState.OPEN).single { it.via == GrievanceVia.VOICE }
+        assertEquals("Manoj", voice.party!!.name)
+        assertTrue(voice.text.isNotBlank())
+        val file = java.io.File(java.net.URI(voice.audioUrl!!))
+        assertTrue(file.exists())
+        val head = file.readBytes().copyOfRange(0, 12).toString(Charsets.US_ASCII)
+        assertEquals("RIFF", head.substring(0, 4))
+        assertEquals("WAVE", head.substring(8, 12))
     }
 
     private suspend fun expectError(status: Int, block: suspend () -> Unit) {

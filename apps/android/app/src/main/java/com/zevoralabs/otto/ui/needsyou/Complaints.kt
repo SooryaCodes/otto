@@ -45,6 +45,7 @@ import com.zevoralabs.otto.ui.components.ScreenPadding
 import com.zevoralabs.otto.ui.components.StatusDot
 import com.zevoralabs.otto.ui.components.TextAction
 import com.zevoralabs.otto.ui.components.UiText
+import com.zevoralabs.otto.ui.components.VoiceNotePlayer
 import com.zevoralabs.otto.ui.components.load
 import com.zevoralabs.otto.ui.format.Dates
 import com.zevoralabs.otto.ui.theme.OttoColors
@@ -223,7 +224,19 @@ fun AnswerSheet(vm: ComplaintsViewModel) {
         ) {
             Text(stringResource(R.string.complaint_answer_title, grievance.party?.name.orEmpty()), style = OttoType.Title)
             Spacer(Modifier.height(12.dp))
-            TheirWords(grievance.text)
+            val audio = grievance.audioUrl
+            if (audio.isNullOrBlank()) {
+                TheirWords(grievance.text)
+            } else {
+                // Their voice first; what the speech model heard under it, which may be wrong.
+                VoiceNotePlayer(audio)
+                if (grievance.text.isNotBlank()) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(stringResource(R.string.voice_heard), style = OttoType.Note)
+                    Spacer(Modifier.height(6.dp))
+                    TheirWords(grievance.text)
+                }
+            }
             Spacer(Modifier.height(16.dp))
             OttoField(
                 vm.draft, { vm.draft = it }, stringResource(R.string.complaint_answer_label),

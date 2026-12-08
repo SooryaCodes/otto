@@ -458,7 +458,7 @@
     <string name="hallmark_weight_back">वापस आया वज़न (g)</string>
     <string name="hallmark_grams_sent">%1$s g भेजा</string>
     <string name="hallmark_grams_back">%1$s g वापस, सेंटर ने %2$s g रखा</string>
-    <!-- The privacy notice shown in person, and guardian errors from the API. -->
+    <!-- The privacy notice shown in person, guardian errors from the API, and voice complaints. -->
     <string name="notice_title">गोपनीयता सूचना</string>
     <string name="notice_add_note">पहले OK से पहले इसे पढ़ना ज़रूरी है। अभी उनकी भाषा में दिखाएँ, या वे अपने लिंक पर पढ़ेंगे।</string>
     <string name="notice_show">सूचना दिखाएँ</string>
@@ -470,4 +470,8 @@
     <string name="notice_needed_note">%1$s ने इसे अभी तक नहीं पढ़ा है, इसलिए वे कुछ भी पक्का नहीं कर सकते। इसे यहाँ उनकी भाषा में दिखाएँ।</string>
     <string name="notice_recorded">आज आमने-सामने दिखाना दर्ज हुआ।</string>
     <string name="guardian_needed">18 से कम उम्र वाले के लिए अपने WhatsApp नंबर वाला अभिभावक चाहिए।</string>
+    <string name="voice_play">वॉइस नोट चलाएँ</string>
+    <string name="voice_pause">वॉइस नोट रोकें</string>
+    <string name="voice_heard">Otto ने जो सुना</string>
+    <string name="voice_failed">वॉइस नोट नहीं चल सका।</string>
 </resources>

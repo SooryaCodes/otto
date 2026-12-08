@@ -458,7 +458,7 @@
     <string name="hallmark_weight_back">തിരിച്ചുവന്ന തൂക്കം (g)</string>
     <string name="hallmark_grams_sent">%1$s g അയച്ചു</string>
     <string name="hallmark_grams_back">%1$s g തിരിച്ചുവന്നു, സെന്റർ %2$s g എടുത്തു</string>
-    <!-- The privacy notice shown in person, and guardian errors from the API. -->
+    <!-- The privacy notice shown in person, guardian errors from the API, and voice complaints. -->
     <string name="notice_title">സ്വകാര്യതാ അറിയിപ്പ്</string>
     <string name="notice_add_note">ആദ്യ OK-ക്ക് മുമ്പ് ഇത് വായിക്കണം. ഇപ്പോൾ അവരുടെ ഭാഷയിൽ കാണിക്കുക, അല്ലെങ്കിൽ അവർ ലിങ്കിൽ വായിക്കും.</string>
     <string name="notice_show">അറിയിപ്പ് കാണിക്കുക</string>
@@ -470,4 +470,8 @@
     <string name="notice_needed_note">%1$s ഇതുവരെ ഇത് വായിച്ചിട്ടില്ല, അതിനാൽ ഒന്നും ഉറപ്പിക്കാൻ കഴിയില്ല. അവരുടെ ഭാഷയിൽ ഇവിടെ കാണിക്കുക.</string>
     <string name="notice_recorded">നേരിട്ട് കാണിച്ചതായി ഇന്ന് രേഖപ്പെടുത്തി.</string>
     <string name="guardian_needed">18 വയസ്സിൽ താഴെയുള്ളയാൾക്ക് സ്വന്തം WhatsApp നമ്പറുള്ള രക്ഷിതാവ് വേണം.</string>
+    <string name="voice_play">വോയ്സ് നോട്ട് പ്ലേ ചെയ്യുക</string>
+    <string name="voice_pause">വോയ്സ് നോട്ട് നിർത്തുക</string>
+    <string name="voice_heard">Otto കേട്ടത്</string>
+    <string name="voice_failed">വോയ്സ് നോട്ട് പ്ലേ ചെയ്യാനായില്ല.</string>
 </resources>

@@ -7,10 +7,16 @@ import com.zevoralabs.otto.data.model.GrievanceParty
 import com.zevoralabs.otto.data.model.GrievanceState
 import com.zevoralabs.otto.data.model.PrivacyNoticeText
 import com.zevoralabs.otto.data.model.ShownText
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import kotlin.math.PI
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * The WhatsApp opt-in words, copied byte for byte from `optInWords` in
@@ -207,6 +213,47 @@ internal object FakeNotice {
 }
 
 /**
+ * The sample's voice note: two soft notes, 1.6 seconds, as a 16-bit mono WAV. A generated tone,
+ * not a recording of anyone (the web's sample voice is the same sound).
+ */
+internal object FakeVoiceNote {
+    private const val RATE = 8_000
+    private const val SECONDS = 1.6
+
+    fun wav(): ByteArray {
+        val samples = (RATE * SECONDS).toInt()
+        val data = samples * 2
+        val out = ByteBuffer.allocate(44 + data).order(ByteOrder.LITTLE_ENDIAN)
+        out.put("RIFF".toByteArray()).putInt(36 + data).put("WAVE".toByteArray())
+        out.put("fmt ".toByteArray()).putInt(16).putShort(1).putShort(1).putInt(RATE).putInt(RATE * 2).putShort(2).putShort(16)
+        out.put("data".toByteArray()).putInt(data)
+        val fade = RATE * 0.08
+        for (i in 0 until samples) {
+            val t = i.toDouble() / RATE
+            val hz = if (t < SECONDS / 2) 392.0 else 523.0
+            val edge = minOf(1.0, i / fade, (samples - i) / fade)
+            out.putShort((sin(2 * PI * hz * t) * 0.18 * edge * Short.MAX_VALUE).roundToInt().toShort())
+        }
+        return out.array()
+    }
+
+    private const val NAME = "sample-voice.wav"
+
+    /** Where [file] writes it, as the URL a complaint carries. */
+    fun uri(dir: File): String = File(dir, NAME).toURI().toString()
+
+    /** Written into the fake's photo folder when missing, so a player can open it like a downloaded file. Null if it cannot be written. */
+    fun file(dir: File): File? = runCatching {
+        File(dir, NAME).apply {
+            if (!exists()) {
+                parentFile?.mkdirs()
+                writeBytes(wav())
+            }
+        }
+    }.getOrNull()
+}
+
+/**
  * Complaints with the API's 90-day clock (`grievanceClock` in packages/domain/src/trust.ts),
  * worked out against today on every read so the sample stays right on any day.
  */
@@ -215,9 +262,9 @@ internal class FakeGrievances(private val today: () -> LocalDate, private val no
 
     private val rows = mutableListOf<Row>()
 
-    fun add(id: String, party: GrievanceParty, text: String, via: String, raisedAt: OffsetDateTime, lotId: String? = null) {
+    fun add(id: String, party: GrievanceParty, text: String, via: String, raisedAt: OffsetDateTime, lotId: String? = null, audioUrl: String? = null) {
         rows += Row(
-            Grievance(id = id, partyId = party.id, lotId = lotId, text = text, via = via, raisedAt = raisedAt.format(ISO), party = party),
+            Grievance(id = id, partyId = party.id, lotId = lotId, text = text, via = via, raisedAt = raisedAt.format(ISO), audioUrl = audioUrl, party = party),
             raisedAt = raisedAt,
         )
     }

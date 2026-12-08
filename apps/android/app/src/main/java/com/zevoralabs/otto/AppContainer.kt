@@ -34,11 +34,12 @@ class AppContainer(context: Context) {
     val photosDir = File(app.filesDir, "weighings").apply { mkdirs() }
 
     private val fakePhotos = File(app.cacheDir, "fake-server-photos")
+    private val fakeVoice = File(app.filesDir, "sample-voice")
     @Volatile private var fake: FakeOttoApi? = null
 
     /** The in-memory sample workshop, made on first use and dropped by [resetFake]. */
     private fun fakeApi(): FakeOttoApi = fake ?: synchronized(this) {
-        fake ?: FakeOttoApi(photoDir = fakePhotos, scenario = { settings.current.fakeScenario }).also { fake = it }
+        fake ?: FakeOttoApi(photoDir = fakePhotos, scenario = { settings.current.fakeScenario }, voiceDir = fakeVoice).also { fake = it }
     }
 
     /** Forgets the sample workshop and its photos; the next use starts from fresh sample data. */
