@@ -948,7 +948,9 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
       const events = store().chains[id];
       if (!events) throw new ApiError(404, "NOT_FOUND", "Lot not found");
       const v = verifyChain(events);
-      return { events, verify: v.ok ? { ok: true, length: v.length } : { ok: false, brokenAtSeq: v.brokenAtSeq, reason: v.reason } };
+      // The sample keeps one chain per lot; the workshop's record is all of them together, as the API's verify counts it.
+      const workshopLength = Object.values(store().chains).reduce((n, chain) => n + chain.length, 0);
+      return { events, verify: v.ok ? { ok: true, length: workshopLength } : { ok: false, brokenAtSeq: v.brokenAtSeq, reason: v.reason } };
     },
     async getLotEvidence(id) {
       const lot = await this.getLot(id);

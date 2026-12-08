@@ -13,7 +13,7 @@ Next.js app in `apps/web`. Everyone who is not the owner uses the web: karigars 
 | `/login` | owner, staff | Phone and password |
 | `/people` | owner | Everyone the workshop gives gold to: karigars by gold held, with status and owed, then shops; each opens `/people/[id]` (the gold he holds, a settlement as of today, give money, his WhatsApp number) |
 | `/board` | owner, jeweller | Totals (gold out in pure gold, open lots, at risk, owed) and one row per karigar: held, open lots, next due, risk, loss against terms, owed |
-| `/lots/[id]` | owner | Lot detail: issued, returned, scrap, loss, plan, every weighing with photo and both readings, a **Replay** timeline of events with a live hash-chain check ("All 14 steps verified"), and the evidence file download (`/lots/[id]/evidence`) |
+| `/lots/[id]` | owner | Lot detail: issued, returned, scrap, loss, plan, every weighing with photo and both readings, a **Replay** timeline of events with a live hash-chain check ("The workshop's record checks out: 214 entries, 9 of them for this lot", in the owner's language), and the evidence file download (`/lots/[id]/evidence`) |
 | `/approvals` | owner | Otto AI drafts with Approve, Edit, Reject |
 | `/a?t=` | karigar | His own account in his language (switcher: മലയാളം, বাংলা, हिन्दी, தமிழ், English): what he holds in pure gold, open lots and due dates, every entry with photo and who confirmed, settlements to approve or question, and **My record**: share it with one viewer for 1, 3 or 6 months, send the link on WhatsApp, stop a share in one tap, see earlier shares, download his data (`/a/export`) |
 | `/c/[token]` | karigar | One weighing to confirm: photo, weight, lot, due date, and two big buttons, OK and Problem (with an optional voice or text note) |

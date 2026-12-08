@@ -7,7 +7,7 @@ import type { ChainedEvent, EventPayload } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Simulated } from "./simulated";
 
-type Check = { ok: true; count: number } | { ok: false; seq: number; reason: string };
+type Check = { ok: true } | { ok: false; seq: number; reason: string };
 
 /**
  * Re-checks every step in the browser with @otto/domain's eventHash:
@@ -22,7 +22,7 @@ function checkInBrowser(events: readonly ChainedEvent[]): Check {
     const prev = events[i - 1];
     if (prev && e.seq === prev.seq + 1 && e.prevHash !== prev.hash) return { ok: false, seq: e.seq, reason: "it no longer points at the step before" };
   }
-  return { ok: true, count: events.length };
+  return { ok: true };
 }
 
 function payloadOf(e: ChainedEvent): EventPayload {
@@ -127,24 +127,42 @@ function tampered(events: readonly ChainedEvent[]): { events: ChainedEvent[]; se
   return { events: copy, seq: target.seq };
 }
 
-export function Replay({ events, server }: { events: ChainedEvent[]; server: { ok: boolean; brokenAtSeq?: number } }) {
+/**
+ * The chain check as one line. `checksOut` is that line in the owner's language, worked out on the
+ * server from the API's counts: the whole workshop chain the server verified, and this lot's share
+ * of it (the events listed under Details). It shows only while both checks pass.
+ */
+export function Replay({
+  events,
+  server,
+  checksOut,
+}: {
+  events: ChainedEvent[];
+  server: { ok: boolean; brokenAtSeq?: number };
+  checksOut: string;
+}) {
   const [open, setOpen] = useState(false);
   const [tamper, setTamper] = useState(false);
   const view = useMemo(() => (tamper ? tampered(events) : { events, seq: null }), [events, tamper]);
   const check = useMemo(() => checkInBrowser(view.events), [view.events]);
   const brokenSeq = check.ok ? null : check.seq;
+  const ok = check.ok && server.ok;
 
   return (
     <section aria-labelledby="chain" className="rounded-[20px] bg-surface p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="status" className="flex min-w-0 items-center gap-3">
-          {check.ok ? <ShieldCheck aria-hidden className="size-6 shrink-0 text-good" /> : <ShieldAlert aria-hidden className="size-6 shrink-0 text-bad" />}
-          <h2 id="chain" className={cn("text-lg font-semibold", !check.ok && "text-bad")}>
-            {check.ok ? (
-              <>All {check.count} steps verified</>
-            ) : (
+          {ok ? <ShieldCheck aria-hidden className="size-6 shrink-0 text-good" /> : <ShieldAlert aria-hidden className="size-6 shrink-0 text-bad" />}
+          <h2 id="chain" className={cn("text-lg font-semibold", !ok && "text-bad")}>
+            {ok ? (
+              checksOut
+            ) : !check.ok ? (
               <>
                 Broken at step <span className="num">{check.seq}</span>: {check.reason}
+              </>
+            ) : (
+              <>
+                Broken at step <span className="num">{server.brokenAtSeq ?? "unknown"}</span>, found by the server&apos;s check of the whole chain
               </>
             )}
           </h2>

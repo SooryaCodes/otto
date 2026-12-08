@@ -76,7 +76,7 @@ Weights always show three decimals, then the unit after a narrow no-break space 
 | Screen | The question | Biggest thing | Then |
 |---|---|---|---|
 | Board (owner) | How much gold is out, and what needs me? | Pure gold out, with a bar split by karigar in gold tones | Needs you (up to 3, each with its action), then karigars as list rows |
-| Lot | Where is this gold and is it on time? | Issued and returned weights, and the status | The steps as a simple vertical sequence with photos; the chain check as one line ("All 14 steps verified"); the event list behind "Details" |
+| Lot | Where is this gold and is it on time? | Issued and returned weights, and the status | The steps as a simple vertical sequence with photos; the chain check as one line ("The workshop's record checks out: 214 entries, 9 of them for this lot"); the event list behind "Details" |
 | Otto AI | What do I need to approve? | The next draft, its title and its effect | Approve (primary), Edit, Reject; reason behind "Why?" |
 | Karigar account (phone) | How much do I hold? | Gold held, in a gold-wash card | Waiting for you (if any), open lots, recent entries, settlements |
 | Confirm (phone) | Is this weight right? | The weight, and the photo | OK (primary) and Problem (secondary), full width |

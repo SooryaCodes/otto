@@ -2,6 +2,7 @@ import { ArrowLeft, ChevronDown, FileDown } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { ApiProblem } from "@/components/otto/api-problem";
 import { Art } from "@/components/otto/art";
 import { LotHallmarking } from "@/components/otto/hallmark-trip";
@@ -13,6 +14,7 @@ import { ScalePhoto } from "@/components/otto/scale-photo";
 import { Simulated } from "@/components/otto/simulated";
 import { Status } from "@/components/otto/status";
 import { WeighingFacts, ownerFactLabels } from "@/components/otto/weighing-facts";
+import { pickLocale } from "@/i18n/locales";
 import { ApiError, type LotDetail, type Weighing } from "@/lib/api";
 import { formatDate, formatDateTime, formatDay, gramsNumber, karat, percentFromBp } from "@/lib/format";
 import { directionLabel, kindLabel, riskLabel, riskTone, statusTone, verdictLabel, verdictTone, viaLabel, weighingStatusLabel } from "@/lib/labels";
@@ -31,6 +33,14 @@ export default async function LotPage({ params, searchParams }: PageProps<"/lots
     return <ApiProblem error={res.error} />;
   }
   const [lot, chain] = res.data;
+  // The chain line in the owner's language, as the karigar's page does with money.
+  const me = await load(() => api.me());
+  const chainWords = await getTranslations({ locale: pickLocale(me.ok ? me.data.language : null), namespace: "chain" });
+  const total = chain.verify.length;
+  const checksOut =
+    total != null
+      ? chainWords("checksOut", { total: String(total), count: total, lot: String(chain.events.length) })
+      : chainWords("checksOutPlain");
   // Messages and voice notes: their own call, so the lot still shows if it fails.
   const messages = await load(() => api.getLotMessages(id));
   // Trips load on their own, so an older API without them still shows the lot.
@@ -123,7 +133,7 @@ export default async function LotPage({ params, searchParams }: PageProps<"/lots
       {trips.ok ? <LotHallmarking lot={lot} trips={trips.data} sp={sp} /> : null}
       <LotPapers lot={lot} sp={sp} />
 
-      <Replay events={chain.events} server={chain.verify} />
+      <Replay events={chain.events} server={chain.verify} checksOut={checksOut} />
 
       {messages.ok ? <MessageMeterCard meter={messages.data.meter} /> : null}
 

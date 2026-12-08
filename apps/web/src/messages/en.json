@@ -515,6 +515,10 @@
     "bead": "A single gold bead on its own",
     "touchstone": "A touchstone with gold streaks beside a ring"
   },
+  "chain": {
+    "checksOut": "The workshop's record checks out: {total} {count, plural, one {entry} other {entries}}, {lot} of them for this lot",
+    "checksOutPlain": "The workshop's record checks out"
+  },
   "oops": {
     "notFoundTitle": "This page is not here",
     "notFoundBody": "The link may be old or not complete.",
