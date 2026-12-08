@@ -4,12 +4,13 @@ import { ApiProblem } from "@/components/otto/api-problem";
 import { EmptyState } from "@/components/otto/empty-state";
 import { Grams } from "@/components/otto/grams";
 import { Status } from "@/components/otto/status";
-import type { Lot } from "@/lib/api";
+import type { BenchWaiting, Lot } from "@/lib/api";
 import { formatDay, karat } from "@/lib/format";
 import { riskLabel, riskTone, verdictLabel, verdictTone } from "@/lib/labels";
 import { load } from "@/lib/load";
 import { orLogin, ownerApi } from "@/lib/session";
 import { cn } from "@/lib/utils";
+import { waitingForOk, waitingTotal } from "@/lib/waiting";
 
 export const metadata: Metadata = { title: "Lots" };
 
@@ -20,7 +21,7 @@ export default async function LotsPage({ searchParams }: PageProps<"/lots">) {
   const status = sp.status === "closed" ? "closed" : "open";
   const path = status === "closed" ? "/lots?status=closed" : "/lots";
   const api = await ownerApi(path);
-  const res = await load(() => orLogin(path, () => api.listLots({ status })));
+  const [res, waiting] = await Promise.all([load(() => orLogin(path, () => api.listLots({ status }))), status === "open" ? waitingForOk(api) : []]);
 
   return (
     <div className="space-y-8">
@@ -57,7 +58,7 @@ export default async function LotsPage({ searchParams }: PageProps<"/lots">) {
           </div>
           <ul>
             {res.data.map((lot) => (
-              <LotRow key={lot.id} lot={lot} />
+              <LotRow key={lot.id} lot={lot} waiting={waiting.filter((w) => w.lot.ref === lot.ref)} />
             ))}
           </ul>
         </div>
@@ -66,10 +67,17 @@ export default async function LotsPage({ searchParams }: PageProps<"/lots">) {
   );
 }
 
-function LotRow({ lot }: { lot: Lot }) {
+function LotRow({ lot, waiting }: { lot: Lot; waiting: BenchWaiting[] }) {
   const note = [lot.ref, lot.karigar.name, karat(lot.purityPpt), lot.dueDate ? `due ${formatDay(lot.dueDate)}` : null].filter(Boolean).join(" · ");
-  const status =
-    lot.status === "open" ? (
+  // Gold given but not yet OK'd by the karigar: the ledger says 0.000 g, so say what is really waiting.
+  const givenWaiting = waiting.filter((w) => w.direction === "issue");
+  const unconfirmed = lot.status === "open" && lot.issued === "0.000" && givenWaiting.length > 0;
+  const given = unconfirmed ? <Grams value={waitingTotal(givenWaiting)} className="text-ink-2" /> : <Grams value={lot.issued} />;
+  const status = unconfirmed ? (
+    <Status tone="watch">Waiting for his OK</Status>
+  ) : waiting.length > 0 && lot.status === "open" ? (
+    <Status tone="watch">Back, waiting for his OK</Status>
+  ) : lot.status === "open" ? (
       <Status tone={riskTone[lot.risk]}>{riskLabel[lot.risk]}</Status>
     ) : lot.loss?.verdict ? (
       <Status tone={verdictTone[lot.loss.verdict]}>{verdictLabel[lot.loss.verdict]}</Status>
@@ -83,17 +91,13 @@ function LotRow({ lot }: { lot: Lot }) {
           <p className="font-medium md:truncate">{lot.item}</p>
           <p className="text-sm text-ink-2 md:truncate">{note}</p>
         </div>
-        <p className="hidden text-right font-semibold md:block">
-          <Grams value={lot.issued} />
-        </p>
+        <p className="hidden text-right font-semibold md:block">{given}</p>
         <p className="hidden text-right md:block">
           <Grams value={lot.returned} />
         </p>
         <div className="hidden pl-4 md:block">{status}</div>
         <div className="text-right md:hidden">
-          <p className="font-semibold">
-            <Grams value={lot.issued} />
-          </p>
+          <p className="font-semibold">{given}</p>
           <div className="mt-0.5">{status}</div>
         </div>
       </Link>
