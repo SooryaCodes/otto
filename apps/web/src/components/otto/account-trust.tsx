@@ -188,7 +188,7 @@ export function ComplaintsPart({
             maxLength={1000}
             rows={4}
             placeholder={t("placeholder")}
-            className="w-full resize-none rounded-[14px] bg-surface-2 p-4 text-base placeholder:text-ink-3"
+            className="w-full resize-none rounded-[14px] bg-surface-2 p-4 text-base placeholder:text-ink-hint"
           />
           <button className="min-h-14 w-full rounded-full bg-ink px-5 py-3 text-lg font-semibold text-ground active:translate-y-px">
             <DualLabel main={t("send")} english={en ? en("send") : null} />

@@ -165,16 +165,17 @@ function Totals({ lot }: { lot: LotDetail }) {
   const share = issued > 0 ? Math.min(100, (gramsNumber(lot.returned) / issued) * 100) : 0;
   return (
     <section aria-label="Weights" className="rounded-[20px] bg-surface p-5 sm:p-8">
-      <div className="grid gap-8 sm:grid-cols-2">
+      {/* Side by side on phones too, at a size both fit: two stacked 48 px figures fought for the top. */}
+      <div className="grid grid-cols-2 gap-4 sm:gap-8">
         <div>
           <p className="text-ink-2">Given</p>
-          <p className="figure mt-3">
+          <p className="figure mt-3 max-sm:text-[30px]">
             <Grams value={lot.issued} />
           </p>
         </div>
         <div>
           <p className="text-ink-2">Back</p>
-          <p className="figure mt-3">
+          <p className="figure mt-3 max-sm:text-[30px]">
             <Grams value={lot.returned} />
           </p>
         </div>

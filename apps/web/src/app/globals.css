@@ -27,6 +27,7 @@
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-ink-3: var(--ink-3);
+  --color-ink-hint: var(--ink-hint);
   --color-gold: var(--gold);
   --color-gold-deep: var(--gold-deep);
   --color-gold-wash: var(--gold-wash);
@@ -74,6 +75,8 @@
   --ink: #1c140b;
   --ink-2: #5f574d;
   --ink-3: #948b7f;
+  /* Placeholder text: 4.6:1 on the surface-2 field, where ink-3 was 2.8:1. */
+  --ink-hint: #70675c;
   --gold: #a8812a;
   --gold-deep: #7a5a16;
   --gold-wash: #f3ead6;
@@ -127,6 +130,11 @@
   :focus-visible {
     outline: 2px solid var(--gold);
     outline-offset: 2px;
+  }
+  /* Selected text takes the gold's pale tint, not the browser's blue. */
+  ::selection {
+    background: #ead9ad;
+    color: var(--ink);
   }
   button:not(:disabled),
   [role="button"]:not(:disabled),

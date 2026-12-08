@@ -73,17 +73,20 @@ function LotRow({ lot, waiting }: { lot: Lot; waiting: BenchWaiting[] }) {
   const givenWaiting = waiting.filter((w) => w.direction === "issue");
   const unconfirmed = lot.status === "open" && lot.issued === "0.000" && givenWaiting.length > 0;
   const given = unconfirmed ? <Grams value={waitingTotal(givenWaiting)} className="text-ink-2" /> : <Grams value={lot.issued} />;
+  // A piece back but not yet OK'd keeps its lot's own status, with a note under it.
+  const backWaiting = lot.status === "open" && !unconfirmed && waiting.some((w) => w.direction === "return");
   const status = unconfirmed ? (
-    <Status tone="watch">Waiting for his OK</Status>
-  ) : waiting.length > 0 && lot.status === "open" ? (
-    <Status tone="watch">Back, waiting for his OK</Status>
+    <Status tone="watch">Waits for OK</Status>
   ) : lot.status === "open" ? (
+    <>
       <Status tone={riskTone[lot.risk]}>{riskLabel[lot.risk]}</Status>
-    ) : lot.loss?.verdict ? (
-      <Status tone={verdictTone[lot.loss.verdict]}>{verdictLabel[lot.loss.verdict]}</Status>
-    ) : (
-      <Status>Closed</Status>
-    );
+      {backWaiting ? <p className="text-sm text-ink-2">Back, waits for OK</p> : null}
+    </>
+  ) : lot.loss?.verdict ? (
+    <Status tone={verdictTone[lot.loss.verdict]}>{verdictLabel[lot.loss.verdict]}</Status>
+  ) : (
+    <Status>Closed</Status>
+  );
   return (
     <li>
       <Link href={`/lots/${lot.id}`} className={cn("flex min-h-16 items-center gap-4 rounded-[14px] px-3 py-3 transition-colors hover:bg-surface-2", COLS)}>

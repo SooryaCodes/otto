@@ -71,7 +71,7 @@ export async function MoneyConfirm({ view, token, locale, failed, lang }: { view
                   rows={3}
                   maxLength={500}
                   placeholder={t("notePlaceholder")}
-                  className="w-full resize-none rounded-[14px] bg-surface-2 p-4 text-base placeholder:text-ink-3"
+                  className="w-full resize-none rounded-[14px] bg-surface-2 p-4 text-base placeholder:text-ink-hint"
                 />
                 <button className="h-13 w-full rounded-full bg-surface-2 font-semibold text-bad hover:bg-surface-3">{t("sendProblem")}</button>
               </form>

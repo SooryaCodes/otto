@@ -147,6 +147,10 @@
       background-color 300ms ease,
       color 300ms ease;
   }
+  /* Over the gold chapter a gold ring would vanish: the bar's focus ring takes the bar's ink. */
+  .lp-bar :focus-visible {
+    outline-color: var(--bar-ink, var(--gold));
+  }
   .lp-bar a:not(.lp-btn):hover {
     text-decoration: underline;
     text-underline-offset: 4px;

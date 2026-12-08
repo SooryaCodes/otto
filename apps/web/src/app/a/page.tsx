@@ -317,7 +317,7 @@ function MyRecord({
               maxLength={120}
               autoComplete="off"
               placeholder={t("record.viewerPlaceholder")}
-              className="mt-1.5 h-13 w-full rounded-[14px] bg-surface-2 px-4 text-base placeholder:text-ink-3"
+              className="mt-1.5 h-13 w-full rounded-[14px] bg-surface-2 px-4 text-base placeholder:text-ink-hint"
             />
           </label>
           <fieldset>
@@ -632,7 +632,7 @@ function SettlementCard({ s, token, locale, t, tEn, m }: { s: Settlement; token:
                 name="note"
                 rows={3}
                 placeholder={t("questionPlaceholder")}
-                className="w-full resize-none rounded-[14px] bg-surface-2 p-4 text-base placeholder:text-ink-3"
+                className="w-full resize-none rounded-[14px] bg-surface-2 p-4 text-base placeholder:text-ink-hint"
               />
               <button className="h-13 w-full rounded-full bg-surface-2 font-semibold hover:bg-surface-3">{t("send")}</button>
             </form>
