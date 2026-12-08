@@ -46,7 +46,11 @@
     <string name="hallmarks_maker">बनाने वाला</string>
     <string name="hallmarks_shop">दुकान</string>
     <string name="history_broken">इवेंट %1$s पर चेन टूटी है</string>
-    <string name="history_ok">सभी %1$s चरण जाँचे गए</string>
+    <string name="history_checks_out_plain">कारख़ाने का रिकॉर्ड सही है</string>
+    <plurals name="history_checks_out">
+        <item quantity="one">कारख़ाने का रिकॉर्ड सही है: %1$s एंट्री, इनमें से %2$s इस लॉट की</item>
+        <item quantity="other">कारख़ाने का रिकॉर्ड सही है: %1$s एंट्री, इनमें से %2$s इस लॉट की</item>
+    </plurals>
     <string name="home_counts">%1$s खुले · %2$s ख़तरे में</string>
     <string name="home_gold_out">बाहर का सोना (शुद्ध)</string>
     <string name="home_lots_at_risk">ख़तरे वाले लॉट</string>

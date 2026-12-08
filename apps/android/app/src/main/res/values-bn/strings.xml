@@ -46,7 +46,11 @@
     <string name="hallmarks_maker">যিনি বানান</string>
     <string name="hallmarks_shop">দোকান</string>
     <string name="history_broken">ইভেন্ট %1$s-এ চেন ভেঙেছে</string>
-    <string name="history_ok">সব %1$sটি ধাপ যাচাই হয়েছে</string>
+    <string name="history_checks_out_plain">কারখানার রেকর্ড ঠিক আছে</string>
+    <plurals name="history_checks_out">
+        <item quantity="one">কারখানার রেকর্ড ঠিক আছে: %1$sটি এন্ট্রি, তার মধ্যে %2$sটি এই লটের</item>
+        <item quantity="other">কারখানার রেকর্ড ঠিক আছে: %1$sটি এন্ট্রি, তার মধ্যে %2$sটি এই লটের</item>
+    </plurals>
     <string name="home_counts">%1$sটি খোলা · %2$sটি ঝুঁকিতে</string>
     <string name="home_gold_out">বাইরে থাকা সোনা (খাঁটি)</string>
     <string name="home_lots_at_risk">ঝুঁকিতে থাকা লট</string>

@@ -50,7 +50,7 @@ Screenshots after the fixes: `docs/screenshots/android-*.jpg` (`-ml` for Malayal
 | Screen | What | Why it stays |
 |---|---|---|
 | Card headings in Indic scripts | Geist has no Indic letters, so headings fall back to the phone's Noto at SemiBold, which looks heavy in Malayalam. | DESIGN.md keeps Geist for headings; Anek is for titles and figures. Worth a look if the founder finds them heavy. |
-| Lot history | "All 19 steps verified" counts the workshop's whole chain, while Details lists only this lot's events. | The number is the API's verify result; changing the words needs a product call. |
+| Lot history | "All 19 steps verified" counted the workshop's whole chain, while Details lists only this lot's events. | Changed 8 Dec: "The workshop's record checks out: 19 entries, 5 of them for this lot", in all five languages, on Android and the web (`android-lot-history.jpg`, `-ml`). |
 | Avatars | Each person's initial sits on a pale tint of their own hue (green, blue, rose next to gold). | Written into DESIGN.md as is. |
 | Chips | The chosen chip turns SemiBold and gains a dot, so chip widths shift on tap. | Small; the dot is the design. |
 | Dialogs (Malayalam) | "Close this lot?" wraps to two lines at title size. | Reads fine; dialog buttons stack under it. |

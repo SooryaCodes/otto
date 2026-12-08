@@ -46,7 +46,11 @@
     <string name="hallmarks_maker">செய்பவர்</string>
     <string name="hallmarks_shop">கடை</string>
     <string name="history_broken">நிகழ்வு %1$s-இல் சங்கிலி உடைந்துள்ளது</string>
-    <string name="history_ok">%1$s படிகளும் சரிபார்க்கப்பட்டன</string>
+    <string name="history_checks_out_plain">பட்டறையின் பதிவு சரியாக உள்ளது</string>
+    <plurals name="history_checks_out">
+        <item quantity="one">பட்டறையின் பதிவு சரியாக உள்ளது: %1$s பதிவு, அதில் %2$s இந்த லாட்டுக்கானது</item>
+        <item quantity="other">பட்டறையின் பதிவு சரியாக உள்ளது: %1$s பதிவுகள், அவற்றில் %2$s இந்த லாட்டுக்கானவை</item>
+    </plurals>
     <string name="home_counts">%1$s திறந்தவை · %2$s ஆபத்தில்</string>
     <string name="home_gold_out">வெளியே உள்ள தங்கம் (சுத்தம்)</string>
     <string name="home_lots_at_risk">ஆபத்தில் உள்ள லாட்கள்</string>

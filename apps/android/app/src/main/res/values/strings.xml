@@ -52,7 +52,11 @@
     <string name="hallmarks_maker">The maker</string>
     <string name="hallmarks_shop">The shop</string>
     <string name="history_broken">Chain broken at event %1$s</string>
-    <string name="history_ok">All %1$s steps verified</string>
+    <string name="history_checks_out_plain">The workshop\'s record checks out</string>
+    <plurals name="history_checks_out">
+        <item quantity="one">The workshop\'s record checks out: %1$s entry, %2$s of them for this lot</item>
+        <item quantity="other">The workshop\'s record checks out: %1$s entries, %2$s of them for this lot</item>
+    </plurals>
     <string name="home_counts">%1$s open · %2$s at risk</string>
     <string name="home_gold_out">Gold out (pure)</string>
     <string name="home_lots_at_risk">Lots at risk</string>

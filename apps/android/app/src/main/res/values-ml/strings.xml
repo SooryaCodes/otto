@@ -46,7 +46,11 @@
     <string name="hallmarks_maker">പണിക്കാരൻ</string>
     <string name="hallmarks_shop">കട</string>
     <string name="history_broken">ഇവന്റ് %1$s-ൽ ചെയിൻ മുറിഞ്ഞു</string>
-    <string name="history_ok">%1$s ഘട്ടങ്ങളും പരിശോധിച്ചു</string>
+    <string name="history_checks_out_plain">പണിശാലയുടെ രേഖ ശരിയാണ്</string>
+    <plurals name="history_checks_out">
+        <item quantity="one">പണിശാലയുടെ രേഖ ശരിയാണ്: %1$s എൻട്രി, അതിൽ %2$s എണ്ണം ഈ ലോട്ടിന്റേത്</item>
+        <item quantity="other">പണിശാലയുടെ രേഖ ശരിയാണ്: %1$s എൻട്രികൾ, അതിൽ %2$s എണ്ണം ഈ ലോട്ടിന്റേത്</item>
+    </plurals>
     <string name="home_counts">%1$s തുറന്നത് · %2$s അപകടത്തിൽ</string>
     <string name="home_gold_out">പുറത്തുള്ള സ്വർണം (തനി)</string>
     <string name="home_lots_at_risk">അപകടത്തിലുള്ള ലോട്ടുകൾ</string>
