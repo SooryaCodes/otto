@@ -57,7 +57,7 @@ export function ConfirmCard({ words: w, weight }: { words: ConfirmWords; weight:
             {weight}
             <span className="unit"> g</span>
           </p>
-          <p className="mt-2 text-sm text-ink-2">{w.lot}</p>
+          <p className="mt-2 text-sm text-pretty text-ink-2">{w.lot}</p>
         </div>
       </div>
 

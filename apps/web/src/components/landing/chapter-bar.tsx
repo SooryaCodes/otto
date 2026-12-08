@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import { startDemo } from "@/app/actions";
 
 /**
  * The landing page's top bar. It takes the ground and ink of the chapter passing under it, so it
@@ -44,9 +45,12 @@ export function ChapterBar() {
           <a href="#questions">Questions</a>
           <Link href="/login">Sign in</Link>
         </nav>
-        <Link href="/demo" className="lp-btn">
-          Try the sample
-        </Link>
+        {/* Straight into the sample workshop, one tap, as the hero's button does. */}
+        <form action={startDemo}>
+          <button type="submit" className="lp-btn">
+            Try the sample
+          </button>
+        </form>
       </div>
     </header>
   );
