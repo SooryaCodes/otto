@@ -171,7 +171,7 @@ export async function LotHallmarking({ lot, trips, sp }: { lot: Lot; trips: Hall
             <div className="flex min-h-14 items-center gap-4">
               <Receipt t={trip} />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{trip.centre}</p>
+                <p className="font-medium sm:truncate">{trip.centre}</p>
                 <p className="text-sm text-ink-2">
                   {formatDateTime(trip.sentAt)}
                   {grams ? ` · ${grams}` : ""}

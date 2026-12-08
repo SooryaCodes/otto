@@ -237,6 +237,7 @@ function Holdings({ lines, needsOpening, t }: { lines: HoldingsLine[]; needsOpen
           <div key={l.metal} className="rounded-[14px] bg-surface-2 p-4">
             <p className="font-semibold">{t(`held.${l.metal}`)}</p>
             <dl className="mt-3 space-y-2 text-[15px]">
+              {/* Held and in hand are worked out from the opening stock; without it they read as minus grams, so they wait for it. */}
               {(
                 [
                   ["held.held", l.held],
@@ -244,7 +245,9 @@ function Holdings({ lines, needsOpening, t }: { lines: HoldingsLine[]; needsOpen
                   ["held.hallmarking", l.entrustedHallmarking],
                   ["held.inHand", l.inHand],
                 ] as const
-              ).map(([k, v]) => (
+              )
+                .filter(([k]) => !needsOpening || (k !== "held.held" && k !== "held.inHand"))
+                .map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-4">
                   <dt className="text-ink-2">{t(k)}</dt>
                   <dd>
@@ -256,7 +259,13 @@ function Holdings({ lines, needsOpening, t }: { lines: HoldingsLine[]; needsOpen
           </div>
         ))}
       </div>
-      {needsOpening ? <p className="mt-3 text-sm text-watch">{t("held.needsOpening")}</p> : null}
+      {needsOpening ? (
+        <p className="mt-4 text-[15px]">
+          <Status tone="watch" className="whitespace-normal">
+            {t("held.needsOpening")}
+          </Status>
+        </p>
+      ) : null}
       <form method="get" action="/papers/download" className="mt-5 grid gap-4 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
         <input type="hidden" name="kind" value="holdings" />
         <label className={field}>

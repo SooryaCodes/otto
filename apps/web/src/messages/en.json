@@ -154,7 +154,8 @@
     "delete": "Delete",
     "phoneNote": "No phone of his own needed. His WhatsApp gets a copy if he has one.",
     "samplePin": "Sample PIN for every worker: {pin}",
-    "done": "Done"
+    "done": "Done",
+    "count": "{n, plural, one {1 waiting} other {# waiting}}"
   },
   "notice": {
     "link": "How your data is used",
@@ -419,7 +420,7 @@
       "jobWork": "With karigars",
       "hallmarking": "At hallmarking",
       "inHand": "In hand",
-      "needsOpening": "Enter the opening stock so this adds up."
+      "needsOpening": "Held and in hand need your opening stock. Enter it below, then download the record."
     },
     "huid": {
       "title": "HUIDs",
