@@ -77,10 +77,18 @@ describe('touch, stones and metals (e2e)', () => {
     await http.post(`/v1/disputes/${d.id}/advance`).set(auth).send({ stage: 'assay', note: 'Melt a sample' }).expect(400);
     await http.post(`/v1/disputes/${d.id}/advance`).set(auth).send({ stage: 'assay', note: 'Melt a sample', assayCentre: 'Sample Assay Centre' }).expect(201);
     await http.post(`/v1/disputes/${d.id}/assay`).set(auth).send({ touch: '91.45', note: 'Fire assay certificate' }).expect(201);
-    await http.post(`/v1/disputes/${d.id}/close`).set(auth).send({ outcome: 'Fire assay result accepted by both', agreedTouch: '91.45' }).expect(201);
+    const closedRes = await http.post(`/v1/disputes/${d.id}/close`).set(auth).send({ outcome: 'Fire assay result accepted by both', agreedTouch: '91.45' }).expect(201);
+    // The assay touch is a new entry at the same weight; it counts only after his OK.
+    expect(closedRes.body.correction).toMatchObject({ weight: '29.700', touch: '91.45', status: 'pending' });
+    await ok(closedRes.body.correction.id);
 
     const after = (await http.get(`/v1/disputes`).set(auth).expect(200)).body.find((x: { id: string }) => x.id === d.id);
-    expect(after).toMatchObject({ stage: 'closed', assay: { centre: 'Sample Assay Centre', touch: '91.45' }, weighing: { touch: '91.45', status: 'locked' } });
+    expect(after).toMatchObject({
+      stage: 'closed',
+      assay: { centre: 'Sample Assay Centre', touch: '91.45' },
+      weighing: { touch: '91.20', status: 'disputed' },
+      correction: { touch: '91.45', status: 'locked' },
+    });
     const ev = (await http.get(`/v1/lots/${l.id}/events`).set(auth).expect(200)).body;
     expect(ev.events.find((e: { type: string }) => e.type === 'dispute.assayed').payload.data).toMatchObject({ centre: 'Sample Assay Centre', touch: '91.45', testedTouch: '91.20' });
     expect(ev.verify.ok).toBe(true);
@@ -88,6 +96,8 @@ describe('touch, stones and metals (e2e)', () => {
     // Fine at each weighing's own touch: 36.680 given; 9.140 + 27.161 back.
     const final = (await http.get(`/v1/lots/${l.id}`).set(auth).expect(200)).body;
     expect(final.fine).toEqual({ issued: '36.680', returned: '36.301', out: '0.379' });
+    // The assay settled it: the lot's touch check reads the agreed entry, not the one it replaced.
+    expect(final.touchCheck).toMatchObject({ returned: '91.40', verdict: 'within_tolerance' });
   });
 
   it('lets the owner raise a touch dispute on a flagged weighing still waiting', async () => {
@@ -140,8 +150,9 @@ describe('touch, stones and metals (e2e)', () => {
     expect(closed.stones).toEqual({ gross: '51.000', stones: '1.500', net: '49.500' });
     expect(closed.loss).toMatchObject({ issued: '50.000', piece: '49.500', scrap: '0.300', loss: '0.200', lossBp: 40, verdict: 'within_terms' });
     const account = (await http.get(`/v1/parties/${k.id}`).set(auth).expect(200)).body;
-    // 50.000 x 0.916 = 45.800 given; (49.500 + 0.300) x 0.916 = 45.617 back.
-    expect(account.balance.heldFine).toBe('0.183');
+    // 50.000 x 0.916 = 45.800 given; (49.500 + 0.300) x 0.916 = 45.617 back. The lot is closed, so the
+    // 0.183 g is lost in making (judged against terms), not gold he still holds.
+    expect(account.balance).toMatchObject({ heldFine: '0.000', lostFine: '0.183' });
   });
 
   it('never adds silver into gold: balances, the board and the karigar account are per metal', async () => {

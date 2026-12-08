@@ -32,6 +32,7 @@ export async function lockedWeighings(db: DbOrTx, workshopId: string, filter: { 
       lotTouchBp: lots.touchBp,
       creditTouchBp: lots.creditTouchBp,
       metal: lots.metal,
+      lotStatus: lots.status,
     })
     .from(weighings)
     .innerJoin(lots, eq(lots.id, weighings.lotId))
@@ -40,7 +41,8 @@ export async function lockedWeighings(db: DbOrTx, workshopId: string, filter: { 
   for (const r of rows) {
     if (r.weightMg == null) continue;
     const lotTouch = lotTouchBp({ touchBp: r.lotTouchBp, purityPpt: r.purityPpt });
-    const base = { partyId: r.partyId, lotId: r.lotId, purityPpt: r.purityPpt, metal: r.metal };
+    // A closed lot's loss is final: balances count it as lost, not as metal still held.
+    const base = { partyId: r.partyId, lotId: r.lotId, purityPpt: r.purityPpt, metal: r.metal, lotClosed: r.lotStatus === 'closed' };
     if (r.direction === 'issue') out.push({ ...base, direction: 'issue', grossMg: r.weightMg, scrapMg: 0, touchBp: r.touchBp ?? lotTouch });
     else if (r.direction === 'return') {
       const scrap = r.kind === 'scrap';

@@ -7,6 +7,7 @@ import { agentActions, parties } from '../db/schema.js';
 import { lockedWeighings } from '../lots/ledger-read.js';
 import { LotsModule, LotsService } from '../lots/lots.js';
 import { partyView } from '../parties/parties.js';
+import { SettlementsModule, SettlementsService } from '../settlements/settlements.js';
 
 /** One screen for the owner or jeweller: every karigar, what each holds, what is at risk. */
 @Injectable()
@@ -14,6 +15,7 @@ export class BoardService {
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly lotsService: LotsService,
+    private readonly settlements: SettlementsService,
   ) {}
 
   async board(workshopId: string) {
@@ -30,6 +32,8 @@ export class BoardService {
     const closedViews = await this.lotsService.list(workshopId, { status: 'closed' });
     const closedLots = new Set(closedViews.map((l) => l.id));
     const needsYou = await this.db.$count(agentActions, and(eq(agentActions.workshopId, workshopId), eq(agentActions.status, 'pending')));
+    // Labour earned and not settled yet, less the money each one signed for.
+    const owed = await this.settlements.owedByParty(workshopId);
 
     const rows = karigars.map((k) => {
       const mine = openLots.filter((l) => l.karigar.id === k.id);
@@ -46,7 +50,7 @@ export class BoardService {
         nextDue,
         risk,
         lossVerdict: lossAll.pieceMg === 0 ? null : judgeLoss(lossAll, agreedBp(closedViews.filter((l) => l.karigar.id === k.id && l.metal === 'gold'), k.wastageBp)),
-        owedPaise: 0,
+        owedPaise: owed.get(k.id) ?? 0,
       };
     });
     const heldMg = [...balances.values()].reduce((sum, b) => sum + b.heldFineMg, 0);
@@ -58,7 +62,7 @@ export class BoardService {
         heldFineSilver: silver.size ? formatWeight(silverMg) : null,
         openLots: openLots.length,
         atRisk: openLots.filter((l) => l.risk !== 'on_track').length,
-        owedPaise: 0,
+        owedPaise: rows.reduce((sum, r) => sum + r.owedPaise, 0),
         needsYou,
       },
       karigars: rows,
@@ -84,7 +88,7 @@ export class BoardController {
   }
 }
 
-@Module({ imports: [LotsModule], controllers: [BoardController], providers: [BoardService] })
+@Module({ imports: [LotsModule, SettlementsModule], controllers: [BoardController], providers: [BoardService] })
 export class BoardModule {}
 
 

@@ -177,6 +177,19 @@ export function termsChangedText(lang: Lang, workshop: string, lines: string[]):
   return termsChanged[lang](workshop, lines.join('\n'));
 }
 
+/** His bench PIN signs for him at the tablet, so he is told whenever someone sets a new one. */
+const pinChanged: Record<Lang, string> = {
+  en: "Your bench PIN was changed. If you did not ask for this, reply 'complaint'.",
+  ml: "നിങ്ങളുടെ ബെഞ്ച് PIN മാറ്റി. നിങ്ങൾ ആവശ്യപ്പെട്ടതല്ലെങ്കിൽ 'പരാതി' എന്ന് മറുപടി അയക്കുക.",
+  hi: "आपका बेंच PIN बदला गया। अगर आपने यह नहीं कहा था, तो 'शिकायत' लिखकर जवाब दें।",
+  bn: "আপনার বেঞ্চ PIN বদলানো হয়েছে। আপনি না চেয়ে থাকলে 'অভিযোগ' লিখে উত্তর দিন।",
+  ta: "உங்கள் பெஞ்ச் PIN மாற்றப்பட்டது. நீங்கள் கேட்கவில்லை என்றால் 'புகார்' என்று பதில் அனுப்புங்கள்.",
+};
+
+export function pinChangedLine(lang: Lang): string {
+  return pinChanged[lang];
+}
+
 // Money entries: advances and part payments the karigar confirms like a weighing.
 
 export type MoneyKindText = 'advance' | 'part_payment';

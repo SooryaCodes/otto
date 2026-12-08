@@ -166,7 +166,8 @@ export class DemoService {
     const lotsToMake: DemoLot[] = [
       { id: 'lot_demo_1', ref: 'L1', karigarId: 'pty_demo_biswajit', item: 'Bridal necklace', orderId, occasionDate: occasion, dueDate: planBack(occasion).dueFromKarigar },
       { id: 'lot_demo_2', ref: 'L2', karigarId: 'pty_demo_ravi', item: 'Stone-set bangles', orderId: null, occasionDate: null, dueDate: addDays(today, 2), itemType: 'stone_set' as const },
-      { id: 'lot_demo_3', ref: 'L3', karigarId: 'pty_demo_manoj', item: 'Plain bangles', orderId: null, occasionDate: null, dueDate: addDays(today, -1) },
+      // Closed today, on its due date: the lender view's on-time figure reads 100%, not 0%.
+      { id: 'lot_demo_3', ref: 'L3', karigarId: 'pty_demo_manoj', item: 'Plain bangles', orderId: null, occasionDate: null, dueDate: today },
       { id: 'lot_demo_4', ref: 'L4', karigarId: 'pty_demo_shafeeq', item: 'Pendant stone setting', orderId, occasionDate: occasion, dueDate: addDays(today, 9) },
       // Touch on every weighing, stones, and a silver lot kept apart from gold.
       { id: 'lot_demo_5', ref: 'L5', karigarId: 'pty_demo_selvam', item: 'Kundan necklace', orderId: null, occasionDate: null, dueDate: addDays(today, 6), itemType: 'kundan' as const },
