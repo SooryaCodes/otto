@@ -61,6 +61,7 @@ Weights always show three decimals, then the unit after a narrow no-break space 
 - **Status:** an 8px dot in the status colour followed by the word in ink ("Late", "Due Thu", "Confirmed"). No pill outlines. A status word may wrap to two lines but is never clipped.
 - **Person:** a round avatar with their initial on a pale tint of their own hue (stable per person), name in ink, role or language in ink-2.
 - **Weighing:** photo thumbnail (rounded 14px), the weight at heading size, what and when in ink-2, status on the right.
+- **Voice note (Android):** a round play and pause button, a 4 px gold bar on a surface-3 track for how far it has played, and the time in ink-2. What Otto heard sits under it on surface-2, under a "What Otto heard" note, because a transcript can be wrong.
 - **Card:** surface, 20px radius, no border, no shadow. Its heading is 18px 600 with an optional text button on the right. When the heading and its action do not both fit (a long Malayalam or Tamil heading), the action drops below the heading.
 - **Switch:** gold when on; when off, an ink-3 thumb on a surface-3 track, so it still reads as a switch on a white card.
 - **List row:** 64px tall minimum, avatar or thumbnail on the left, one main line and one note line, a value or action on the right. Hover and press: surface-2.
