@@ -42,7 +42,7 @@ Names and numbers are the sample workshop's placeholders and test people added f
 - **Flow:** return (4); the same numbers on web, Android and the API.
 - **What happened:** `heldFine` was issued fine less returned fine over all lots, so a closed lot's loss stayed "with him" for ever. Manoj, with no open lots, showed 0.331 g on the board and on Android; after a lot closed, his WhatsApp receipt said he still held that gold. `GET /papers/holdings` (Kerala Trade Circular 1/2025) already counted a closed lot's loss as lost, so the board's "Gold out" (200.566 g) and the register's "with job workers" (199.416 g) disagreed.
 - **Expected:** gold held is gold still out.
-- **Fix:** `balancesByParty` counts a closed lot's loss as `lostFineMg`; `heldFine` is open lots only and `lostFine` is new on every balance (`held = issued - returned - lost`). Board, people, account, receipts and the register now agree (194.882 g on all of them in the walk). The web fixtures do the same.
+- **Fix:** `balancesByParty` counts a closed lot's loss as `lostFineMg`; `heldFine` is open lots only and `lostFine` is new on every balance (`held = issued - returned - lost`). Board, people, account, receipts and the register now agree (194.882 g on all of them in the walk). The karigar's account and the owner's person page say what was lost in making on finished lots, so given less returned still adds up. The web fixtures do the same.
 - **Tests:** domain `ledger.test.ts` "counts a closed lot's loss as lost"; API "counts a closed lot's loss as lost, on his balance, his receipt and the board".
 
 ### 5. High: a lot could close while a weighing on it was still waiting (fixed)

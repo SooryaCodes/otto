@@ -48,6 +48,7 @@
     "goldWithMe": "Pure gold with me",
     "given": "Given to me (pure)",
     "returned": "Returned by me (pure)",
+    "lostInMaking": "Lost in making, on finished lots",
     "openLots": "Open lots",
     "noOpenLots": "No open lots.",
     "nothingWaiting": "Nothing needs your OK right now.",
@@ -284,6 +285,7 @@
     "owner": {
       "goldWith": "Pure gold with him",
       "silverWith": "Pure silver with him",
+      "lostInMaking": "Lost in making, on finished lots",
       "givenPure": "Given, pure",
       "backPure": "Back, pure",
       "showNumber": "Show",
