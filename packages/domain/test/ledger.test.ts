@@ -50,6 +50,19 @@ describe('balancesByParty', () => {
     expect(ravi?.heldFineMg).toBe(485);
     expect(balances.get('manoj')?.heldFineMg).toBe(45_800);
   });
+
+  it('counts a closed lot\'s loss as lost, not as gold he still holds', () => {
+    const closed = (w: LockedWeighing): LockedWeighing => ({ ...w, lotClosed: true });
+    const ravi = balancesByParty([
+      // L1 is closed: 0.485 g fine went in making and was judged at close.
+      closed(issue('ravi', 'L1', 62_000)),
+      closed(ret('ravi', 'L1', 59_650, 1_820)),
+      // L2 is still open: all of it is with him.
+      issue('ravi', 'L2', 10_000),
+    ]).get('ravi');
+    expect(ravi).toMatchObject({ issuedFineMg: 65_952, returnedFineMg: 56_307, lostFineMg: 485, heldFineMg: 9_160 });
+    expect(ravi!.issuedFineMg - ravi!.returnedFineMg - ravi!.lostFineMg).toBe(ravi!.heldFineMg);
+  });
 });
 
 describe('touch on every weighing', () => {
