@@ -35,6 +35,7 @@ import { AgentModule } from '../agent/agent.js';
 import { AgentActionsService } from '../agent/agent-actions.service.js';
 import { MESSENGER, type Messenger } from '../messaging/messenger.js';
 import { SPEECH, type SpeechToText } from '../speech/speech.js';
+import { disputeFacts } from '../disputes/dispute-read.js';
 
 const decisionSchema = z.object({ decision: z.enum(['ok', 'problem']), note: z.string().max(500).optional() });
 /** Exactly one of weighingId, moneyId or numberChangeId: the bench signs any of the three with his PIN. */
@@ -103,8 +104,12 @@ export class ConfirmationsController {
     if (claims.kind === 'money') return this.moneyView(claims);
     const { weighing, lot, party } = await this.confirmations.counterparty(claims.weighingId);
     if (party.id !== claims.partyId) throw new AppError('LINK_INVALID', 'This link is not for you', HttpStatus.FORBIDDEN);
+    // In dispute: the step it is at, and the agreed weight with its own link once one waits for him.
+    const facts = await disputeFacts(this.db, [weighing.id], (weighingId) => this.links.confirmUrl(this.links.sign({ kind: 'confirm', partyId: party.id, weighingId, workshopId: lot.workshopId }, 7)));
     return {
       subject: 'weighing' as const,
+      dispute: facts.onDisputed.get(weighing.id) ?? null,
+      correctionOf: facts.onCorrection.get(weighing.id) ?? null,
       party: { id: party.id, name: party.name, language: party.language },
       weighing: {
         id: weighing.id,

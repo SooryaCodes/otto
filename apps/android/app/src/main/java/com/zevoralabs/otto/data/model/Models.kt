@@ -368,8 +368,15 @@ data class BoardTotals(
     val heldFineSilver: String? = null,
 )
 
+/** A line in Needs you. A `dispute` alert names the dispute, so it opens straight on it. */
 @Serializable
-data class BoardAlert(val kind: String = "", val lotId: String? = null, val text: String = "")
+data class BoardAlert(
+    val kind: String = "",
+    val lotId: String? = null,
+    val text: String = "",
+    val disputeId: String? = null,
+    val partyId: String? = null,
+)
 
 @Serializable
 data class BoardKarigar(

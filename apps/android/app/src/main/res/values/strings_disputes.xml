@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Disputes and assay: when the numbers differ. Plain short words. -->
+<resources>
+    <string name="disputes_title">Disputes</string>
+    <string name="disputes_open_count">%1$s open</string>
+    <string name="disputes_open">Open</string>
+    <string name="disputes_closed">Closed</string>
+    <string name="disputes_empty">No disputes. When a karigar says Problem, it shows here.</string>
+    <string name="disputes_needs_you">Disputes</string>
+    <string name="disputes_needs_you_hint">Both sides differ. Nothing here counts until both agree.</string>
+    <string name="disputes_on_lot">Disputes on this lot</string>
+    <string name="dispute_row_note">%1$s · %2$s</string>
+
+    <string name="dispute_title">Dispute</string>
+    <string name="dispute_kind_weight">Weight</string>
+    <string name="dispute_kind_touch">Touch</string>
+    <string name="dispute_as_read">As read</string>
+    <string name="dispute_usual_gap_weight">Usual gap between your scales: %1$s g</string>
+    <string name="dispute_usual_gap_touch">Usual gap between your tests: %1$s</string>
+    <string name="dispute_said">What each side said</string>
+    <string name="dispute_said_ok">%1$s said OK</string>
+    <string name="dispute_said_problem">%1$s said Problem</string>
+    <string name="dispute_said_note">“%1$s”</string>
+    <string name="dispute_workshop">The workshop</string>
+    <string name="dispute_steps">Steps</string>
+    <string name="dispute_now">Now</string>
+    <string name="dispute_skipped">Skipped</string>
+
+    <string name="dispute_stage_scale_gap_weight">Usual scale gap</string>
+    <string name="dispute_stage_scale_gap_touch">Usual touch gap</string>
+    <string name="dispute_stage_third_scale">Third scale</string>
+    <string name="dispute_stage_assay">Assay</string>
+    <string name="dispute_stage_assay_at">Assay at %1$s</string>
+    <string name="dispute_stage_neutral_person">Neutral person</string>
+    <string name="dispute_stage_closed">Closed</string>
+
+    <string name="dispute_step_assay_touch">Assay touch %1$s</string>
+    <string name="dispute_step_agreed_weight">Agreed %1$s g</string>
+    <string name="dispute_step_agreed_touch">Agreed touch %1$s</string>
+
+    <string name="dispute_move_to">Move to %1$s</string>
+    <string name="dispute_write_assay">Write the assay touch</string>
+    <string name="dispute_close">Close with what both agree</string>
+
+    <string name="dispute_agreed">What both agreed</string>
+    <string name="dispute_agreed_waiting">Waiting for his OK</string>
+    <string name="dispute_agreed_locked">Locked, both OK</string>
+    <string name="dispute_agreed_disputed">He said Problem again</string>
+    <string name="dispute_agreed_hint">The reading stays as it was. Only this one counts, once he says OK.</string>
+    <string name="dispute_closed_no_agreed">Closed with nothing new to sign. Weigh it again if you need to.</string>
+
+    <string name="dispute_advance_title">Move to %1$s?</string>
+    <string name="dispute_advance_body">Every step stays in the record. A dispute only moves forward.</string>
+    <string name="dispute_advance_step">Which step</string>
+    <string name="dispute_advance_note">What happened</string>
+    <string name="dispute_advance_centre">Assay centre both named</string>
+    <string name="dispute_advance_confirm">Move on</string>
+
+    <string name="dispute_assay_title">Write the assay touch</string>
+    <string name="dispute_assay_body">As printed on the certificate from %1$s.</string>
+    <string name="dispute_assay_touch">Assay touch</string>
+    <string name="dispute_assay_note">Certificate number or note</string>
+    <string name="dispute_assay_confirm">Save the touch</string>
+
+    <string name="dispute_close_title">Close this dispute?</string>
+    <string name="dispute_close_body">The reading stays as it was. What you both agree goes to %1$s for his OK, and counts only then.</string>
+    <string name="dispute_close_outcome">What was decided</string>
+    <string name="dispute_close_weight">Agreed weight (g)</string>
+    <string name="dispute_close_touch">Agreed touch</string>
+    <string name="dispute_close_confirm">Close and send</string>
+
+    <string name="dispute_moved">Moved to %1$s</string>
+    <string name="dispute_assay_saved">Assay touch saved</string>
+    <string name="dispute_closed_sent">Closed. The agreed weight went to %1$s for his OK.</string>
+    <string name="dispute_closed_done">Closed</string>
+
+    <string name="dispute_need_outcome">Write what was decided, in a few words.</string>
+    <string name="dispute_bad_weight">Write the weight like 12.480</string>
+    <string name="dispute_bad_touch">Write the touch like 91.45</string>
+    <string name="dispute_need_centre">Name the assay centre both of you named.</string>
+
+    <string name="dispute_error_closed">This dispute is already closed.</string>
+    <string name="dispute_error_stage">A dispute only moves forward. Refresh and try again.</string>
+    <string name="dispute_error_not_at_assay">Send it to the assay centre first.</string>
+    <string name="dispute_error_agreed_weight">Write the weight both sides agreed.</string>
+    <string name="dispute_error_stones">The stones weigh more than the agreed weight.</string>
+    <string name="dispute_open_lot">Open the lot</string>
+    <string name="dispute_given_at">given at %1$s</string>
+    <string name="dispute_readings">Phone read %1$s, cloud read %2$s</string>
+    <string name="dispute_via_bench">At the bench</string>
+    <string name="dispute_via_app">In the app</string>
+    <string name="dispute_need_note">Write what happened, in a few words.</string>
+</resources>

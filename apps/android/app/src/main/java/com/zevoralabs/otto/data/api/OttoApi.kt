@@ -31,6 +31,8 @@ import com.zevoralabs.otto.data.model.NewAway
 import com.zevoralabs.otto.data.model.NewHallmarkTrip
 import com.zevoralabs.otto.data.model.PartyPatch
 import com.zevoralabs.otto.data.model.PrivacyNoticeText
+import com.zevoralabs.otto.data.model.Dispute
+import com.zevoralabs.otto.data.model.DisputeDetail
 import kotlinx.serialization.json.JsonElement
 
 /**
@@ -138,6 +140,23 @@ interface OttoApi {
 
     /** POST /grievances/:id/answer with 2 to 1000 characters. Stops the clock. */
     suspend fun answerGrievance(id: String, answer: String): OwnerGrievance
+
+    // Disputes and assay
+
+    /** GET /disputes, newest first. [status]: open or closed. */
+    suspend fun disputes(status: String? = null, lotId: String? = null, partyId: String? = null): List<Dispute>
+
+    /** GET /disputes/:id: the reading, what each side said, every step, the agreed weighing and what may be done now. */
+    suspend fun dispute(id: String): DisputeDetail
+
+    /** POST /disputes/:id/advance: forward only (BAD_STAGE, CLOSED); the assay needs the centre (ASSAY_CENTRE). */
+    suspend fun advanceDispute(id: String, stage: String, note: String, assayCentre: String? = null)
+
+    /** POST /disputes/:id/assay: the assay touch, only at the assay step (NOT_AT_ASSAY, BAD_TOUCH). */
+    suspend fun recordAssay(id: String, touch: String, note: String? = null)
+
+    /** POST /disputes/:id/close. With an agreed weight or touch, a new weighing waits for his OK; the reading never changes. */
+    suspend fun closeDispute(id: String, outcome: String, agreedWeight: String? = null, agreedTouch: String? = null)
 }
 
 /** The server answered with an error body `{ error: { code, message } }` or an unusable response. */

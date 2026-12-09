@@ -16,6 +16,8 @@ import type {
   DemoResetResult,
   DemoSession,
   Dispute,
+  DisputeDetail,
+  DisputeStep,
   IsoDate,
   LoginResult,
   Lot,
@@ -118,6 +120,13 @@ export interface OttoApi {
 
   // Disputes and records
   createDispute(body: { weighingId: string; reason: string }): Promise<Dispute>;
+  listDisputes(query?: { status?: "open" | "closed"; lotId?: string; partyId?: string }): Promise<Dispute[]>;
+  getDispute(id: string): Promise<DisputeDetail>;
+  /** Forward only. `assay` needs the centre both sides named. */
+  advanceDispute(id: string, body: { stage: DisputeStep; note: string; assayCentre?: string }): Promise<unknown>;
+  recordAssay(id: string, body: { touch: string; note?: string }): Promise<unknown>;
+  /** With an agreed weight or touch, a new weighing waits for his OK. The disputed one never changes. */
+  closeDispute(id: string, body: { outcome: string; agreedWeight?: string; agreedTouch?: string }): Promise<unknown>;
   getRecord(token: string): Promise<RecordView>;
 
   // Demo
@@ -289,6 +298,11 @@ export function createHttpApi(options: { token?: string | null; baseUrl?: string
     runAgent: () => call("POST", "/agent/run", {}),
 
     createDispute: (body) => call("POST", "/disputes", body),
+    listDisputes: (query) => call("GET", "/disputes", undefined, query),
+    getDispute: (id) => call("GET", `/disputes/${enc(id)}`),
+    advanceDispute: (id, body) => call("POST", `/disputes/${enc(id)}/advance`, body),
+    recordAssay: (id, body) => call("POST", `/disputes/${enc(id)}/assay`, body),
+    closeDispute: (id, body) => call("POST", `/disputes/${enc(id)}/close`, body),
     getRecord: (token) => call("GET", `/records/${enc(token)}`),
 
     demoReset: () => call("POST", "/demo/reset", {}),

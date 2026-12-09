@@ -28,8 +28,8 @@ export function BoardView({ board, drafts = [], waiting = [], today }: { board: 
       key: a.id ?? `${a.kind}-${i}`,
       title: a.title ?? a.text ?? "",
       body: a.title ? a.body : undefined,
-      href: a.lotId ? `/lots/${a.lotId}` : "/approvals",
-      action: a.lotId ? "Open lot" : "Open Otto AI",
+      href: a.disputeId ? `/disputes/${encodeURIComponent(a.disputeId)}` : a.lotId ? `/lots/${a.lotId}` : "/approvals",
+      action: a.disputeId ? "Open dispute" : a.lotId ? "Open lot" : "Open Otto AI",
       simulated: a.simulated,
     })),
     ...drafts.map((d) => ({

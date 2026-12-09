@@ -33,6 +33,7 @@ import {
 import { ApiError, type OttoApi } from "./client";
 import { createPlannerFake, fakeLotAway, fakePlan, fakeVoiceReceipts, resetPlannerFixtures } from "./fixtures-planner";
 import * as money from "./fixtures-money";
+import * as disputes from "./fixtures-disputes";
 import type {
   Account,
   AccountEntry,
@@ -118,6 +119,7 @@ interface Store {
   lossVerdictByParty: Record<string, LossVerdict | null>;
   actions: AgentAction[];
   alerts: BoardAlert[];
+  disputes: disputes.DisputeRecord[];
   clock: number;
 }
 
@@ -326,6 +328,8 @@ interface WeighingSeed {
   touch?: string;
   stoneCount?: number;
   stoneCarats?: string;
+  /** He said Problem: when, and what he said. */
+  problem?: { at: string; note: string };
 }
 
 function seedWeighings(parties: Party[], lots: LotSeed[]): Weighing[] {
@@ -389,6 +393,23 @@ function seedWeighings(parties: Party[], lots: LotSeed[]): Weighing[] {
     { id: "w-160", lotId: "lot-23", direction: "issue", kind: "metal", phone: "18.400", cloud: "18.400", status: "locked", createdAt: at("2026-11-12", "15:02"), confirmedAt: at("2026-11-12", "15:20") },
     // Rahul, under 18, waiting for his guardian's OK
     { id: "w-170", lotId: "lot-25", direction: "issue", kind: "metal", phone: "8.400", cloud: "8.400", status: "pending", createdAt: at("2026-11-29", "15:10") },
+    // Disputes (fixtures-disputes.ts). Manoj's scale read less: at the third scale.
+    { id: "w-151", lotId: "lot-24", direction: "issue", kind: "metal", phone: "12.000", cloud: "12.000", status: "disputed", createdAt: at("2026-11-28", "10:30"), problem: { at: at("2026-11-28", "10:41"), note: "My scale shows 11.940" } },
+    // Ramesh's touch stone read lower: at the assay centre, no result yet.
+    { id: "w-161", lotId: "lot-23", direction: "issue", kind: "metal", phone: "6.000", cloud: "6.000", status: "disputed", createdAt: at("2026-11-21", "15:55"), touch: "75.00", problem: { at: at("2026-11-21", "16:10"), note: "My touch stone shows 74.20" } },
+    // Biswajit: closed at 12.480 after the third scale. The agreed weighing waits for his OK.
+    { id: "w-104", lotId: "lot-17", direction: "issue", kind: "metal", phone: "12.500", cloud: "12.500", status: "disputed", createdAt: at("2026-11-26", "11:05"), problem: { at: at("2026-11-26", "11:20"), note: "I got 12.450 on my scale" } },
+    {
+      id: "w-105",
+      lotId: "lot-17",
+      direction: "issue",
+      kind: "metal",
+      phone: "12.480",
+      cloud: "12.480",
+      status: "pending",
+      createdAt: at("2026-11-27", "12:10"),
+      findings: [{ code: disputes.AGREED_AFTER_DISPUTE, severity: "warn", message: "Agreed after dispute d-w-104 on weighing w-104. It counts only after his OK." }],
+    },
   ];
 
   return seeds.map((s) => {
@@ -407,6 +428,9 @@ function seedWeighings(parties: Party[], lots: LotSeed[]): Weighing[] {
         at: s.confirmedAt,
         name: party.name,
       });
+    }
+    if (s.status === "disputed" && s.problem) {
+      confirmations.push({ side: "receiver", via: "whatsapp", decision: "problem", at: s.problem.at, name: party.name, note: s.problem.note });
     }
     return {
       id: s.id,
@@ -457,8 +481,10 @@ function buildChains(lots: LotSeed[], weighings: Weighing[], parties: Party[]): 
       if (w.status === "blocked") continue;
       push("confirmation.requested", shift(w.createdAt, 1), { weighingId: w.id, to: party.name, via: "whatsapp", language: party.language });
       const theirs = (w.confirmations ?? []).find((c) => c.side === "receiver");
-      if (theirs) {
+      if (theirs?.decision === "ok") {
         push("weighing.locked", theirs.at, { weighingId: w.id, weight: w.weight, via: theirs.via, by: party.name });
+      } else if (theirs) {
+        push("weighing.disputed", theirs.at, { weighingId: w.id, disputeId: `d-${w.id}`, via: theirs.via, by: party.name, note: theirs.note ?? null });
       }
       if (lot.id === "lot-17" && w.id === "w-101") {
         push("agent.drafted", at("2026-11-24", "08:00"), { kind: "reminder", text: "How is the bridal necklace going? Tell me by voice." });
@@ -675,12 +701,24 @@ function seed(): Store {
   const parties = seedParties();
   const lots = seedLots();
   const weighings = seedWeighings(parties, lots);
+  // The agreed weighing carries the disputed one's photo; it was not read off a scale.
+  const agreed = weighings.find((w) => w.id === "w-105")!;
+  Object.assign(agreed, { photoUrl: weighings.find((w) => w.id === "w-104")!.photoUrl, phoneReading: null, cloudReading: null });
   return {
     parties,
     lots,
     weighings,
     chains: buildChains(lots, weighings, parties),
-    confirmTokens: { "demo-w120": "w-120", "demo-w130": "w-130", "demo-w141": "w-141", "demo-w170": "w-170" },
+    confirmTokens: {
+      "demo-w120": "w-120",
+      "demo-w130": "w-130",
+      "demo-w141": "w-141",
+      "demo-w170": "w-170",
+      "demo-w151": "w-151",
+      "demo-w161": "w-161",
+      "demo-w104": "w-104",
+      "demo-w105": "w-105",
+    },
     accountTokens: {
       "demo-biswajit": "k-biswajit",
       "demo-manoj": "k-manoj",
@@ -707,6 +745,7 @@ function seed(): Store {
     },
     actions: [touchAction(), ...seedActions()],
     alerts: seedAlerts(),
+    disputes: disputes.seedDisputes(),
     clock: 0,
   };
 }
@@ -727,6 +766,27 @@ function reset(): void {
 }
 
 // Derived views (the fake API's own sums, using @otto/domain)
+
+/** The sample store as fixtures-disputes.ts sees it. */
+function disputeCtx(s: Store): disputes.DisputeCtx {
+  return {
+    disputes: s.disputes,
+    weighings: s.weighings,
+    lots: s.lots,
+    parties: s.parties,
+    confirmTokens: s.confirmTokens,
+    ownerName: OWNER.name,
+    workshopName: WORKSHOP.name,
+    now: () => nowIso(s),
+    event: (lotId, type, when, data) => {
+      const chain = s.chains[lotId] ?? [];
+      addEvent(chain, lotId, type, when, data);
+      s.chains[lotId] = chain;
+    },
+    purity: (lotId) => purityText(s.lots.find((l) => l.id === lotId)!),
+    lotTouch: (lotId) => formatTouch(lotTouchBp(s.lots.find((l) => l.id === lotId)!)),
+  };
+}
 
 function party(s: Store, id: string): Party {
   const p = s.parties.find((x) => x.id === id);
@@ -854,6 +914,7 @@ function entriesFor(s: Store, partyId: string): AccountEntry[] {
         gross: w.gross,
         net: w.net,
         confirmUrl: w.status === "pending" ? confirmPathFor(s, w.id) : null,
+        ...disputes.karigarDisputeFacts(disputeCtx(s), w.id),
       };
     });
 }
@@ -899,7 +960,7 @@ function board(s: Store): Board {
       needsYou: s.actions.filter((a) => a.status === "pending").length,
     },
     karigars: rows,
-    alerts: s.alerts,
+    alerts: [...disputes.disputeAlerts(disputeCtx(s)), ...s.alerts],
     lots: openLots.map((l) => toLot(s, l)).sort((a, b) => RISK_ORDER.indexOf(b.risk) - RISK_ORDER.indexOf(a.risk)),
   };
 }
@@ -917,16 +978,16 @@ function decide(s: Store, weighingId: string, decision: Decision, via: string, n
   const p = party(s, lot.karigarId);
   const when = nowIso(s);
   w.confirmations = [...(w.confirmations ?? []), { side: "receiver", via, decision, at: when, name: p.name, note: note ?? null }];
-  const chain = s.chains[lot.id] ?? [];
+  const chain = (s.chains[lot.id] ??= []);
   if (decision === "ok") {
     w.status = "locked";
     w.lockedAt = when;
     addEvent(chain, lot.id, "weighing.locked", when, { weighingId: w.id, weight: w.weight, via, by: p.name });
   } else {
+    // As the running API: his Problem opens a dispute at the usual scale gap.
     w.status = "disputed";
-    addEvent(chain, lot.id, "dispute.opened", when, { weighingId: w.id, via, by: p.name, note: note ?? null });
+    disputes.openDispute(disputeCtx(s), w, "karigar", note ?? "Marked as a problem", when);
   }
-  s.chains[lot.id] = chain;
   return { id: w.id, status: w.status, simulated: via === "demo" || undefined };
 }
 
@@ -1053,6 +1114,7 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
         accountUrl: accountToken ? `/a?t=${accountToken}` : undefined,
         from: { name: WORKSHOP.name },
         ...confirmTrustFields(trustBase(), p.id),
+        ...disputes.karigarDisputeFacts(disputeCtx(s), w.id),
       };
       return view;
     },
@@ -1223,11 +1285,35 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
     },
 
     async createDispute(body) {
+      requireOwner(token);
       const s = store();
       const w = s.weighings.find((x) => x.id === body.weighingId);
       if (!w) throw new ApiError(404, "NOT_FOUND", "Weighing not found");
-      decide(s, w.id, "problem", "app", body.reason);
-      return { id: `d-${w.id}`, weighingId: w.id, reason: body.reason, status: "open" };
+      if (w.status !== "pending") throw new ApiError(409, "NOT_PENDING", "Only a weighing waiting for a confirmation can be disputed. A locked one is corrected by a new entry.");
+      w.status = "disputed";
+      const ctx = disputeCtx(s);
+      const d = disputes.openDispute(ctx, w, "workshop", body.reason, nowIso(s));
+      return disputes.listDisputes(ctx).find((x) => x.id === d.id)!;
+    },
+    async listDisputes(query) {
+      requireOwner(token);
+      return disputes.listDisputes(disputeCtx(store()), query);
+    },
+    async getDispute(id) {
+      requireOwner(token);
+      return disputes.disputeDetail(disputeCtx(store()), id);
+    },
+    async advanceDispute(id, body) {
+      requireOwner(token);
+      return disputes.advanceDispute(disputeCtx(store()), id, body);
+    },
+    async recordAssay(id, body) {
+      requireOwner(token);
+      return disputes.recordAssay(disputeCtx(store()), id, body);
+    },
+    async closeDispute(id, body) {
+      requireOwner(token);
+      return disputes.closeDispute(disputeCtx(store()), id, body);
     },
     async getRecord(t) {
       const s = store();

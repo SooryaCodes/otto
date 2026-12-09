@@ -46,6 +46,10 @@ const TYPE_LABEL: Record<string, string> = {
   "confirmation.requested": "Asked to confirm",
   "confirmation.received": "Reply received",
   "dispute.opened": "Problem raised",
+  "weighing.disputed": "Problem raised",
+  "dispute.advanced": "Dispute moved on",
+  "dispute.assayed": "Assay result",
+  "dispute.closed": "Dispute closed",
   "agent.drafted": "Otto AI drafted",
   "agent.approved": "Owner approved",
   "agent.rejected": "Owner rejected",
@@ -64,6 +68,7 @@ function str(v: unknown): string | null {
   return typeof v === "string" || typeof v === "number" ? String(v) : null;
 }
 
+const STAGE: Record<string, string> = { third_scale: "a third scale", assay: "an assay centre", neutral_person: "a neutral person" };
 const VIA: Record<string, string> = { whatsapp: "WhatsApp", link: "the web link", bench: "the bench tablet", demo: "a sample reply", app: "the owner app" };
 const LANGUAGE: Record<string, string> = { ml: "Malayalam", bn: "Bengali", hi: "Hindi", ta: "Tamil", en: "English" };
 
@@ -91,7 +96,14 @@ function summary(e: ChainedEvent): string {
       const language = str(d.language);
       return `Sent to ${str(d.to) ?? "the karigar"}${via ? ` on ${via}` : ""}${language ? ` in ${LANGUAGE[language] ?? language}` : ""}.`;
     case "dispute.opened":
-      return `${by ?? "The karigar"} said there is a problem${str(d.note) ? `: ${str(d.note)}` : "."}`;
+    case "weighing.disputed":
+      return `${by && by !== "owner" ? by : str(d.userId) ? "The workshop" : "The karigar"} said there is a problem${str(d.note) ? `: ${str(d.note)}` : "."}`;
+    case "dispute.advanced":
+      return `Moved to ${STAGE[str(d.stage) ?? ""] ?? str(d.stage) ?? "the next step"}${str(d.assayCentre) ? ` at ${str(d.assayCentre)}` : ""}${str(d.note) ? `: ${str(d.note)}` : "."}`;
+    case "dispute.assayed":
+      return `Assay touch ${str(d.touch) ?? "written"}${str(d.centre) ? ` from ${str(d.centre)}` : ""}.`;
+    case "dispute.closed":
+      return `${str(d.outcome) ?? "Closed."}${str(d.agreedWeight) ? ` Agreed ${str(d.agreedWeight)}\u202Fg, waiting for his OK.` : ""}`;
     case "agent.drafted":
       return `A ${str(d.kind) ?? "draft"}${str(d.text) ? `: "${str(d.text)}"` : ""}`;
     case "agent.approved":

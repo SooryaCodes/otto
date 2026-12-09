@@ -1,10 +1,12 @@
 import { CircleCheck, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import { confirmWeighing } from "@/app/actions";
 import { readNoticeOnConfirm } from "@/app/trust-actions";
 import { LinkBar } from "@/components/otto/link-bar";
 import { accountErrorText } from "@/components/otto/account-trust";
 import { Art } from "@/components/otto/art";
+import { KarigarDisputeNote } from "@/components/otto/dispute";
 import { Dual, dualInline, DualLabel } from "@/components/otto/dual";
 import { Grams } from "@/components/otto/grams";
 import { LangSwitcher } from "@/components/otto/lang-switcher";
@@ -58,6 +60,8 @@ export default async function ConfirmPage({ params, searchParams }: PageProps<"/
   const notice = w.status === "pending" && noticeNeeded ? await load(() => getApi().getNotice(locale)) : null;
   const action = confirmWeighing.bind(null, token);
   const lang = sp.lang === locale ? locale : "";
+  const dw = await getTranslations({ locale, namespace: "disputes" });
+  const dwEn = en ? await getTranslations({ locale: "en", namespace: "disputes" }) : null;
   const lotParts = [c("lot", { ref: view.lot.ref }), view.lot.item, view.lot.metal === "silver" ? touch.t("silver") : view.lot.purity, view.lot.dueDate ? c("due", { date: formatDay(view.lot.dueDate, locale) }) : null].filter(
     (x): x is string => !!x,
   );
@@ -89,6 +93,12 @@ export default async function ConfirmPage({ params, searchParams }: PageProps<"/
       </div>
 
       <div>
+        {view.correctionOf ? (
+          // An agreed weighing after a dispute: say what it stands in for.
+          <p className="mt-3 text-[15px] font-medium">
+            {dw("karigar.correctionOf", { value: view.correctionOf.weight ? `${view.correctionOf.weight}\u202Fg` : (view.correctionOf.touch ?? "") })}
+          </p>
+        ) : null}
         <WeighingFacts w={w} labels={touch.labels} className="mt-3 text-[15px]" />
         <p className="mt-3 text-sm text-ink-2">
           {lotParts.map((part, i) => (
@@ -164,6 +174,17 @@ export default async function ConfirmPage({ params, searchParams }: PageProps<"/
                 <button className="h-13 w-full rounded-full bg-surface-2 font-semibold text-bad hover:bg-surface-3">{t("sendProblem")}</button>
               </form>
             </details>
+          </div>
+        ) : w.status === "disputed" && view.dispute ? (
+          // In dispute: the step it is at, and the agreed weighing's button once one waits for him.
+          <div role="status" className="rounded-[20px] bg-surface p-5">
+            <TriangleAlert className="size-6 text-bad" aria-hidden />
+            <KarigarDisputeNote
+              d={view.dispute}
+              t={dw}
+              check={<DualLabel main={dw("karigar.check")} english={dwEn ? dwEn("karigar.check") : null} />}
+              className="mt-3 [&>p:first-child]:text-lg"
+            />
           </div>
         ) : (
           <Outcome status={w.status} text={{ locked: t("doneLocked"), disputed: t("doneProblem"), blocked: t("blocked") }} />

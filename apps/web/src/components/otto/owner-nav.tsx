@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Ellipsis, FileText, Inbox, MessageSquareWarning, Package, Stamp, Sun, Tablet, Users, type LucideIcon } from "lucide-react";
+import { ArrowRight, Ellipsis, FileText, Inbox, MessageSquareWarning, Package, Scale, Stamp, Sun, Tablet, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -21,6 +21,7 @@ const DAILY: Item[] = [
 
 /** The paperwork around the gold. */
 const RECORDS: Item[] = [
+  { href: "/disputes", label: "Disputes", icon: Scale },
   { href: "/hallmarking", label: "Hallmarking", icon: Stamp },
   { href: "/papers", label: "Papers", icon: FileText },
   { href: "/grievances", label: "Complaints", icon: MessageSquareWarning },

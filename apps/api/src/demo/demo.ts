@@ -267,6 +267,7 @@ export class DemoService {
     await weigh('lot_demo_7', 'pty_demo_selvam', 'issue', 'metal', 250_000, 'locked', 11, { touchBp: 9250 });
     await tx.update(s.lots).set({ status: 'closed', closedAt: new Date() }).where(eq(s.lots.id, 'lot_demo_3'));
     await this.events.append(tx, w, { type: 'lot.closed', lotId: 'lot_demo_3', data: { issued: '59.082', piece: '57.300', scrap: '1.420', loss: '0.362', lossBp: 61, by: 'otto' } });
+    await this.seedDispute(tx, weigh, ownerId);
 
     // Money given outside the settlement: a weekly advance Manoj signed for, and one still waiting for Biswajit.
     const give = async (id: string, partyId: string, kind: 'advance' | 'part_payment', amountPaise: number, date: string, note: string, status: 'locked' | 'pending') => {
@@ -284,6 +285,27 @@ export class DemoService {
     // The notice, opt-ins, an under-18 helper with his guardian, a complaint, message costs and a voice note.
     await seedTrust(tx, { events: this.events, links: this.links, files: this.files }, w, 'Sample Gold Works');
     await this.seedPlanner(tx, today, ownerId);
+  }
+
+  /**
+   * One open dispute, so the Disputes screen has something real on it: gold given to Biswajit for the
+   * pendant read 8.000 g; his scale said 7.500 g, more than the usual 0.300 g gap, so both are taking
+   * it to the third scale they named. Nothing about it counts until both agree.
+   */
+  private async seedDispute(tx: Tx, weigh: (lotId: string, partyId: string, direction: 'issue', kind: 'metal', mg: number, status: 'pending', n: number) => Promise<void>, ownerId: string) {
+    const w = DEMO_WORKSHOP_ID;
+    const weighingId = 'wgh_demo_12';
+    const partyId = 'pty_demo_biswajit';
+    const note = 'My scale shows 7.500';
+    await weigh('lot_demo_1', partyId, 'issue', 'metal', 8_000, 'pending', 12);
+    await tx.insert(s.confirmations).values({ id: newId('cnf'), weighingId, partyId, side: 'receiver', via: 'demo', decision: 'problem', note });
+    await tx.update(s.weighings).set({ status: 'disputed' }).where(eq(s.weighings.id, weighingId));
+    const disputeId = 'dsp_demo_1';
+    await tx.insert(s.disputes).values({ id: disputeId, workshopId: w, weighingId, kind: 'weight', openedBy: partyId, reason: note });
+    await this.events.append(tx, w, { type: 'weighing.disputed', lotId: 'lot_demo_1', data: { weighingId, disputeId, kind: 'weight', via: 'demo', partyId, note } });
+    const moved = 'The gap is 0.500 g, more than our usual 0.300 g. Both of us weigh it at Sample Hallmarking Centre.';
+    await tx.update(s.disputes).set({ stage: 'third_scale' }).where(eq(s.disputes.id, disputeId));
+    await this.events.append(tx, w, { type: 'dispute.advanced', lotId: 'lot_demo_1', data: { disputeId, stage: 'third_scale', note: moved, by: ownerId } });
   }
 
   /**

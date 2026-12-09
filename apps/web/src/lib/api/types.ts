@@ -287,6 +287,10 @@ export interface ConfirmView {
   /** Trust batch: whether this person may confirm now, and the notice version in force. */
   gate?: ConfirmGate;
   noticeVersion?: string;
+  /** In dispute: its step, and the agreed weighing with its own link once one waits for him. */
+  dispute?: KarigarDispute | null;
+  /** An agreed weighing: what it stands in for. */
+  correctionOf?: CorrectionOf | null;
 }
 
 /** GET /bench/:workshopId/waiting: one row per weighing waiting at the bench. */
@@ -367,6 +371,10 @@ export interface AccountEntry {
   net?: WeightText | null;
   /** Running API: a signed confirm link on a weighing still waiting for his OK, null otherwise. */
   confirmUrl?: string | null;
+  /** In dispute: its step, and the agreed weighing waiting for his OK. */
+  dispute?: KarigarDispute | null;
+  /** An agreed weighing: the reading it stands in for. */
+  correctionOf?: CorrectionOf | null;
 }
 
 export interface Account {
@@ -405,6 +413,8 @@ export interface BoardAlert {
   body?: string;
   lotId?: string;
   partyId?: string;
+  /** kind "dispute": the open dispute it is about. */
+  disputeId?: string;
   simulated?: boolean;
 }
 
@@ -473,11 +483,106 @@ export interface ConsentGrant {
   link: string;
 }
 
+// Disputes: the numbers differ. GET /disputes and GET /disputes/:id (apps/api disputes.ts).
+
+export type DisputeStep = "scale_gap" | "third_scale" | "assay" | "neutral_person";
+export type DisputeStage = DisputeStep | "closed";
+export type DisputeKind = "weight" | "touch";
+
+/** The agreed weighing a closed dispute made: waiting for his OK, locked, or disputed again. */
+export interface DisputeCorrection {
+  id: string;
+  weight: WeightText | null;
+  touch: string | null;
+  status: WeighingStatus;
+}
+
+/** One row of GET /disputes. */
 export interface Dispute {
   id: string;
-  weighingId: string;
+  kind: DisputeKind;
+  stage: DisputeStage;
   reason: string;
-  status: string;
+  outcome: string | null;
+  assay: null | { centre: string; touch: string | null; note: string | null; at: IsoDateTime | null };
+  weighing: { id: string; weight: WeightText | null; touch: string | null; status: WeighingStatus; direction: Direction };
+  correction: DisputeCorrection | null;
+  lot: { id: string; ref: string; item: string };
+  party: { id: string; name: string };
+  openedBy?: "karigar" | "workshop";
+  createdAt: IsoDateTime;
+  closedAt: IsoDateTime | null;
+}
+
+/** What one side said about a weighing, and when. */
+export interface DisputeSaid {
+  side: "giver" | "receiver";
+  name: string | null;
+  decision: Decision;
+  via: string;
+  note: string | null;
+  at: IsoDateTime;
+}
+
+/** One step of a dispute, from the workshop's chain. */
+export interface DisputeStepDone {
+  kind: "opened" | "moved" | "assayed" | "closed";
+  stage: DisputeStage;
+  note: string | null;
+  at: IsoDateTime;
+  by: string | null;
+  centre?: string | null;
+  touch?: string | null;
+  weight?: WeightText | null;
+}
+
+/** GET /disputes/:id: everything the dispute screen shows. */
+export interface DisputeDetail extends Omit<Dispute, "weighing" | "correction" | "lot" | "party"> {
+  openedBy: "karigar" | "workshop";
+  ladder: DisputeStep[];
+  /** The usual gap both sides accept: grams for a weight, touch for a touch. */
+  usualGap: string;
+  weighing: {
+    id: string;
+    direction: Direction;
+    kind: WeighingKind;
+    weight: WeightText | null;
+    touch: string | null;
+    status: WeighingStatus;
+    photoUrl: string;
+    slipUrl: string | null;
+    phoneReading: string | null;
+    cloudReading: string | null;
+    stones: { count: number | null; weight: WeightText; carats: string } | null;
+    findings: Finding[];
+    capturedAt: IsoDateTime;
+    createdAt: IsoDateTime;
+    said: DisputeSaid[];
+  };
+  correction: (DisputeCorrection & { createdAt: IsoDateTime; lockedAt: IsoDateTime | null; said: DisputeSaid[] }) | null;
+  lot: { id: string; ref: string; item: string; metal: Metal; purity: string; touch: string };
+  party: { id: string; name: string; language: Language };
+  steps: DisputeStepDone[];
+  /** What the workshop may do now (rules in @otto/domain). */
+  actions: { next: DisputeStep | null; advance: DisputeStep[]; recordAssay: boolean; close: boolean; primary: "advance" | "assay" | "close" | null };
+}
+
+/** A disputed weighing as the karigar sees it on his account and his confirm link. */
+export interface KarigarDispute {
+  id: string;
+  kind: DisputeKind;
+  stage: DisputeStage;
+  assayCentre: string | null;
+  closedAt: IsoDateTime | null;
+  correction: (DisputeCorrection & { confirmUrl: string | null }) | null;
+}
+
+/** On an agreed weighing: the dispute it closed and the reading it stands in for. */
+export interface CorrectionOf {
+  disputeId: string;
+  weighingId: string;
+  weight: WeightText | null;
+  touch: string | null;
 }
 
 /**

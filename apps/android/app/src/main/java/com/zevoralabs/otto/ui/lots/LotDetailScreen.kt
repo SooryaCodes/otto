@@ -66,6 +66,7 @@ import com.zevoralabs.otto.ui.format.Dates
 import com.zevoralabs.otto.ui.format.WeightText
 import com.zevoralabs.otto.ui.nav.LocalContainer
 import com.zevoralabs.otto.ui.papers.LotHuidsCard
+import com.zevoralabs.otto.ui.disputes.LotDisputesCard
 import com.zevoralabs.otto.ui.theme.OttoColors
 import com.zevoralabs.otto.ui.theme.OttoType
 import kotlinx.coroutines.launch
@@ -111,7 +112,7 @@ class LotDetailViewModel(private val repo: OttoRepository, private val lotId: St
 }
 
 @Composable
-fun LotDetailScreen(lotId: String, onBack: () -> Unit, onWeigh: () -> Unit, onAddHuid: () -> Unit = {}) {
+fun LotDetailScreen(lotId: String, onBack: () -> Unit, onWeigh: () -> Unit, onAddHuid: () -> Unit = {}, onDispute: (String) -> Unit = {}) {
     val container = LocalContainer.current
     val vm: LotDetailViewModel = viewModel(key = "lot-$lotId") { LotDetailViewModel(container.repository, lotId) }
     var askClose by remember { mutableStateOf(false) }
@@ -151,6 +152,8 @@ fun LotDetailScreen(lotId: String, onBack: () -> Unit, onWeigh: () -> Unit, onAd
                     }
                     item { WeightsCard(lot, Modifier.padding(horizontal = ScreenPadding)) }
                     item { StepsCard(lot, Modifier.padding(horizontal = ScreenPadding)) }
+                    // Its disputes, open and closed, each opening on its own screen. Hidden when there are none.
+                    item { LotDisputesCard(lot.id, onDispute, Modifier.padding(horizontal = ScreenPadding)) }
                     item { HallmarkingCard(lot.id, Modifier.padding(horizontal = ScreenPadding)) }
                     item { LotHuidsCard(lot.id, onAdd = onAddHuid, Modifier.padding(horizontal = ScreenPadding)) }
                     item { ChainCard(vm.events, Modifier.padding(horizontal = ScreenPadding)) }

@@ -43,6 +43,8 @@ import com.zevoralabs.otto.data.model.NewHallmarkTrip
 import com.zevoralabs.otto.data.model.OptInChannel
 import com.zevoralabs.otto.data.model.PartyPatch
 import com.zevoralabs.otto.data.model.PrivacyNoticeText
+import com.zevoralabs.otto.data.model.Dispute
+import com.zevoralabs.otto.data.model.DisputeDetail
 import com.zevoralabs.otto.data.queue.DrainResult
 import com.zevoralabs.otto.data.queue.SendOutcome
 import com.zevoralabs.otto.data.queue.WeighingQueue
@@ -364,6 +366,30 @@ class OttoRepository(
 
     suspend fun answerGrievance(id: String, answer: String): OwnerGrievance =
         withContext(Dispatchers.IO) { api().answerGrievance(id, answer.trim()) }
+
+    // Disputes and assay: reads cached (they still show offline), changes online only.
+
+    /** [status] open or closed; [lotId] one lot's. Newest first, as the API sends them. */
+    suspend fun disputes(status: String? = null, lotId: String? = null): Loaded<List<Dispute>> =
+        cached("disputes:${status ?: "all"}:${lotId ?: "all"}", ListSerializer(Dispute.serializer())) { api().disputes(status = status, lotId = lotId) }
+
+    suspend fun dispute(id: String): Loaded<DisputeDetail> = cached("dispute:$id", DisputeDetail.serializer()) { api().dispute(id) }
+
+    suspend fun advanceDispute(id: String, stage: String, note: String, assayCentre: String?) = withContext(Dispatchers.IO) {
+        api().advanceDispute(id, stage, note.trim(), assayCentre?.trim()?.ifBlank { null })
+        Log.i(TAG, "Dispute $id moved to $stage")
+    }
+
+    suspend fun recordAssay(id: String, touch: String, note: String?) = withContext(Dispatchers.IO) {
+        api().recordAssay(id, touch, note?.trim()?.ifBlank { null })
+        Log.i(TAG, "Assay touch recorded on dispute $id")
+    }
+
+    /** With an agreed weight or touch, the API makes a new weighing that waits for his OK. */
+    suspend fun closeDispute(id: String, outcome: String, agreedWeight: String?, agreedTouch: String?) = withContext(Dispatchers.IO) {
+        api().closeDispute(id, outcome.trim(), agreedWeight, agreedTouch)
+        Log.i(TAG, "Dispute $id closed (agreed weight ${agreedWeight != null}, agreed touch ${agreedTouch != null})")
+    }
 
     private fun decodeWeighing(text: String): Weighing = json.decodeFromString(Weighing.serializer(), text)
 

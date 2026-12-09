@@ -33,6 +33,11 @@ import com.zevoralabs.otto.data.model.NewAway
 import com.zevoralabs.otto.data.model.NoticeShown
 import com.zevoralabs.otto.data.model.PartyPatch
 import com.zevoralabs.otto.data.model.PrivacyNoticeText
+import com.zevoralabs.otto.data.model.AdvanceDispute
+import com.zevoralabs.otto.data.model.AssayResult
+import com.zevoralabs.otto.data.model.CloseDispute
+import com.zevoralabs.otto.data.model.Dispute
+import com.zevoralabs.otto.data.model.DisputeDetail
 import okhttp3.MultipartBody
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -169,4 +174,22 @@ interface OttoService {
 
     @POST("grievances/{id}/answer")
     suspend fun answerGrievance(@Path("id") id: String, @Body body: AnswerRequest): OwnerGrievance
+
+    // Disputes and assay
+
+    @GET("disputes")
+    suspend fun disputes(@Query("status") status: String?, @Query("lotId") lotId: String?, @Query("partyId") partyId: String?): List<Dispute>
+
+    @GET("disputes/{id}")
+    suspend fun dispute(@Path("id") id: String): DisputeDetail
+
+    /** The answer is the dispute row; the screen asks for the detail again, so the body is not read (Retrofit's Unit). */
+    @POST("disputes/{id}/advance")
+    suspend fun advanceDispute(@Path("id") id: String, @Body body: AdvanceDispute): Unit
+
+    @POST("disputes/{id}/assay")
+    suspend fun recordAssay(@Path("id") id: String, @Body body: AssayResult): Unit
+
+    @POST("disputes/{id}/close")
+    suspend fun closeDispute(@Path("id") id: String, @Body body: CloseDispute): Unit
 }

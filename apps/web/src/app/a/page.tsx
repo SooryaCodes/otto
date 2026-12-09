@@ -8,6 +8,7 @@ import { ComplaintsPart, GuardianCard, NoticeFirst, WhatsAppPart, accountErrorTe
 import { Art } from "@/components/otto/art";
 import { HelpButton } from "@/components/otto/help-button";
 import { helpCopy } from "@/i18n/help";
+import { KarigarDisputeNote, type DisputeWords } from "@/components/otto/dispute";
 import { Dual, dualInline, DualLabel } from "@/components/otto/dual";
 import { EmptyState } from "@/components/otto/empty-state";
 import { Grams } from "@/components/otto/grams";
@@ -43,6 +44,10 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
   const gloss = (key: Parameters<T>[0]) => (tEn ? tEn(key) : null);
   const m = await getTranslations({ locale, namespace: "money" });
   const mEn = locale === "en" ? null : await getTranslations({ locale: "en", namespace: "money" });
+  // A weighing in dispute says so, with its step; an agreed one waiting for him has its button.
+  const dw = await getTranslations({ locale, namespace: "disputes" });
+  const dwEn = locale === "en" ? null : await getTranslations({ locale: "en", namespace: "disputes" });
+  const checkAgreed = <DualLabel main={dw("karigar.check")} english={dwEn ? dwEn("karigar.check") : null} />;
 
   if (!res || !res.ok) {
     const invalid = !res || (res.error instanceof ApiError && res.error.status < 500 && res.error.code !== "NETWORK");
@@ -160,7 +165,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
         <Section id="waiting" title={t("settlementStatus.pending")}>
           <ul className="space-y-4">
             {toAnswer.map((e) => (
-              <ToAnswer key={e.id} e={e} locale={locale} c={c} check={tr.confirm("title")} checkEn={locale === "en" ? null : tr.en.confirm("title")} />
+              <ToAnswer key={e.id} e={e} locale={locale} c={c} dw={dw} check={tr.confirm("title")} checkEn={locale === "en" ? null : tr.en.confirm("title")} />
             ))}
             {waiting.map((s) => (
               <SettlementCard key={s.id} s={s} token={token} locale={locale} t={t} tEn={tEn} m={m} />
@@ -206,7 +211,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
         ) : (
           <ul className="rounded-[20px] bg-surface p-2">
             {account.entries.map((e) => (
-              <Entry key={e.id} e={e} locale={locale} t={t} c={c} facts={touch.labels} />
+              <Entry key={e.id} e={e} locale={locale} t={t} c={c} facts={touch.labels} dw={dw} checkAgreed={checkAgreed} />
             ))}
           </ul>
         )}
@@ -525,7 +530,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
 }
 
 /** One weight waiting for his OK, at the top of his account, with the button that opens it to answer. */
-function ToAnswer({ e, locale, c, check, checkEn }: { e: AccountEntry; locale: Locale; c: C; check: string; checkEn: string | null }) {
+function ToAnswer({ e, locale, c, dw, check, checkEn }: { e: AccountEntry; locale: Locale; c: C; dw: DisputeWords; check: string; checkEn: string | null }) {
   return (
     <li className="rounded-[20px] bg-surface p-5">
       <div className="flex items-center gap-4">
@@ -540,6 +545,12 @@ function ToAnswer({ e, locale, c, check, checkEn }: { e: AccountEntry; locale: L
           <p className="truncate text-sm text-ink-2">{e.lot.item}</p>
         </div>
       </div>
+      {e.correctionOf ? (
+        // An agreed weighing: what it stands in for, so he knows why it came.
+        <p className="mt-3 text-[15px] text-ink-2">
+          {dw("karigar.correctionOf", { value: e.correctionOf.weight ? `${e.correctionOf.weight}\u202Fg` : (e.correctionOf.touch ?? "") })}
+        </p>
+      ) : null}
       <a
         href={e.confirmUrl!}
         className="mt-4 flex min-h-14 w-full items-center justify-center rounded-full bg-ink px-5 py-3 text-lg leading-snug font-semibold text-ground active:translate-y-px"
@@ -550,7 +561,23 @@ function ToAnswer({ e, locale, c, check, checkEn }: { e: AccountEntry; locale: L
   );
 }
 
-function Entry({ e, locale, t, c, facts }: { e: AccountEntry; locale: Locale; t: T; c: C; facts: FactLabels }) {
+function Entry({
+  e,
+  locale,
+  t,
+  c,
+  facts,
+  dw,
+  checkAgreed,
+}: {
+  e: AccountEntry;
+  locale: Locale;
+  t: T;
+  c: C;
+  facts: FactLabels;
+  dw: DisputeWords;
+  checkAgreed: React.ReactNode;
+}) {
   return (
     <li className="flex items-center gap-3 rounded-[14px] px-2 py-2.5">
       <a href={e.photoUrl} target="_blank" rel="noreferrer" className="shrink-0" aria-label={c("seePhoto")}>
@@ -568,6 +595,7 @@ function Entry({ e, locale, t, c, facts }: { e: AccountEntry; locale: Locale; t:
         <Status tone={statusTone[e.status]} className="mt-1 whitespace-normal">
           {c(`status.${e.status}`)}
         </Status>
+        {e.dispute ? <KarigarDisputeNote d={e.dispute} t={dw} check={checkAgreed} className="mt-2" /> : null}
       </div>
     </li>
   );

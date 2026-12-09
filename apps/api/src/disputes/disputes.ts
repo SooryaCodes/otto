@@ -1,15 +1,18 @@
-import { Body, Controller, Get, Inject, Injectable, Logger, Module, Param, Post } from '@nestjs/common';
-import { formatCarats, formatTouch, formatWeight, parseTouch, parseWeight } from '@otto/domain';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { Body, Controller, Get, Inject, Injectable, Logger, Module, Param, Post, Query } from '@nestjs/common';
+import { type CheckFinding, canAdvanceDispute, disputeActions, disputeLadder, formatCarats, formatTouch, formatWeight, parseTouch, parseWeight } from '@otto/domain';
+import { and, asc, desc, eq, inArray, ne, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { type AuthUser, CurrentUser } from '../auth/auth.js';
 import { resolveNeedsYou } from '../agent/needs-you.js';
 import { AppError, notFound } from '../common/errors.js';
 import { ConfirmationsService } from '../confirmations/confirmations.service.js';
 import { DB, type Db } from '../db/db.module.js';
-import { confirmations, disputes, lots, parties, weighings } from '../db/schema.js';
+import { confirmations, disputes, events, lots, parties, users, weighings } from '../db/schema.js';
 import { newId } from '../common/ids.js';
 import { EventsService } from '../events/events.service.js';
+import { lotTouchBp } from '../lots/ledger-read.js';
+import { purityLabel } from '../messaging/texts.js';
+import { FILE_STORE, type FileStore } from '../storage/storage.js';
 import { WeighingsModule } from '../weighings/weighings.js';
 
 const touchText = z.string().regex(/^\d{1,3}(\.\d{1,2})?$/);
@@ -31,15 +34,18 @@ const closeSchema = z.object({
   /** The touch both sides accept, usually the assay result. The tested touch stays in the log. */
   agreedTouch: touchText.optional(),
 });
+const listSchema = z.object({
+  /** open: not closed yet. closed: decided. */
+  status: z.enum(['open', 'closed']).optional(),
+  lotId: z.string().min(1).optional(),
+  partyId: z.string().min(1).optional(),
+});
 const openSchema = z.object({
   weighingId: z.string(),
   reason: z.string().min(3).max(500),
   /** weight or touch. Absent: touch when the Checker flagged the touch, else weight. */
   kind: z.enum(['weight', 'touch']).optional(),
 });
-
-/** Order of the steps. A touch dispute goes from the tolerance check to melt and fire assay. */
-const STAGES = ['scale_gap', 'third_scale', 'assay', 'neutral_person'] as const;
 
 function touchBp(text: string): number {
   try {
@@ -66,16 +72,23 @@ export class DisputesService {
     @Inject(DB) private readonly db: Db,
     private readonly events: EventsService,
     private readonly confirmations: ConfirmationsService,
+    @Inject(FILE_STORE) private readonly files: FileStore,
   ) {}
 
-  async list(workshopId: string) {
+  /** Newest first. Filters: open or closed, one lot, one person. */
+  async list(workshopId: string, filter: z.infer<typeof listSchema> = {}) {
+    const conds: SQL[] = [eq(disputes.workshopId, workshopId)];
+    if (filter.status === 'open') conds.push(ne(disputes.stage, 'closed'));
+    if (filter.status === 'closed') conds.push(eq(disputes.stage, 'closed'));
+    if (filter.lotId) conds.push(eq(weighings.lotId, filter.lotId));
+    if (filter.partyId) conds.push(eq(lots.karigarId, filter.partyId));
     const rows = await this.db
       .select({ d: disputes, w: weighings, lot: lots, party: parties })
       .from(disputes)
       .innerJoin(weighings, eq(weighings.id, disputes.weighingId))
       .innerJoin(lots, eq(lots.id, weighings.lotId))
       .innerJoin(parties, eq(parties.id, lots.karigarId))
-      .where(eq(disputes.workshopId, workshopId))
+      .where(and(...conds))
       .orderBy(desc(disputes.createdAt));
     const ids = rows.map((r) => r.d.correctionWeighingId).filter((id): id is string => !!id);
     const corrections = new Map((ids.length ? await this.db.select().from(weighings).where(inArray(weighings.id, ids)) : []).map((c) => [c.id, c]));
@@ -90,9 +103,109 @@ export class DisputesService {
       correction: correctionView(d.correctionWeighingId ? corrections.get(d.correctionWeighingId) : undefined),
       lot: { id: lot.id, ref: lot.ref, item: lot.item },
       party: { id: party.id, name: party.name },
+      /** Who raised it: the karigar (Problem), or the workshop on a weighing still waiting. */
+      openedBy: d.openedBy === party.id ? ('karigar' as const) : ('workshop' as const),
       createdAt: d.createdAt,
       closedAt: d.closedAt,
     }));
+  }
+
+  /**
+   * One dispute for its screen: the weighing as read, what each side said and when, every step with
+   * its note, the steps of its ladder, what the workshop may do now, and the agreed entry with its status.
+   */
+  async detail(workshopId: string, id: string) {
+    const [r] = await this.db
+      .select({ d: disputes, w: weighings, lot: lots, party: parties })
+      .from(disputes)
+      .innerJoin(weighings, eq(weighings.id, disputes.weighingId))
+      .innerJoin(lots, eq(lots.id, weighings.lotId))
+      .innerJoin(parties, eq(parties.id, lots.karigarId))
+      .where(and(eq(disputes.workshopId, workshopId), eq(disputes.id, id)));
+    if (!r) throw notFound('Dispute');
+    const { d, w, lot, party } = r;
+    const [c] = d.correctionWeighingId ? await this.db.select().from(weighings).where(eq(weighings.id, d.correctionWeighingId)) : [];
+    const signed = await this.db
+      .select()
+      .from(confirmations)
+      .where(inArray(confirmations.weighingId, c ? [w.id, c.id] : [w.id]))
+      .orderBy(asc(confirmations.createdAt));
+    const userIds = [...new Set([...signed.map((s) => s.userId), d.openedBy].filter((x): x is string => !!x))];
+    const names = new Map((userIds.length ? await this.db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, userIds)) : []).map((u) => [u.id, u.name]));
+    const said = (weighingId: string) =>
+      signed
+        .filter((s) => s.weighingId === weighingId)
+        .map((s) => ({
+          side: s.side,
+          name: s.partyId ? party.name : (s.userId && names.get(s.userId)) || null,
+          decision: s.decision,
+          via: s.via,
+          note: s.note,
+          at: s.createdAt,
+        }));
+    const openedBy = d.openedBy === party.id ? ('karigar' as const) : ('workshop' as const);
+    // The workshop raised it on a weighing still waiting: its words are the reason, not a signature.
+    const saidOnRead = [
+      ...said(w.id),
+      ...(openedBy === 'workshop' ? [{ side: 'giver' as const, name: names.get(d.openedBy) ?? null, decision: 'problem' as const, via: 'app' as const, note: d.reason, at: d.createdAt }] : []),
+    ].sort((a, b) => a.at.getTime() - b.at.getTime());
+
+    // Every step from the workshop's chain, so the screen shows the same record the evidence file does.
+    const chained = await this.db
+      .select({ type: events.type, payload: events.payload, at: events.createdAt })
+      .from(events)
+      .where(and(eq(events.workshopId, workshopId), eq(events.lotId, w.lotId), inArray(events.type, ['weighing.disputed', 'dispute.advanced', 'dispute.assayed', 'dispute.closed'])))
+      .orderBy(asc(events.seq));
+    const steps = chained
+      .map((e) => ({ type: e.type, data: (e.payload as { data: Record<string, unknown> }).data, at: e.at }))
+      .filter((e) => e.data.disputeId === id)
+      .map((e) => {
+        const by = typeof e.data.by === 'string' ? (names.get(e.data.by) ?? null) : null;
+        const text = (k: string) => (typeof e.data[k] === 'string' ? (e.data[k] as string) : null);
+        if (e.type === 'weighing.disputed') return { kind: 'opened' as const, stage: 'scale_gap' as const, note: text('note') ?? d.reason, at: e.at, by: openedBy === 'karigar' ? party.name : (names.get(d.openedBy) ?? null) };
+        if (e.type === 'dispute.advanced') return { kind: 'moved' as const, stage: text('stage') as typeof d.stage, note: text('note'), centre: text('assayCentre'), at: e.at, by };
+        if (e.type === 'dispute.assayed') return { kind: 'assayed' as const, stage: 'assay' as const, note: text('note'), touch: text('touch'), centre: text('centre'), at: e.at, by };
+        return { kind: 'closed' as const, stage: 'closed' as const, note: text('outcome'), weight: text('agreedWeight'), touch: text('agreedTouch'), at: e.at, by };
+      });
+    const reached = steps.map((s) => s.stage);
+    return {
+      id: d.id,
+      kind: d.kind,
+      stage: d.stage,
+      reason: d.reason,
+      outcome: d.outcome,
+      openedBy,
+      createdAt: d.createdAt,
+      closedAt: d.closedAt,
+      /** The steps that settle this kind, in order; the screen marks where it is. */
+      ladder: disputeLadder(d.kind, reached),
+      /** The usual gap both sides accept: between their scales for a weight, between their tests for a touch. */
+      usualGap: d.kind === 'weight' ? formatWeight(party.scaleGapMg) : formatTouch(party.touchToleranceBp),
+      assay: d.assayCentre ? { centre: d.assayCentre, touch: d.assayTouchBp == null ? null : formatTouch(d.assayTouchBp), note: d.assayNote, at: d.assayAt } : null,
+      weighing: {
+        id: w.id,
+        direction: w.direction,
+        kind: w.kind,
+        weight: w.weightMg == null ? null : formatWeight(w.weightMg),
+        touch: w.touchBp == null ? null : formatTouch(w.touchBp),
+        status: w.status,
+        photoUrl: await this.files.url(w.photoKey),
+        slipUrl: w.slipKey ? await this.files.url(w.slipKey) : null,
+        phoneReading: w.phoneReading,
+        cloudReading: w.cloudReading,
+        stones: w.stoneMg == null && w.stoneCount == null ? null : { count: w.stoneCount, weight: formatWeight(w.stoneMg ?? 0), carats: formatCarats(w.stoneMg ?? 0) },
+        findings: w.findings as CheckFinding[],
+        capturedAt: w.capturedAt,
+        createdAt: w.createdAt,
+        said: saidOnRead,
+      },
+      correction: c ? { ...correctionView(c)!, createdAt: c.createdAt, lockedAt: c.lockedAt, said: said(c.id) } : null,
+      lot: { id: lot.id, ref: lot.ref, item: lot.item, metal: lot.metal, purity: purityLabel(lot.purityPpt), touch: formatTouch(lotTouchBp(lot)) },
+      party: { id: party.id, name: party.name, language: party.language },
+      steps,
+      /** What the workshop may do now (rules in @otto/domain). */
+      actions: disputeActions({ stage: d.stage, kind: d.kind, assayRecorded: d.assayTouchBp != null }),
+    };
   }
 
   /** The owner raises a problem on a weighing still waiting for the other side (a touch flag, say). */
@@ -136,7 +249,7 @@ export class DisputesService {
       const [d] = await tx.select().from(disputes).where(and(eq(disputes.workshopId, user.workshopId), eq(disputes.id, id))).for('update');
       if (!d) throw notFound('Dispute');
       if (d.stage === 'closed') throw new AppError('CLOSED', 'This dispute is closed');
-      if (STAGES.indexOf(input.stage) <= STAGES.indexOf(d.stage as (typeof STAGES)[number])) throw new AppError('BAD_STAGE', 'Disputes only move forward');
+      if (!canAdvanceDispute(d.stage, input.stage)) throw new AppError('BAD_STAGE', 'Disputes only move forward');
       if (input.stage === 'assay' && !input.assayCentre) throw new AppError('ASSAY_CENTRE', 'Name the assay centre both sides agreed on');
       const assayCentre = input.stage === 'assay' ? input.assayCentre! : d.assayCentre;
       const [row] = await tx.update(disputes).set({ stage: input.stage, assayCentre }).where(eq(disputes.id, id)).returning();
@@ -269,8 +382,13 @@ export class DisputesController {
   }
 
   @Get()
-  list(@CurrentUser() user: AuthUser) {
-    return this.disputesService.list(user.workshopId);
+  list(@CurrentUser() user: AuthUser, @Query({ schema: listSchema }) q: z.infer<typeof listSchema>) {
+    return this.disputesService.list(user.workshopId, q);
+  }
+
+  @Get(':id')
+  detail(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.disputesService.detail(user.workshopId, id);
   }
 
   @Post(':id/advance')

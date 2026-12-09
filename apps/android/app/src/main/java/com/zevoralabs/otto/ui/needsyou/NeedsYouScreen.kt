@@ -42,6 +42,7 @@ import com.zevoralabs.otto.data.OttoRepository
 import com.zevoralabs.otto.data.model.ActionSource
 import com.zevoralabs.otto.data.model.AgentAction
 import com.zevoralabs.otto.ui.help.HelpButton
+import com.zevoralabs.otto.ui.disputes.OpenDisputesCard
 import com.zevoralabs.otto.data.model.MoneyEntry
 import com.zevoralabs.otto.ui.parties.MoneyStatusDot
 import com.zevoralabs.otto.ui.parties.moneyKindLabel
@@ -134,13 +135,15 @@ class NeedsYouViewModel(private val repo: OttoRepository) : ViewModel() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NeedsYouScreen(onPerson: (String) -> Unit = {}) {
+fun NeedsYouScreen(onPerson: (String) -> Unit = {}, onDispute: (String) -> Unit = {}, onDisputes: () -> Unit = {}) {
     val container = LocalContainer.current
     val vm: NeedsYouViewModel = viewModel { NeedsYouViewModel(container.repository) }
     val complaints: ComplaintsViewModel = viewModel { ComplaintsViewModel(container.repository) }
     val snackbar = remember { SnackbarHostState() }
     var editing by remember { mutableStateOf<AgentAction?>(null) }
     var rejecting by remember { mutableStateOf<AgentAction?>(null) }
+    // Bumped by a pull, so the open disputes load again with the drafts.
+    var disputesKey by remember { mutableStateOf(0) }
     val context = LocalContext.current
 
     LaunchedEffect(Unit) {
@@ -165,7 +168,7 @@ fun NeedsYouScreen(onPerson: (String) -> Unit = {}) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        PullToRefreshBox(vm.refreshing || complaints.refreshing, { vm.refresh(true); complaints.refresh(true) }, Modifier.fillMaxSize()) {
+        PullToRefreshBox(vm.refreshing || complaints.refreshing, { vm.refresh(true); complaints.refresh(true); disputesKey++ }, Modifier.fillMaxSize()) {
             LazyColumn(
                 Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 32.dp),
@@ -233,6 +236,8 @@ fun NeedsYouScreen(onPerson: (String) -> Unit = {}) {
                         }
                     }
                 }
+                // Open disputes wait on the owner, whatever the drafts did: each opens on its own screen.
+                item(key = "disputes") { OpenDisputesCard(onDispute, onDisputes, Modifier.padding(horizontal = ScreenPadding), refreshKey = disputesKey) }
                 // Complaints have their own 90-day clock, so they show whatever the drafts did.
                 item(key = "complaints") { ComplaintsCard(complaints, Modifier.padding(horizontal = ScreenPadding)) }
                 (vm.state as? LoadState.Ready)?.let { s -> item { UpdatedNote(s) } }
