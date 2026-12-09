@@ -32,6 +32,12 @@ object Dates {
         return date.format(DateTimeFormatter.ofPattern("EEE d MMM", locale())).keep()
     }
 
+    /** A moment from the API ("2026-12-09T18:33:52Z") as the day it was on this phone: "Thu 10 Dec" in India. */
+    fun dayOf(iso: String?): String {
+        val time = iso?.let { runCatching { OffsetDateTime.parse(it) }.getOrNull() } ?: return day(iso)
+        return day(time.atZoneSameInstant(ZoneId.systemDefault()).toLocalDate().toString())
+    }
+
     /** "2026-12-05" -> "Fri" if within a week, else "5 Dec". For "Due Fri". */
     fun dayShort(iso: String?): String {
         val date = iso?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() } ?: return iso ?: ""

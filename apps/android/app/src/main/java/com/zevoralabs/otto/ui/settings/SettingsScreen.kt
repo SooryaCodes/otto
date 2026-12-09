@@ -1,5 +1,10 @@
 package com.zevoralabs.otto.ui.settings
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Row
+import androidx.compose.runtime.LaunchedEffect
+import com.zevoralabs.otto.ui.format.RateLabel
+import com.zevoralabs.otto.data.papers.PaperRates
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -162,6 +167,7 @@ fun SettingsScreen(onBack: () -> Unit) {
             )
             Column(Modifier.padding(horizontal = ScreenPadding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 WorkshopCard(workshopVm, canEdit = settings.isOwner)
+                RatesCard()
                 OttoCard {
                     CardHeading(stringResource(R.string.settings_language))
                     Spacer(Modifier.height(10.dp))
@@ -333,4 +339,45 @@ fun SwitchSourceDialog(toFake: Boolean, waiting: Int, onConfirm: () -> Unit, onD
         confirmButton = { TextAction(stringResource(R.string.source_switch), onConfirm) },
         dismissButton = { TextAction(stringResource(R.string.action_cancel), onDismiss) },
     )
+}
+
+/**
+ * Today's rate, as the owner set it on the web (Papers): each rate labelled from the purity it was
+ * saved for, so a rate saved for 999 reads 24K, never a fixed 22K. Read only here.
+ */
+@Composable
+private fun RatesCard() {
+    val container = LocalContainer.current
+    var rates by remember { mutableStateOf<PaperRates?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        try {
+            rates = container.papersApi().settings().rates
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("OttoSettings", "Rates not loaded", e)
+            failed = true
+        }
+    }
+    OttoCard {
+        CardHeading(stringResource(R.string.rate_title))
+        Spacer(Modifier.height(8.dp))
+        val r = rates
+        if (r == null) {
+            Text(if (failed) stringResource(R.string.rate_none) else "", style = OttoType.Note)
+        } else {
+            RateRow(stringResource(R.string.rate_gold, RateLabel.purity("gold", r.gold?.purityPpt ?: 916)), r.gold?.text)
+            RateRow(stringResource(R.string.rate_silver, RateLabel.purity("silver", r.silver?.purityPpt ?: 999)), r.silver?.text)
+        }
+        Text(stringResource(R.string.rate_note), style = OttoType.Small, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+@Composable
+private fun RateRow(label: String, value: String?) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = OttoType.Body.copy(color = OttoColors.Ink2), modifier = Modifier.weight(1f))
+        Text(value ?: stringResource(R.string.rate_none), style = OttoType.BodyStrong, maxLines = 1)
+    }
 }

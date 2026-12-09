@@ -21,9 +21,17 @@ sealed interface UiText {
     }
 
     companion object {
+        /** API codes said in the app's language rather than the API's English. */
+        private val CODES = mapOf(
+            "AWAY_REASON_NOT_KEPT" to R.string.error_away_reason,
+            "PAYMENT_MORE_THAN_LEFT" to R.string.error_payment_too_much,
+            "NOTHING_LEFT" to R.string.error_nothing_left,
+            "SETTLEMENT_NOT_APPROVED" to R.string.error_not_approved,
+        )
+
         fun of(error: Throwable): UiText = when (error) {
             is OfflineException -> Res(R.string.error_offline_nothing)
-            is ApiException -> Raw(error.message)
+            is ApiException -> CODES[error.code]?.let { Res(it) } ?: Raw(error.message)
             else -> Res(R.string.error_generic, listOf(error.message ?: error.javaClass.simpleName))
         }
     }

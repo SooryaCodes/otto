@@ -45,6 +45,8 @@ import com.zevoralabs.otto.ui.help.HelpButton
 import com.zevoralabs.otto.data.model.MoneyEntry
 import com.zevoralabs.otto.ui.parties.MoneyStatusDot
 import com.zevoralabs.otto.ui.parties.moneyKindLabel
+import com.zevoralabs.otto.ui.parties.paymentModeLabel
+import com.zevoralabs.otto.data.model.MoneyKind
 import com.zevoralabs.otto.ui.components.ArtPiece
 import com.zevoralabs.otto.ui.components.CardHeading
 import com.zevoralabs.otto.ui.components.Disclosure
@@ -82,6 +84,9 @@ class NeedsYouViewModel(private val repo: OttoRepository) : ViewModel() {
     /** Money given that the karigar has not said OK to yet. It does not count until he does. */
     var moneyWaiting by mutableStateOf<List<MoneyEntry>>(emptyList())
         private set
+    /** Items that left the list on their own: what they were about was decided elsewhere. */
+    var resolved by mutableStateOf<List<AgentAction>>(emptyList())
+        private set
     var refreshing by mutableStateOf(false)
         private set
     var openId by mutableStateOf<String?>(null)
@@ -99,6 +104,7 @@ class NeedsYouViewModel(private val repo: OttoRepository) : ViewModel() {
             refreshing = pulled
             state = load { repo.pendingActions() }
             moneyWaiting = runCatching { repo.moneyWaiting().value }.getOrDefault(moneyWaiting)
+            resolved = runCatching { repo.resolvedActions().value }.getOrDefault(resolved)
             refreshing = false
         }
     }
@@ -214,8 +220,16 @@ fun NeedsYouScreen(onPerson: (String) -> Unit = {}) {
                                 }
                             }
                         }
-                        if (vm.moneyWaiting.isNotEmpty()) {
-                            item { MoneyWaitingCard(vm.moneyWaiting, onPerson, Modifier.padding(horizontal = ScreenPadding)) }
+                        // Payments against a settlement he has not confirmed: still owed until he does.
+                        val (payments, given) = vm.moneyWaiting.partition { it.kind == MoneyKind.PAYMENT }
+                        if (payments.isNotEmpty()) {
+                            item { PaymentsWaitingCard(payments, onPerson, Modifier.padding(horizontal = ScreenPadding)) }
+                        }
+                        if (given.isNotEmpty()) {
+                            item { MoneyWaitingCard(given, onPerson, Modifier.padding(horizontal = ScreenPadding)) }
+                        }
+                        if (vm.resolved.isNotEmpty()) {
+                            item { ResolvedCard(vm.resolved, Modifier.padding(horizontal = ScreenPadding)) }
                         }
                     }
                 }
@@ -342,6 +356,40 @@ private fun MoneyWaitingCard(entries: List<MoneyEntry>, onPerson: (String) -> Un
                 trailing = { MoneyStatusDot(e.status) },
                 onClick = { onPerson(e.partyId) },
             )
+        }
+    }
+}
+
+/** Payments against a settlement he has not said OK to: they count as paid, and stop being owed, only after his OK. */
+@Composable
+private fun PaymentsWaitingCard(entries: List<MoneyEntry>, onPerson: (String) -> Unit, modifier: Modifier) {
+    OttoCard(modifier) {
+        CardHeading(stringResource(R.string.money_payments_waiting_title))
+        Text(stringResource(R.string.money_payments_waiting_hint), style = OttoType.Note)
+        Spacer(Modifier.height(4.dp))
+        entries.forEach { e ->
+            ListRow(
+                title = e.amountText,
+                note = listOfNotNull(e.party?.name, e.mode?.let { paymentModeLabel(it) }, Dates.day(e.date), e.reference).joinToString(" · "),
+                trailing = { MoneyStatusDot(e.status) },
+                onClick = { onPerson(e.partyId) },
+            )
+        }
+    }
+}
+
+/** Items that left Needs you on their own, each with why. Shown folded, newest first; nothing to do here. */
+@Composable
+private fun ResolvedCard(items: List<AgentAction>, modifier: Modifier) {
+    OttoCard(modifier) {
+        Disclosure(stringResource(R.string.otto_resolved_title) + " (" + items.size + ")") {
+            Text(stringResource(R.string.otto_resolved_hint), style = OttoType.Note)
+            items.take(20).forEach { a ->
+                ListRow(
+                    title = Dates.inText(a.title),
+                    note = listOfNotNull(a.resolvedWhy, a.decidedAt?.let { Dates.dayTime(it) }).joinToString(" · "),
+                )
+            }
         }
     }
 }

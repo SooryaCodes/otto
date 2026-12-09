@@ -70,6 +70,8 @@ data class Terms(
     val whoHallmarks: String,
     val scaleGapMg: Int,
     val purityPpt: Int,
+    /** Labour per gram of silver, paise. Null: none agreed, so silver lots carry no labour (never the gold rate). */
+    val silverLabourPaisePerGram: Long? = null,
 )
 
 @Serializable
@@ -411,7 +413,15 @@ data class AgentAction(
     val createdAt: String = "",
     val decidedAt: String? = null,
     val decidedBy: String? = null,
+    /** Set when it left Needs you on its own: what it was about was decided elsewhere. */
+    val resolvedWhy: String? = null,
 )
+
+object ActionStatus {
+    const val PENDING = "pending"
+    /** What it was about was decided elsewhere (he said OK, the guardian agreed), so it left Needs you. */
+    const val RESOLVED = "resolved"
+}
 
 object ActionSource {
     const val LYZR = "lyzr"
@@ -438,6 +448,16 @@ data class ApiErrorDetail(val code: String, val message: String = "", val detail
 object MoneyKind {
     const val ADVANCE = "advance"
     const val PART_PAYMENT = "part_payment"
+    /** Paid against a settlement he approved; never taken off another settlement. */
+    const val PAYMENT = "payment"
+}
+
+/** How a settlement was paid. */
+object PaymentMode {
+    const val CASH = "cash"
+    const val BANK_TRANSFER = "bank_transfer"
+    const val UPI = "upi"
+    val all = listOf(CASH, BANK_TRANSFER, UPI)
 }
 
 object MoneyStatus {
@@ -464,6 +484,12 @@ data class MoneyEntry(
     val createdAt: String = "",
     val lockedAt: String? = null,
     val replayed: Boolean = false,
+    /** A payment: the settlement it pays, how, the bank or UPI reference, and TDS taken off as the owner wrote it. */
+    val settlementId: String? = null,
+    val mode: String? = null,
+    val reference: String? = null,
+    val tdsPaise: Long? = null,
+    val tdsText: String? = null,
 )
 
 /** POST /money. Without a date the API uses today in India. `clientId` makes a retry return the first entry. */
@@ -502,6 +528,11 @@ data class SettlementLotLine(
     val item: String,
     val piece: String = "0.000",
     val labour: String = "",
+    val metal: String = "gold",
+    /** The rate it was paid at per gram, or null when no rate was agreed for its metal. */
+    val rate: String? = null,
+    /** No labour rate agreed for this lot's metal (silver), so it carries no labour until one is set. */
+    val labourMissing: Boolean = false,
 )
 
 /** GET /settlements/preview?partyId=: what a settlement would pay him today. Saves nothing. */
@@ -513,6 +544,55 @@ data class SettlementPreview(
     val money: SettlementMoney = SettlementMoney(),
     val netPaise: Long = 0,
     val net: String = "",
+    /** A silver lot here carries no labour because no silver rate was agreed. */
+    val silverLabourMissing: Boolean = false,
+)
+
+/** What a settlement he approved has been paid: confirmed payments (TDS included), waiting ones, what is left. */
+@Serializable
+data class SettlementPayment(
+    val paidPaise: Long = 0,
+    val paid: String = "",
+    val tdsPaise: Long = 0,
+    val waitingPaise: Long = 0,
+    val waiting: String = "",
+    val leftPaise: Long = 0,
+    val left: String = "",
+    /** The most a new payment (with its TDS) may be. */
+    val openPaise: Long = 0,
+    val payments: List<MoneyEntry> = emptyList(),
+)
+
+/** GET /settlements?partyId=: a settlement as the owner sees it. `payment` is set once he approved it. */
+@Serializable
+data class Settlement(
+    val id: String,
+    val partyId: String,
+    val status: String,
+    val labour: String = "",
+    val lines: List<SettlementLotLine> = emptyList(),
+    val netPaise: Long = 0,
+    val net: String = "",
+    val silverLabourMissing: Boolean = false,
+    val payment: SettlementPayment? = null,
+    val createdAt: String = "",
+) {
+    companion object {
+        const val DRAFT = "draft"
+        const val SENT = "sent"
+        const val APPROVED = "approved"
+        const val QUESTIONED = "questioned"
+    }
+}
+
+/** POST /settlements/:id/payments. TDS is what the owner took off this payment, as he writes it. */
+@Serializable
+data class NewPayment(
+    val amountPaise: Long,
+    val mode: String,
+    val reference: String? = null,
+    val tdsPaise: Long? = null,
+    val clientId: String? = null,
 )
 
 // Touch, stones and metals
@@ -616,7 +696,11 @@ data class AwayResult(
 
 /** PATCH /parties/:id. Null fields are left out of the body, so they stay as they are. */
 @Serializable
-data class PartyPatch(val voiceReceipts: Boolean? = null)
+data class PartyPatch(val voiceReceipts: Boolean? = null, val terms: TermsPatch? = null)
+
+/** PATCH /parties/:id terms: only the fields sent change, and he is told on WhatsApp. */
+@Serializable
+data class TermsPatch(val silverLabourPaisePerGram: Long? = null)
 
 /** A trip to a hallmarking centre, with the centre's receipt photo. */
 @Serializable

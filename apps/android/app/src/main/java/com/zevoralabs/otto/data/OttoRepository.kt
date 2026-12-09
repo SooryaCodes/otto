@@ -8,6 +8,10 @@ import com.zevoralabs.otto.data.local.CacheEntry
 import com.zevoralabs.otto.data.local.QueueDao
 import com.zevoralabs.otto.data.local.QueueState
 import com.zevoralabs.otto.data.local.QueuedWeighing
+import com.zevoralabs.otto.data.model.NewPayment
+import com.zevoralabs.otto.data.model.Settlement
+import com.zevoralabs.otto.data.model.TermsPatch
+import com.zevoralabs.otto.data.model.ActionStatus
 import com.zevoralabs.otto.data.model.MoneyEntry
 import com.zevoralabs.otto.data.model.MoneyStatus
 import com.zevoralabs.otto.data.model.NewMoneyEntry
@@ -210,6 +214,12 @@ class OttoRepository(
 
     suspend fun closeLot(id: String): Lot = api().closeLot(id)
 
+    /** Items that left Needs you on their own, each with why (he said OK, the guardian agreed). Newest first. */
+    suspend fun resolvedActions(): Loaded<List<AgentAction>> =
+        cached("actions:resolved", ListSerializer(AgentAction.serializer())) {
+            api().agentActions(ActionStatus.RESOLVED).sortedByDescending { it.decidedAt ?: it.createdAt }
+        }
+
     suspend fun approve(id: String, editedText: String?): AgentAction =
         api().approveAction(id, editedText).also { _needsYouCount.value = (_needsYouCount.value - 1).coerceAtLeast(0) }
 
@@ -221,6 +231,10 @@ class OttoRepository(
     suspend fun party(id: String): Loaded<Party> = cached("party:$id", Party.serializer()) { api().party(id) }
 
     suspend fun setVoiceReceipts(id: String, on: Boolean): Party = api().updateParty(id, PartyPatch(voiceReceipts = on))
+
+    /** His silver labour rate per gram. New silver lots keep it; he is told on WhatsApp. Online only. */
+    suspend fun setSilverRate(id: String, paisePerGram: Long): Party =
+        api().updateParty(id, PartyPatch(terms = TermsPatch(silverLabourPaisePerGram = paisePerGram))).also { Log.i(TAG, "Silver labour rate set for $id") }
 
     suspend fun away(partyId: String): Loaded<List<AwayPeriod>> =
         cached("away:$partyId", ListSerializer(AwayPeriod.serializer())) { api().awayFor(partyId) }
@@ -259,6 +273,14 @@ class OttoRepository(
 
     /** Online only: money must reach the karigar for his OK, so it is never queued silently. */
     suspend fun recordMoney(entry: NewMoneyEntry): MoneyEntry = api().recordMoney(entry)
+
+    /** His settlements, newest first (cached). An approved one carries paid, waiting and left. */
+    suspend fun settlements(partyId: String): Loaded<List<Settlement>> =
+        cached("settlements:$partyId", ListSerializer(Settlement.serializer())) { api().settlements(partyId) }
+
+    /** Online only, like money: a payment waits for his OK and counts as paid once he gives it. */
+    suspend fun recordPayment(settlementId: String, payment: NewPayment): MoneyEntry =
+        api().recordPayment(settlementId, payment).also { Log.i(TAG, "Payment recorded against $settlementId") }
 
     // Weighings (offline queue)
 
