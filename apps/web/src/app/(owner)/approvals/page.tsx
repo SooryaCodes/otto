@@ -19,11 +19,13 @@ export const metadata: Metadata = { title: "Otto AI" };
 export default async function ApprovalsPage({ searchParams }: PageProps<"/approvals">) {
   const sp = await searchParams;
   const api = await ownerApi("/approvals");
-  const res = await load(() => orLogin("/approvals", () => api.listAgentActions()));
+  // Resolved items (decided elsewhere: he said OK, the guardian agreed) are left out of the queue; asked for apart.
+  const res = await load(() => orLogin("/approvals", () => Promise.all([api.listAgentActions(), api.listAgentActions("resolved")])));
   if (!res.ok) return <ApiProblem error={res.error} title="The approval queue could not load" />;
 
-  const pending = res.data.filter((a) => a.status === "pending");
-  const done = res.data.filter((a) => a.status !== "pending");
+  const [all, resolved] = res.data;
+  const pending = all.filter((a) => a.status === "pending");
+  const done = all.filter((a) => a.status !== "pending" && a.status !== "resolved");
   // The draft in front: the one asked for (?d=), else the first waiting.
   const current = pending.find((a) => a.id === sp.d) ?? pending[0];
   const next = pending.filter((a) => a !== current);
@@ -64,6 +66,23 @@ export default async function ApprovalsPage({ searchParams }: PageProps<"/approv
             ))}
           </ul>
         </section>
+      ) : null}
+
+      {resolved.length > 0 ? (
+        <Disclosure label={`Resolved (${resolved.length})`} bodyClassName="text-base text-ink">
+          <p className="mb-3 text-[15px] text-ink-2">What these were about was decided somewhere else, so they left the queue. Nothing was sent or changed by them.</p>
+          <ul className="rounded-[20px] bg-surface p-2 sm:p-3">
+            {resolved.map((a) => (
+              <li key={a.id} className="flex min-h-14 flex-col gap-0.5 px-3 py-2">
+                <span className="min-w-0 font-medium">{a.title}</span>
+                <span className="text-sm text-ink-2">
+                  {a.resolvedWhy ?? "Decided elsewhere."}
+                  {a.decidedAt ? ` ${formatDateTime(a.decidedAt)}` : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Disclosure>
       ) : null}
 
       {done.length > 0 ? (

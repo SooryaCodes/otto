@@ -144,6 +144,7 @@ function karigar(
       whoHallmarks: "shop",
       scaleGapMg: 10,
       purityPpt: 916,
+      silverLabourPaisePerGram: null,
     },
   };
 }
@@ -155,7 +156,8 @@ function seedParties(): Party[] {
     karigar("k-shafeeq", "Shafeeq", "ml", 4, 100, 450),
     karigar("k-ravi", "Ravi", "ml", 1, 150, 120),
     karigar("k-selvam", "Selvam", "ta", 5, 200, 180),
-    karigar("k-ramesh", "Ramesh", "hi", 6, 150, 220),
+    // Ramesh has the silver anklets: silver at its own rate, ₹15 a gram.
+    { ...karigar("k-ramesh", "Ramesh", "hi", 6, 150, 220), terms: { ...karigar("k-ramesh", "Ramesh", "hi", 6, 150, 220).terms, silverLabourPaisePerGram: 1_500 } },
     {
       id: "s-ruby",
       name: "Ruby Jewellers",
@@ -508,12 +510,10 @@ function seedSettlements(): Record<string, Settlement[]> {
         id: "st-biswajit-oct",
         period: "October 2026",
         counterparty: { id: WORKSHOP.id, name: WORKSHOP.name },
-        lines: [
-          { label: "Labour, 44.100 g at ₹250 a gram", amountPaise: 1102500, amountText: "₹11,025.00" },
-          { label: "TDS, 1%", amountPaise: -11025, amountText: "-₹110.25" },
-        ],
-        totalPaise: 1091475,
-        totalText: "₹10,914.75",
+        // Approved: paid in parts against it (fixtures-money.ts), TDS taken off the bank transfer as written.
+        lines: [{ label: "Labour, 44.100 g at ₹250 a gram", amountPaise: 1102500, amountText: "₹11,025.00" }],
+        totalPaise: 1102500,
+        totalText: "₹11,025.00",
         status: "approved",
       },
     ],
@@ -593,6 +593,42 @@ function seedActions(): AgentAction[] {
       reason: "Selvam is away 2026-12-08 to 2026-12-14, so the work now finishes about 2026-12-27, 7 days after 2026-12-20.",
       data: { oldDueDate: "2026-12-20", newDueDate: "2026-12-27", away: { from: "2026-12-08", to: "2026-12-14" }, projected: "2026-12-27", shortByDays: 0, language: "ta", note: "Tamil text is a draft for native-speaker review." },
       createdAt: at("2026-11-30", "09:50"),
+      confidence: null,
+    },
+    // Decided elsewhere, so they left Needs you on their own (status resolved, with the reason).
+    {
+      ...base,
+      status: "resolved",
+      id: "act-7",
+      kind: "alert",
+      lotId: "lot-19",
+      partyId: "k-shafeeq",
+      title: "Shafeeq cannot be reached on WhatsApp",
+      body: "Otto did not send the weight to confirm. Give Shafeeq this link in person or on a call.",
+      reason: "Shafeeq has not agreed to WhatsApp messages from the workshop",
+      data: { key: "withheld:w-19-1:self:confirm_weighing", purpose: "confirm_weighing", recipient: "self" },
+      createdAt: at("2026-11-29", "16:10"),
+      decidedAt: at("2026-11-29", "17:02"),
+      resolvedWhy: "Confirmed by both sides. The weight is locked.",
+      model: null,
+      source: "rule",
+      confidence: null,
+    },
+    {
+      ...base,
+      status: "resolved",
+      id: "act-8",
+      kind: "alert",
+      partyId: "k-rahul",
+      title: "Rahul's guardian cannot be reached on WhatsApp",
+      body: "Otto did not send the guardian's consent request. Tell Rahul's guardian in person.",
+      reason: "The guardian has not agreed to WhatsApp messages from the workshop",
+      data: { key: "withheld:k-rahul:guardian:guardian_consent", purpose: "guardian_consent", recipient: "guardian" },
+      createdAt: at("2026-11-27", "11:00"),
+      decidedAt: at("2026-11-28", "09:15"),
+      resolvedWhy: "The guardian agreed.",
+      model: null,
+      source: "rule",
       confidence: null,
     },
   ];
@@ -999,7 +1035,7 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
         return {
           subject: "money",
           party: { id: p.id, name: p.name, language: p.language },
-          money: { id: given.id, kind: given.kind, amountPaise: given.amountPaise, amountText: given.amountText, date: given.date, note: given.note, status: given.status, createdAt: given.createdAt },
+          money: { id: given.id, kind: given.kind, amountPaise: given.amountPaise, amountText: given.amountText, date: given.date, note: given.note, status: given.status, createdAt: given.createdAt, mode: given.mode ?? null, reference: given.reference ?? null, tdsText: given.tdsText ?? null },
           workshop: { name: WORKSHOP.name },
           accountUrl: accountToken ? `/a?t=${accountToken}` : undefined,
         };
@@ -1084,8 +1120,16 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
         silver,
         lots: s.lots.filter((l) => l.karigarId === partyId).map((l) => toLot(s, l)),
         entries: entriesFor(s, partyId),
-        settlements: s.settlements[partyId] ?? [],
-        money: money.listMoney({ partyId }),
+        // Paid and left on a settlement he approved, as the API sends it.
+        settlements: (s.settlements[partyId] ?? []).map((st) => {
+          const owner = money.listSettlements(partyId).find((x) => x.id === st.id);
+          return owner?.payment ? { ...st, payment: owner.payment } : st;
+        }),
+        // Money still waiting for his OK carries its own answer link.
+        money: money.listMoney({ partyId }).map((e) => {
+          const t = Object.entries(money.moneyStore().tokens).find(([, id]) => id === e.id)?.[0];
+          return { ...e, confirmUrl: e.status === "pending" && t ? `/c/${t}` : null };
+        }),
       };
       return account;
     },
@@ -1155,7 +1199,8 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
 
     async listAgentActions(status) {
       requireOwner(token);
-      return store().actions.filter((a) => !status || a.status === status);
+      // As the API: resolved items only when asked for.
+      return store().actions.filter((a) => (status ? a.status === status : a.status !== "resolved"));
     },
     async approveAgentAction(id, body) {
       requireOwner(token);
@@ -1247,6 +1292,25 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
       requireOwner(token);
       return money.listMoney(query);
     },
+    async listSettlements(partyId) {
+      requireOwner(token);
+      return money.listSettlements(partyId);
+    },
+    async getSettlement(id) {
+      requireOwner(token);
+      return money.getSettlement(id);
+    },
+    async recordPayment(settlementId, body) {
+      requireOwner(token);
+      const st = money.getSettlement(settlementId);
+      return money.recordPayment(party(store(), st.partyId), settlementId, body, "2026-11-30");
+    },
+    async updatePartyTerms(id, terms) {
+      requireOwner(token);
+      const p = party(store(), id);
+      p.terms = { ...p.terms, ...terms };
+      return p;
+    },
     async settlementPreview(partyId) {
       requireOwner(token);
       const s = store();
@@ -1262,18 +1326,30 @@ export function createFakeApi(options: { token?: string | null } = {}): OttoApi 
             lotId,
             ref: lot.ref,
             item: lot.item,
+            metal: lot.metal ?? "gold",
             issuedMg: ws.filter((w) => w.direction === "issue").reduce((sum, w) => sum + w.grossMg, 0),
             pieceMg: ws.filter((w) => w.direction === "return").reduce((sum, w) => sum + w.grossMg, 0),
             scrapMg: ws.filter((w) => w.direction === "return").reduce((sum, w) => sum + w.scrapMg, 0),
           };
         }),
-        { labourPaisePerGram: p.terms.labourPaisePerGram, wastageBp: p.terms.wastageBp, wastageIsWage: false },
+        { labourPaisePerGram: p.terms.labourPaisePerGram, silverLabourPaisePerGram: p.terms.silverLabourPaisePerGram ?? null, wastageBp: p.terms.wastageBp, wastageIsWage: false },
       );
       const net = money.netFor(partyId, result.labourTotal);
       const line = (l: { id: string }) => money.moneyLineOf(money.listMoney().find((e) => e.id === l.id)!);
       return {
         party: { id: p.id, name: p.name },
-        lines: result.lines.map((l) => ({ ref: l.ref, item: l.item, issued: formatWeight(l.issuedMg), piece: formatWeight(l.pieceMg), scrap: formatWeight(l.scrapMg), labour: formatRupees(l.labour) })),
+        lines: result.lines.map((l) => ({
+          ref: l.ref,
+          item: l.item,
+          metal: l.metal,
+          issued: formatWeight(l.issuedMg),
+          piece: formatWeight(l.pieceMg),
+          scrap: formatWeight(l.scrapMg),
+          labour: formatRupees(l.labour),
+          rate: l.labourRatePaise == null ? null : `${formatRupees(l.labourRatePaise)}/g`,
+          labourMissing: l.labourMissing,
+        })),
+        silverLabourMissing: result.silverLabourMissing,
         labour: formatRupees(result.labourTotal),
         labourPaise: result.labourTotal,
         money: { lines: net.lines.map(line), deductedPaise: net.deductedPaise, deducted: formatRupees(net.deductedPaise), waiting: net.waiting.map(line), disputed: net.disputed.map(line) },

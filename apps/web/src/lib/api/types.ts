@@ -59,6 +59,8 @@ export interface Terms {
   creditTouchBp?: number | null;
   /** Wastage per item type, when it differs from the usual one. */
   wastageByTypeBp?: Partial<Record<ItemType, number>> | null;
+  /** Labour per gram of silver, paise. Null: none agreed, so silver lots carry no labour (never the gold rate). */
+  silverLabourPaisePerGram?: number | null;
 }
 
 export interface Balance {
@@ -316,6 +318,20 @@ export interface SettlementLine {
   date?: IsoDate;
 }
 
+/** What a settlement he approved has been paid: confirmed payments (TDS included), waiting ones, and what is left. */
+export interface SettlementPayment {
+  paidPaise: number;
+  paid: string;
+  tdsPaise: number;
+  waitingPaise: number;
+  waiting: string;
+  leftPaise: number;
+  left: string;
+  /** The most a new payment (with its TDS) may be: left less what waits for his OK. */
+  openPaise: number;
+  payments: MoneyEntry[];
+}
+
 export interface Settlement {
   id: string;
   period: string;
@@ -327,6 +343,8 @@ export interface Settlement {
   note?: string;
   /** Money given but not taken off: still waiting for his OK, or he said Problem. */
   notCounted?: SettlementLine[];
+  /** Once he approved it: paid so far and left to pay. */
+  payment?: SettlementPayment | null;
 }
 
 /**
@@ -418,7 +436,11 @@ export interface AgentAction {
   title: string;
   body: string;
   data: Record<string, unknown> & { simulated?: boolean };
-  status: "pending" | "approved" | "rejected" | "sent";
+  /** resolved: what it was about was decided elsewhere (he said OK, the guardian agreed), so it left Needs you. */
+  status: "pending" | "approved" | "rejected" | "sent" | "resolved";
+  /** Why it was resolved, in plain words. */
+  resolvedWhy?: string | null;
+  decidedAt?: IsoDateTime | null;
   createdAt: IsoDateTime;
   /** Which model wrote it; null for drafts made by rules or templates. */
   model: string | null;
@@ -750,7 +772,9 @@ export interface HallmarkCentres {
 
 // Money given outside the settlement: advances and part payments, signed like a weighing.
 
-export type MoneyKind = "advance" | "part_payment";
+/** advance and part_payment are taken off at settlement; payment pays a settlement he approved. */
+export type MoneyKind = "advance" | "part_payment" | "payment";
+export type PaymentMode = "cash" | "bank_transfer" | "upi";
 export type MoneyStatus = "pending" | "locked" | "disputed";
 
 /** GET /money, POST /money, and `money` on the karigar's account. Amounts are integer paise. */
@@ -771,6 +795,46 @@ export interface MoneyEntry {
   lockedAt?: IsoDateTime | null;
   /** POST /money with a clientId already used returns the first entry. */
   replayed?: boolean;
+  /** A payment against a settlement: which one, how, the bank or UPI reference, and TDS taken off as written. */
+  settlementId?: string | null;
+  mode?: PaymentMode | null;
+  reference?: string | null;
+  tdsPaise?: number | null;
+  tdsText?: string | null;
+  /** His account only: a signed link to answer an entry still waiting for his OK. */
+  confirmUrl?: string | null;
+}
+
+/** POST /settlements/:id/payments. TDS is what the owner took off this payment, as he writes it. */
+export interface NewPayment {
+  amountPaise: number;
+  mode: PaymentMode;
+  date?: IsoDate;
+  reference?: string;
+  tdsPaise?: number;
+  note?: string;
+  clientId?: string;
+}
+
+/** GET /settlements?partyId= and /settlements/:id: a settlement as the owner sees it. */
+export interface OwnerSettlement {
+  id: string;
+  partyId: string;
+  status: "draft" | "sent" | "approved" | "questioned";
+  labour: string;
+  labourPaise: number;
+  lines: { ref: string; item: string; metal?: Metal; piece: WeightText; labour: string; rate?: string | null; labourMissing?: boolean }[];
+  money: { lines: MoneyLine[]; deductedPaise: number; deducted: string; waiting: MoneyLine[]; disputed: MoneyLine[] };
+  netPaise: number;
+  net: string;
+  /** A silver lot here carries no labour because no silver rate was agreed. */
+  silverLabourMissing?: boolean;
+  /** Set once he approved it. */
+  payment: SettlementPayment | null;
+  karigarNote: string | null;
+  createdAt: IsoDateTime;
+  sentAt?: IsoDateTime | null;
+  decidedAt?: IsoDateTime | null;
 }
 
 export interface NewMoneyEntry {
@@ -795,7 +859,9 @@ export interface MoneyLine {
 /** GET /settlements/preview?partyId=: the settlement as it would be drafted now. Saves nothing. */
 export interface SettlementPreview {
   party: { id: string; name: string };
-  lines: { ref: string; item: string; issued: WeightText; piece: WeightText; scrap: WeightText; labour: string }[];
+  lines: { ref: string; item: string; metal?: Metal; issued: WeightText; piece: WeightText; scrap: WeightText; labour: string; rate?: string | null; labourMissing?: boolean }[];
+  /** A silver lot here carries no labour because no silver rate was agreed. */
+  silverLabourMissing?: boolean;
   labour: string;
   labourPaise: number;
   money: { lines: MoneyLine[]; deductedPaise: number; deducted: string; waiting: MoneyLine[]; disputed: MoneyLine[] };
@@ -810,7 +876,20 @@ export interface SettlementPreview {
 export interface MoneyConfirmView {
   subject: "money";
   party: { id: string; name: string; language: Language };
-  money: { id: string; kind: MoneyKind; amountPaise: number; amountText: string; date: IsoDate; note: string | null; status: MoneyStatus; createdAt: IsoDateTime };
+  money: {
+    id: string;
+    kind: MoneyKind;
+    amountPaise: number;
+    amountText: string;
+    date: IsoDate;
+    note: string | null;
+    status: MoneyStatus;
+    createdAt: IsoDateTime;
+    /** A payment against his settlement. */
+    mode?: PaymentMode | null;
+    reference?: string | null;
+    tdsText?: string | null;
+  };
   workshop: { name: string };
   accountUrl?: string;
 }
@@ -823,6 +902,7 @@ export interface BenchMoney {
   amountPaise: number;
   amountText: string;
   date: IsoDate;
+  mode?: PaymentMode | null;
 }
 
 // A WhatsApp number change, signed by both sides.

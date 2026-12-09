@@ -3,15 +3,16 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { forceNumber, proposeNumber, recordMoney } from "@/app/actions";
+import { forceNumber, proposeNumber, recordMoney, saveSilverRate } from "@/app/actions";
 import { ApiProblem } from "@/components/otto/api-problem";
 import { Grams } from "@/components/otto/grams";
 import { Money } from "@/components/otto/money";
 import { moneyTone } from "@/components/otto/money-mine";
+import { PaidAndLeft, PaymentForm } from "@/components/otto/settlement-pay";
 import { Status } from "@/components/otto/status";
 import { localeEnglishNames, pickLocale, type Locale } from "@/i18n/locales";
-import { ApiError, type MoneyEntry, type MoneyLine, type SettlementPreview } from "@/lib/api";
-import { formatDay } from "@/lib/format";
+import { ApiError, type MoneyEntry, type MoneyLine, type OwnerSettlement, type PartyDetail, type SettlementPreview } from "@/lib/api";
+import { formatDay, percentFromBp, rupees } from "@/lib/format";
 import { load } from "@/lib/load";
 import { orLogin, ownerApi } from "@/lib/session";
 
@@ -36,17 +37,21 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
   const sp = await searchParams;
   const path = `/people/${id}`;
   const api = await ownerApi(path);
-  const res = await load(() => orLogin(path, () => Promise.all([api.getParty(id), api.listMoney({ partyId: id }), api.settlementPreview(id), api.me()])));
+  const res = await load(() => orLogin(path, () => Promise.all([api.getParty(id), api.listMoney({ partyId: id }), api.settlementPreview(id), api.me(), api.listSettlements(id)])));
   if (!res.ok) {
     if (res.error instanceof ApiError && res.error.status === 404) notFound();
     return <ApiProblem error={res.error} />;
   }
-  const [person, entries, preview, me] = res.data;
+  const [person, entries, preview, me, settlements] = res.data;
   const locale = pickLocale(me.language);
   const m = await getTranslations({ locale, namespace: "money" });
   const done = typeof sp.done === "string" ? sp.done : null;
   const moneyError = typeof sp.merror === "string" ? sp.merror : null;
   const numberError = typeof sp.nerror === "string" ? sp.nerror : null;
+  const termsError = typeof sp.terror === "string" ? sp.terror : null;
+  // A payment form answers for the settlement it was sent from (ps), so its message shows there only.
+  const paidFor = typeof sp.ps === "string" ? sp.ps : null;
+  const paymentError = typeof sp.perror === "string" ? sp.perror : null;
   const today = todayIst();
 
   return (
@@ -112,6 +117,12 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
             <SettlementNow preview={preview} locale={locale} m={m} />
           </div>
 
+          {settlements.length ? (
+            <div className="order-2 lg:order-none">
+              <Settlements list={settlements} path={path} locale={locale} m={m} paidFor={paidFor} done={done === "payment"} error={paymentError} />
+            </div>
+          ) : null}
+
           <section aria-labelledby="given" className="order-4 rounded-[20px] bg-surface p-2 sm:p-3 lg:order-none">
             <h2 id="given" className="px-3 pt-3 pb-2 text-lg font-semibold">
               {m("owner.entries")}
@@ -131,12 +142,112 @@ export default async function PersonPage({ params, searchParams }: PageProps<"/p
               <GiveMoney partyId={person.id} today={today} m={m} done={done === "money"} error={moneyError} />
             </div>
           ) : null}
+          {person.type !== "shop" ? (
+            <div className="order-5 lg:order-none">
+              <TermsCard person={person} m={m} done={done === "terms"} error={termsError} />
+            </div>
+          ) : null}
           <div className="order-5 lg:order-none">
             <NumberCard partyId={person.id} whatsapp={person.whatsapp} pending={person.numberChange ?? null} m={m} done={done} error={numberError} />
           </div>
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * His settlements, newest first. Once he approved one: paid (he said OK), what waits for his OK, and
+ * left to pay, with the form to record a payment against it. Each opens on its own page too.
+ */
+function Settlements({ list, path, locale, m, paidFor, done, error }: { list: OwnerSettlement[]; path: string; locale: Locale; m: M; paidFor: string | null; done: boolean; error: string | null }) {
+  return (
+    <section aria-labelledby="settlements" className="rounded-[20px] bg-surface p-5 sm:p-6">
+      <h2 id="settlements" className="text-lg font-semibold">
+        {m("owner.settlements")}
+      </h2>
+      <ul className="mt-4 space-y-6">
+        {list.slice(0, 5).map((s) => (
+          <li key={s.id} className="space-y-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <Link href={`/settlements/${encodeURIComponent(s.id)}`} className="font-semibold text-gold-deep hover:underline hover:underline-offset-4">
+                {m("owner.settlementOf", { date: formatDay(s.createdAt.slice(0, 10), locale) })}
+              </Link>
+              <Money text={s.net} className="text-lg font-semibold" />
+            </div>
+            <Status tone={s.status === "approved" ? "good" : s.status === "questioned" ? "bad" : "watch"}>{m(`owner.stStatus.${s.status}`)}</Status>
+            <PaidAndLeft s={s} m={m} />
+            {s.status === "approved" && s.payment && s.payment.openPaise > 0 ? (
+              <details className="group" open={paidFor === s.id}>
+                <summary className="inline-flex min-h-12 cursor-pointer items-center rounded-full bg-surface-2 px-5 font-semibold hover:bg-surface-3">{m("owner.recordPayment")}</summary>
+                <PaymentForm s={s} back={path} m={m} done={done && paidFor === s.id} error={paidFor === s.id ? error : null} />
+              </details>
+            ) : done && paidFor === s.id ? (
+              <PaymentForm s={s} back={path} m={m} done error={null} />
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** His terms, as Otto settles them: gold labour, silver labour (its own rate), wastage and payment days. */
+function TermsCard({ person, m, done, error }: { person: PartyDetail; m: M; done: boolean; error: string | null }) {
+  const t = person.terms;
+  const silver = t.silverLabourPaisePerGram ?? null;
+  return (
+    <section id="terms" aria-labelledby="terms-title" className="scroll-mt-6 rounded-[20px] bg-surface p-5 sm:p-6">
+      <h2 id="terms-title" className="text-lg font-semibold">
+        {m("owner.terms")}
+      </h2>
+      <dl className="mt-4 space-y-3 text-[15px]">
+        <div className="flex items-baseline justify-between gap-3">
+          <dt className="text-ink-2">{m("owner.labourGold")}</dt>
+          <dd className="num">{m("owner.perGram", { amount: rupees(t.labourPaisePerGram) })}</dd>
+        </div>
+        {silver == null ? (
+          <div>
+            <dt className="text-ink-2">{m("owner.labourSilver")}</dt>
+            <dd className="mt-1">
+              <Status tone="watch" className="whitespace-normal">
+                {m("owner.silverNotSet")}
+              </Status>
+            </dd>
+          </div>
+        ) : (
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="text-ink-2">{m("owner.labourSilver")}</dt>
+            <dd className="num">{m("owner.perGram", { amount: rupees(silver) })}</dd>
+          </div>
+        )}
+        <div className="flex items-baseline justify-between gap-3">
+          <dt className="text-ink-2">{m("owner.wastage")}</dt>
+          <dd className="num">{percentFromBp(t.wastageBp)}</dd>
+        </div>
+        <div className="flex items-baseline justify-between gap-3">
+          <dt className="text-ink-2">{m("owner.paymentDays")}</dt>
+          <dd>{m("owner.days", { n: t.paymentDays })}</dd>
+        </div>
+      </dl>
+      {done ? (
+        <p role="status" className="mt-3 font-medium">
+          {m("owner.rateSaved")}
+        </p>
+      ) : null}
+      {error ? <p className="mt-3 rounded-[14px] bg-bad/10 p-3 text-bad">{error === "RATE" ? m("owner.badRate") : m("owner.failed")}</p> : null}
+      <details className="mt-4" open={!!error}>
+        <summary className="inline-flex min-h-12 cursor-pointer items-center rounded-full bg-surface-2 px-5 font-semibold hover:bg-surface-3">{silver == null ? m("owner.setSilver") : m("owner.changeSilver")}</summary>
+        <form action={saveSilverRate.bind(null, person.id)} className="mt-3 space-y-3">
+          <label className="block">
+            <span className="text-sm text-ink-2">{m("owner.silverRate")}</span>
+            <input name="rate" required inputMode="decimal" autoComplete="off" placeholder={silver == null ? "15" : String(silver / 100)} className="num mt-1.5 h-12 w-full rounded-[14px] bg-surface-2 px-4 text-base placeholder:text-ink-hint" />
+          </label>
+          <button className="h-12 w-full rounded-full bg-surface-2 font-semibold hover:bg-surface-3">{m("owner.saveRate")}</button>
+          <p className="text-sm text-ink-2">{m("owner.rateHint")}</p>
+        </form>
+      </details>
+    </section>
   );
 }
 
@@ -154,9 +265,7 @@ function SettlementNow({ preview, locale, m }: { preview: SettlementPreview; loc
         {preview.lines.map((l) => (
           <div key={l.ref} className="flex items-baseline justify-between gap-3">
             <dt className="text-ink-2">{m("owner.labour", { ref: l.ref, item: l.item, weight: l.piece })}</dt>
-            <dd>
-              <Money text={l.labour} />
-            </dd>
+            <dd>{l.labourMissing ? <Status tone="watch">{m("owner.silverNotSet")}</Status> : <Money text={l.labour} />}</dd>
           </div>
         ))}
         {preview.money.lines.map((l) => (
@@ -168,6 +277,14 @@ function SettlementNow({ preview, locale, m }: { preview: SettlementPreview; loc
           </div>
         ))}
       </dl>
+      {preview.silverLabourMissing ? (
+        <p className="mt-4 text-sm text-ink-2">
+          {m("owner.silverMissing")}{" "}
+          <a href="#terms" className="font-medium text-gold-deep hover:underline hover:underline-offset-4">
+            {m("owner.setSilver")}
+          </a>
+        </p>
+      ) : null}
       <div className="mt-5 rounded-[14px] bg-surface-2 px-4 py-3">
         <p className="text-sm text-ink-2">{preview.netPaise < 0 ? m("owner.givenAhead") : m("owner.toPay")}</p>
         <Money paise={Math.abs(preview.netPaise)} className="mt-1 block text-2xl font-semibold" />
@@ -246,7 +363,7 @@ function EntryRow({ e, locale, m }: { e: MoneyEntry; locale: Locale; m: M }) {
         <p className="font-semibold">
           <Money paise={e.amountPaise} text={e.amountText} />
         </p>
-        <p className="text-sm text-ink-2">{[m(`kind.${e.kind}`), formatDay(e.date, locale), e.note].filter(Boolean).join(" · ")}</p>
+        <p className="text-sm text-ink-2">{[m(`kind.${e.kind}`), e.mode ? m(`mode.${e.mode}`) : null, formatDay(e.date, locale), e.note].filter(Boolean).join(" · ")}</p>
         {e.status === "disputed" && e.disputeNote ? <p className="mt-0.5 text-sm break-words text-bad">&ldquo;{e.disputeNote}&rdquo;</p> : null}
       </div>
       <Status tone={moneyTone[e.status]}>{m(`owner.status.${e.status}`)}</Status>
