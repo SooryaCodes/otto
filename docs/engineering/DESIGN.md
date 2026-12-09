@@ -68,7 +68,7 @@ Weights always show three decimals, then the unit after a narrow no-break space 
 - **Switch:** gold when on; when off, an ink-3 thumb on a surface-3 track, so it still reads as a switch on a white card.
 - **List row:** 64px tall minimum, avatar or thumbnail on the left, one main line and one note line, a value or action on the right. Hover and press: surface-2.
 - **Disclosure:** "Why?" or "Details" as a text button that opens the explanation in place.
-- **Owner shell (web):** on wide screens a full-height sticky sidebar on surface-2: the Otto mark and the workshop's name at the top; Today, Lots, People, Otto AI; then a "Records" group (Hallmarking, Papers, Complaints); at the foot the sample marker (only in the sample workshop), the bench tablet and the signed-in person (name, then role; the role is never said twice). On phones and tablets, a top bar with the workshop and "?", and a light tab bar at the bottom: Today, Lots, People, Otto AI and More (the records, the bench tablet, the person).
+- **Owner shell (web):** on wide screens a full-height sticky sidebar on surface-2: the Otto mark and the workshop's name at the top; Today, Lots, People, Otto AI; then a "Records" group (Disputes, Hallmarking, Papers, Complaints); at the foot the sample marker (only in the sample workshop), the bench tablet and the signed-in person (name, then role; the role is never said twice). On phones and tablets, a top bar with the workshop and "?", and a light tab bar at the bottom: Today, Lots, People, Otto AI and More (the records, the bench tablet, the person).
 - **Android bottom bar:** Today, Lots, Needs you, People. A tab tap pops back to Today, the root once signed in, so Back and tab taps stay true.
 - **Link bar (web, pages opened from a link):** the Otto mark on the left, the "?" and the language on the right, and under them one full-width line with a lock: the secure-link sentence. Used on the confirm, money, guardian, notice and account pages (`LinkBar`).
 - **Resolved items:** an alert or draft whose subject was decided elsewhere leaves the list on its own. It is never shown as a draft to approve; the web Otto AI page and Android Needs you keep them folded under "Resolved (n)", each with its reason in ink-2, and nothing to tap.
@@ -78,6 +78,7 @@ Weights always show three decimals, then the unit after a narrow no-break space 
 - **Sample marker:** made-up data is marked with a gold dot and the word "Sample", never "simulated", "fixtures" or "placeholder".
 - **Form fields:** a 14px ink-2 label over a filled surface-2 field, 48px tall; buttons beside a field are 48px too, so a row of field and buttons lines up. No white fields inside grey panels.
 - **Empty state:** one sentence of what will appear here, and the action that makes it appear.
+- **Steps (a dispute's ladder):** a vertical list of 12 px dots and step names, no connecting line. Done steps a good dot with what was said there in quotes, then who and when in ink-2; the current step a gold dot with "Now" in gold-deep; steps ahead an ink-3 name on a surface-3 dot. Under it, on surface-2, one sentence of what this step means, the one primary move, and the other allowed moves as text buttons. A move opens in place with its fields and its own button, so nothing is sent on the first tap.
 
 ## Screens (what is biggest)
 
@@ -89,6 +90,7 @@ Weights always show three decimals, then the unit after a narrow no-break space 
 | Karigar account (phone) | How much do I hold? | Gold held, in a gold-wash card | Waiting for you (weights to check, each with its button, then settlements), open lots, recent entries, settlements |
 | Confirm (phone) | Is this weight right? | The weight, and the photo | OK (primary) and Problem (secondary), full width. On a short phone (under 740 px tall) the photo sits beside the weight, so both buttons are on the first screen of a 360 by 640 phone |
 | Bench (tablet) | Who am I, and what is waiting for me? | Name tiles, then a PIN pad | The weighings waiting, each with OK |
+| Dispute (owner) | Where does this dispute stand, and what do I do next? | The weight as read, beside its photo | What each side said; the steps with the current one marked; the one next move. Closed: the agreed weighing on gold-wash with its status |
 | Record (lender) | Can I trust this karigar? | Gold handled and on-time share | Wastage against terms, disputes, consent end date |
 | Landing | What is Otto? | A named karigar in one moment, and the live confirm page beside it | Proof (the held-out reply test), the four steps as stops, five languages, what each side gets, the honest limits, one action: the sample workshop |
 

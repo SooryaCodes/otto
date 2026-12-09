@@ -130,7 +130,7 @@ Errors: 400 `BAD_AWAY_DATES` with `details.problem` (`bad_date`, `ends_before_st
 
 | Method | Path | Who | Body | Returns |
 |---|---|---|---|---|
-| GET | /confirm/:token | karigar (link) | | A weighing: `{ subject: 'weighing', party: { id, name, language }, weighing: { id, direction, kind, weight, status, photoUrl, createdAt, touch, stones, gross, net, fine }, lot: { id, ref, item, purity, dueDate, metal, itemType }, accountUrl, gate, noticeVersion }`. Money: `{ subject: 'money', party, money: { id, kind, amountPaise, amountText, date, note, status, createdAt }, workshop: { name }, accountUrl, gate, noticeVersion }`. |
+| GET | /confirm/:token | karigar (link) | | A weighing: `{ subject: 'weighing', party: { id, name, language }, weighing: { id, direction, kind, weight, status, photoUrl, createdAt, touch, stones, gross, net, fine }, lot: { id, ref, item, purity, dueDate, metal, itemType }, accountUrl, gate, noticeVersion, dispute, correctionOf }` (`dispute` and `correctionOf` as in Disputes and assay). Money: `{ subject: 'money', party, money: { id, kind, amountPaise, amountText, date, note, status, createdAt }, workshop: { name }, accountUrl, gate, noticeVersion }`. |
 | POST | /confirm/:token | karigar (link) | `{ decision: 'ok'\|'problem', note? }` | `{ id, status }`, for a weighing or money (a payment too) |
 | POST | /confirm/:token/notice | karigar (link) | `{ version, sha256, lang }` | `{ version, at }`: he read the privacy notice on the confirm page |
 | GET | /bench/:workshopId/waiting | bench tablet | | `[{ weighingId, party: { id, name, hasPin }, direction, kind, weight, lot: { ref, item }, noticeNeeded, guardianPending }]` |
@@ -182,7 +182,7 @@ Errors: 400 `BAD_AWAY_DATES` with `details.problem` (`bad_date`, `ends_before_st
 
 | Method | Path | Query | Returns |
 |---|---|---|---|
-| GET | /account | `?t=<token>` | `{ party, balance, silver, lots: Lot[], entries: [{ id, lot: { id, ref, item, purity, metal, itemType }, direction, kind, weight, status, photoUrl, confirmations, createdAt, touch, stones, gross, net, fine, confirmUrl }], settlements: Settlement[], money: (MoneyEntry & { confirmUrl })[] }`. `confirmUrl` is a signed confirm link (7 days) on an entry or money (a payment too) still `pending`, null otherwise, so his account can open each thing that waits for his OK. An approved settlement carries `payment` (paid and left). |
+| GET | /account | `?t=<token>` | `{ party, balance, silver, lots: Lot[], entries: [{ id, lot: { id, ref, item, purity, metal, itemType }, direction, kind, weight, status, photoUrl, confirmations, createdAt, touch, stones, gross, net, fine, confirmUrl, dispute, correctionOf }], settlements: Settlement[], money: (MoneyEntry & { confirmUrl })[] }`. `confirmUrl` is a signed confirm link (7 days) on an entry or money (a payment too) still `pending`, null otherwise, so his account can open each thing that waits for his OK. An approved settlement carries `payment` (paid and left). |
 
 His away days, voice receipts, privacy choices and complaints are in Away dates and Trust and privacy.
 
@@ -219,7 +219,7 @@ What a person was shown and what they agreed to. Every acknowledgement stores th
 
 | Method | Path | Returns |
 |---|---|---|
-| GET | /board | `{ totals: { heldFine, heldFineSilver, openLots, atRisk, owedPaise, needsYou }, karigars: [{ party, heldFine, heldFineSilver, openLots, nextDue, risk, owedPaise, lossVerdict }], lots: Lot[], alerts: [{ kind: 'late'\|'away', lotId, text }] }` |
+| GET | /board | `{ totals: { heldFine, heldFineSilver, openLots, atRisk, owedPaise, needsYou }, karigars: [{ party, heldFine, heldFineSilver, openLots, nextDue, risk, owedPaise, lossVerdict }], lots: Lot[], alerts: [{ kind: 'dispute'\|'late'\|'away', lotId, text, disputeId?, partyId? }] }` |
 
 `heldFine` and `lossVerdict` are gold only; `heldFine` is open lots only, so it matches "entrusted for job work" in `/papers/holdings`. `owedPaise` is labour on confirmed returns not in a settlement yet, less the money he signed for, plus settlements drafted or sent and not yet decided by him (that part never below zero), plus what is left to pay on settlements he approved: a payment counts once he confirms it. `needsYou` counts open items only: resolved ones are not counted. `heldFineSilver` is null when there are no silver lots. An `away` alert says how many days a lot will run past its due date and the dates the karigar is away.
 
@@ -227,13 +227,24 @@ What a person was shown and what they agreed to. Every acknowledgement stores th
 
 | Method | Path | Who | Body | Returns |
 |---|---|---|---|---|
-| GET | /disputes | owner | | `[{ id, kind: 'weight'\|'touch', stage, reason, outcome, assay: null \| { centre, touch, note, at }, weighing: { id, weight, touch, status, direction }, correction: null \| { id, weight, touch, status }, lot, party, createdAt, closedAt }]` |
+| GET | /disputes | owner | `?status=open\|closed&lotId=&partyId=` | `[{ id, kind: 'weight'\|'touch', stage, reason, outcome, openedBy: 'karigar'\|'workshop', assay: null \| { centre, touch, note, at }, weighing: { id, weight, touch, status, direction }, correction: null \| { id, weight, touch, status }, lot, party, createdAt, closedAt }]`, newest first. `open` is every stage but `closed`. 400 `VALIDATION` for another status. |
+| GET | /disputes/:id | owner | | `DisputeDetail`, everything the dispute screen shows (below). 404 for another workshop's dispute. |
 | POST | /disputes | owner | `{ weighingId, reason, kind? }` | Dispute. The owner raises a problem on a weighing still waiting (a touch flag, say). Without `kind`: touch when the Checker flagged the touch, else weight. 400 `NOT_PENDING` for a weighing that is not pending. |
 | POST | /disputes/:id/advance | owner | `{ stage: 'third_scale'\|'assay'\|'neutral_person', note, assayCentre? }` | Dispute. Forward only (400 `BAD_STAGE`, `CLOSED`). `assay` needs the centre both sides named (400 `ASSAY_CENTRE`). |
 | POST | /disputes/:id/assay | owner | `{ touch, note? }` | Dispute with the melt and fire assay result. Only at stage `assay` (400 `NOT_AT_ASSAY`). Closing is still a person's decision. |
 | POST | /disputes/:id/close | owner | `{ outcome, agreedWeight?, agreedTouch? }` | Dispute with `correction`. The disputed weighing is never changed or locked: it keeps what was read and stays disputed. With an agreed weight or touch, what both agreed is a new weighing (`correction`, status `pending`, finding `AGREED_AFTER_DISPUTE`, event `weighing.captured` with `correctionOf` and `disputeId`) that goes to the karigar like any other and locks only on his OK. 400 `AGREED_WEIGHT_NEEDED`, `STONES_EXCEED_GROSS`. |
 
 Stages in order: `scale_gap`, `third_scale`, `assay`, `neutral_person`, then `closed`.
+
+`DisputeDetail = { id, kind, stage, reason, outcome, openedBy, createdAt, closedAt, ladder: Stage[], usualGap, assay, weighing: { id, direction, kind, weight, touch, status, photoUrl, slipUrl, phoneReading, cloudReading, stones, findings, capturedAt, createdAt, said: Said[] }, correction: null | { id, weight, touch, status, createdAt, lockedAt, said: Said[] }, lot: { id, ref, item, metal, purity, touch }, party: { id, name, language }, steps: Step[], actions }`
+
+- `ladder` is the steps this kind of dispute climbs (`@otto/domain` `disputeLadder`): a weight goes `scale_gap`, `third_scale`, `neutral_person`; a touch goes `scale_gap`, `assay`, `neutral_person`. A step it was taken to outside its kind shows too, in order.
+- `usualGap` is the gap both sides accept: grams for a weight (his `scaleGapMg`), touch for a touch (his `touchToleranceBp`).
+- `Said = { side: 'giver'|'receiver', name, decision: 'ok'|'problem', via, note, at }`: what each side said on the weighing, oldest first. When the workshop raised the problem, its Problem is a `giver` line with the reason.
+- `Step = { kind: 'opened'|'moved'|'assayed'|'closed', stage, note, at, by, centre?, touch?, weight? }`, read from the workshop's chain (`weighing.disputed`, `dispute.advanced`, `dispute.assayed`, `dispute.closed`). `by` is the person's name.
+- `actions = { next, advance: Stage[], recordAssay, close, primary: 'advance'|'assay'|'close'|null }` (`@otto/domain` `disputeActions`): the usual next step, every step it may move to, whether the assay touch can be written, whether it can close, and the one action a screen leads with. All empty once closed. The apps only show these; they never work out the ladder.
+- On the board, each open dispute is an alert `{ kind: 'dispute', disputeId, lotId, partyId, text }` ("Manoj and the workshop differ on 12.000 g: L-0024 22K bangles"), before the late and away alerts. It goes when the dispute closes.
+- On his side, `GET /account` entries and `GET /confirm/:token` carry `dispute: null | { id, kind, stage, assayCentre, closedAt, correction: null | { id, weight, touch, status, confirmUrl } }` on a disputed weighing (`confirmUrl` is set while the agreed weighing waits for his OK), and `correctionOf: null | { disputeId, weighingId, weight, touch }` on an agreed weighing, so his pages say what it stands in for.
 
 ## Hallmarking
 
