@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { grievanceClock, grievanceDueDate } from '@otto/domain';
 import { and, desc, eq, inArray } from 'drizzle-orm';
+import { resolveNeedsYou } from '../agent/needs-you.js';
 import { AppError, notFound } from '../common/errors.js';
 import { newId } from '../common/ids.js';
 import { DB, type Db } from '../db/db.module.js';
@@ -120,11 +121,8 @@ export class GrievancesService {
     const row = await this.db.transaction(async (tx) => {
       const [r] = await tx.update(grievances).set({ status: 'answered', answer, answeredAt: at, answeredBy: by }).where(eq(grievances.id, id)).returning();
       await this.events.append(tx, workshopId, { type: 'grievance.answered', lotId: g.lotId, data: { grievanceId: id, partyId: g.partyId, answer, late, by } });
-      const alerts = await tx.select().from(agentActions).where(and(eq(agentActions.workshopId, workshopId), eq(agentActions.kind, 'alert'), eq(agentActions.status, 'pending')));
-      for (const a of alerts.filter((x) => (x.data as { key?: string }).key === `grievance:${id}`)) {
-        await tx.update(agentActions).set({ status: 'approved', decidedAt: at, decidedBy: by }).where(eq(agentActions.id, a.id));
-        await this.events.append(tx, workshopId, { type: 'agent.approved', lotId: a.lotId, data: { actionId: a.id, kind: 'alert', edited: false, by } });
-      }
+      // Its alert in Needs you is answered: resolved, with the reason, in the same transaction.
+      await resolveNeedsYou(tx, this.events, workshopId, { subject: 'grievance', id, outcome: 'answered' });
       return r!;
     });
     const p = await this.privacy.party(workshopId, g.partyId);

@@ -10,7 +10,7 @@ import { DB, type Db } from '../db/db.module.js';
 import { lots, parties, workshops } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
 import { OutboxService } from '../messaging/outbox.js';
-import { pinChangedLine, termsChangedText } from '../messaging/texts.js';
+import { pinChangedLine, silverLabourLine, termsChangedText } from '../messaging/texts.js';
 import { lockedWeighings } from '../lots/ledger-read.js';
 import { NumberChangeService, numberChangeView } from './number-change.js';
 import { PrivacyService, trustView } from '../trust/privacy.service.js';
@@ -32,6 +32,8 @@ const termsSchema = z.object({
   creditTouchBp: z.int().min(1).max(10_000).nullable().default(null),
   /** Wastage per item type when it differs from the usual one. */
   wastageByTypeBp: wastageByType.nullable().default(null),
+  /** Labour per gram of silver, in paise. Null: none agreed, so silver lots carry no labour until it is set. */
+  silverLabourPaisePerGram: z.int().min(0).max(10_000_000).nullable().default(null),
 });
 
 const createSchema = z.object({
@@ -77,6 +79,7 @@ const patchSchema = z.object({
       touchToleranceBp: z.int().min(0).max(500),
       creditTouchBp: z.int().min(1).max(10_000).nullable(),
       wastageByTypeBp: wastageByType.nullable(),
+      silverLabourPaisePerGram: z.int().min(0).max(10_000_000).nullable(),
     })
     .partial()
     .optional(),
@@ -123,6 +126,8 @@ export function partyView(p: PartyRow, balance?: BalanceMg, silver?: BalanceMg) 
       touchToleranceBp: p.touchToleranceBp,
       creditTouchBp: p.creditTouchBp,
       wastageByTypeBp: p.wastageByTypeBp ?? null,
+      /** Null: no silver rate agreed, so silver lots carry no labour (never the gold rate). */
+      silverLabourPaisePerGram: p.silverLabourPaisePerGram,
     },
     balance: balanceText(balance),
     silver: silver ? balanceText(silver) : null,
@@ -294,6 +299,8 @@ export class PartiesService {
     const lines: string[] = [];
     if (changes.wastageBp) lines.push(`wastage ${pct(changes.wastageBp.from)} → ${pct(changes.wastageBp.to)}`);
     if (changes.labourPaisePerGram) lines.push(`labour ${rupees(changes.labourPaisePerGram.from)} → ${rupees(changes.labourPaisePerGram.to)}`);
+    // Silver's own rate, in his language: "not set" means his silver work carries no labour yet.
+    if (changes.silverLabourPaisePerGram) lines.push(silverLabourLine(after.language, changes.silverLabourPaisePerGram.from as number | null, changes.silverLabourPaisePerGram.to as number | null));
     if (changes.paymentDays) lines.push(`payment ${String(changes.paymentDays.from)} → ${String(changes.paymentDays.to)} days`);
     if (changes.scaleGapMg) lines.push(`scale gap ${Number(changes.scaleGapMg.from) / 1000} → ${Number(changes.scaleGapMg.to) / 1000} g`);
     if (changes.purityPpt) lines.push(`purity ${String(changes.purityPpt.from)} → ${String(changes.purityPpt.to)}`);

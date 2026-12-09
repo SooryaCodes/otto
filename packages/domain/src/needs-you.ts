@@ -85,7 +85,7 @@ const ANSWERED_BY: Record<string, Decided['subject']> = {
 };
 
 const WHY: { [S in Decided['subject']]: Record<Extract<Decided, { subject: S }>['outcome'], string> } = {
-  weighing: { locked: 'Confirmed by both sides. The weight is locked.', disputed: 'He said Problem. A dispute is open.' },
+  weighing: { locked: 'Confirmed by both sides. The weight is locked.', disputed: 'A problem was raised. A dispute is open.' },
   money: { locked: 'He confirmed he got the money. It is locked.', disputed: 'He said Problem to this money.' },
   dispute: { closed: 'The dispute is closed.' },
   away: { confirmed: 'He confirmed the away dates.', cancelled: 'The away dates were taken off.' },

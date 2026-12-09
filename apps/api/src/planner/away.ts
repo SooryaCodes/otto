@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { AgentModule } from '../agent/agent.js';
 import { AgentRunner } from '../agent/agent-runner.js';
 import { type AuthUser, CurrentUser, Public } from '../auth/auth.js';
+import { resolveNeedsYou } from '../agent/needs-you.js';
 import { AppError, notFound } from '../common/errors.js';
 import { newId } from '../common/ids.js';
 import { DB, type Db } from '../db/db.module.js';
@@ -17,8 +18,20 @@ import { awayProposedText } from '../messaging/texts.js';
 import { PlannerModule, awayView, plannerToday } from './planner.service.js';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-/** Only the dates. There is no reason field on purpose: the workshop sees "away" and the dates, never why. */
-const awaySchema = z.strictObject({ from: isoDate, to: isoDate });
+/**
+ * Only the dates. There is no reason field on purpose: the workshop sees "away" and the dates, never why.
+ * Other fields pass the schema only to be refused by name (AWAY_REASON_NOT_KEPT), not as a bare 400.
+ */
+const awaySchema = z.looseObject({ from: isoDate, to: isoDate });
+
+/** The dates alone. A reason (or anything else) sent with them is refused and never stored. */
+function onlyDates(body: z.infer<typeof awaySchema>): { from: string; to: string } {
+  const extra = Object.keys(body).filter((k) => k !== 'from' && k !== 'to');
+  if (extra.length) {
+    throw new AppError('AWAY_REASON_NOT_KEPT', 'Otto keeps only the dates someone is away, never a reason. Nothing was saved. Send the dates alone.', HttpStatus.BAD_REQUEST, { fields: extra });
+  }
+  return { from: body.from, to: body.to };
+}
 const settingsSchema = z.strictObject({ voiceReceipts: z.boolean().optional() });
 
 const PROBLEM_TEXT: Record<NonNullable<ReturnType<typeof awayProblem>>, string> = {
@@ -66,7 +79,7 @@ export class AwayService {
     return rows.filter((r) => r.toDate >= cutoff).map(awayView);
   }
 
-  private async check(workshopId: string, partyId: string, input: z.infer<typeof awaySchema>) {
+  private async check(workshopId: string, partyId: string, input: { from: string; to: string }) {
     const problem = awayProblem(input, plannerToday());
     if (problem) throw new AppError('BAD_AWAY_DATES', PROBLEM_TEXT[problem], HttpStatus.BAD_REQUEST, { problem });
     const others = await this.db
@@ -86,7 +99,7 @@ export class AwayService {
   }
 
   /** The karigar sets his own trip: it counts at once. */
-  async setByKarigar(workshopId: string, partyId: string, input: z.infer<typeof awaySchema>) {
+  async setByKarigar(workshopId: string, partyId: string, input: { from: string; to: string }) {
     await this.person(workshopId, partyId);
     await this.check(workshopId, partyId, input);
     const row = await this.db.transaction(async (tx) => {
@@ -101,7 +114,7 @@ export class AwayService {
   }
 
   /** The owner enters a trip for him. It waits for his tap, and he is told on WhatsApp with a link to his page. */
-  async proposeByOwner(user: AuthUser, partyId: string, input: z.infer<typeof awaySchema>) {
+  async proposeByOwner(user: AuthUser, partyId: string, input: { from: string; to: string }) {
     const p = await this.person(user.workshopId, partyId);
     await this.check(user.workshopId, partyId, input);
     const row = await this.db.transaction(async (tx) => {
@@ -117,7 +130,7 @@ export class AwayService {
       const link = this.links.accountUrl(this.links.sign({ kind: 'account', partyId, workshopId: user.workshopId }, 30));
       const name = ws?.name ?? 'Your workshop';
       // Through the send policy: free-form in his window, the away-dates template if he opted in, else the owner gets the link.
-      await this.outbox.toParty(p.id, { purpose: 'away_proposed', body: awayProposedText(p.language, name, input.from, input.to, `${link}#away`), template: { params: [name, input.from, input.to] }, link: `${link}#away` });
+      await this.outbox.toParty(p.id, { purpose: 'away_proposed', body: awayProposedText(p.language, name, input.from, input.to, `${link}#away`), template: { params: [name, input.from, input.to] }, link: `${link}#away`, subject: row.id });
     } catch (error) {
       this.log.warn(`away notice to ${partyId} failed: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -139,6 +152,7 @@ export class AwayService {
       const [r] = await tx.update(awayPeriods).set({ status: 'confirmed', confirmedAt: new Date() }).where(and(eq(awayPeriods.id, awayId), eq(awayPeriods.status, 'proposed'))).returning();
       if (!r) throw new AppError('NOT_PROPOSED', 'These dates were already decided');
       await this.events.append(tx, workshopId, { type: 'away.confirmed', data: { awayId, partyId, from: r.fromDate, to: r.toDate, by: 'karigar' } });
+      await resolveNeedsYou(tx, this.events, workshopId, { subject: 'away', id: awayId, outcome: 'confirmed' });
       return r;
     });
     return { away: awayView(row), ...(await this.consequences(workshopId, partyId)) };
@@ -152,6 +166,7 @@ export class AwayService {
     const row = await this.db.transaction(async (tx) => {
       const [r] = await tx.update(awayPeriods).set({ status: 'cancelled', cancelledAt: new Date() }).where(eq(awayPeriods.id, awayId)).returning();
       await this.events.append(tx, workshopId, { type: 'away.cancelled', data: { awayId, partyId, from: a.fromDate, to: a.toDate, wasStatus: a.status, by: 'karigar' in by ? 'karigar' : by.userId } });
+      await resolveNeedsYou(tx, this.events, workshopId, { subject: 'away', id: awayId, outcome: 'cancelled' });
       return r!;
     });
     return { away: awayView(row) };
@@ -182,7 +197,7 @@ export class PartyAwayController {
 
   @Post()
   propose(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body({ schema: awaySchema }) body: z.infer<typeof awaySchema>) {
-    return this.away.proposeByOwner(user, id, body);
+    return this.away.proposeByOwner(user, id, onlyDates(body));
   }
 
   @Post(':awayId/cancel')
@@ -210,7 +225,7 @@ export class AccountAwayController {
   @Post('away')
   set(@Query('t') token: string, @Body({ schema: awaySchema }) body: z.infer<typeof awaySchema>) {
     const c = this.links.verify(token, 'account');
-    return this.away.setByKarigar(c.workshopId, c.partyId, body);
+    return this.away.setByKarigar(c.workshopId, c.partyId, onlyDates(body));
   }
 
   @Public()

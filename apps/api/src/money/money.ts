@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpStatus, Inject, Injectable, Logger, Module, Param, Post, Query } from '@nestjs/common';
-import { checkMoneyEntry, confirmStep, formatRupees, netMoney } from '@otto/domain';
+import { PAYMENT_MODES, type PaymentMode, checkMoneyEntry, checkPayment, confirmStep, formatRupees, netMoney } from '@otto/domain';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { AgentModule } from '../agent/agent.js';
@@ -10,14 +10,16 @@ import { newId } from '../common/ids.js';
 import { ENV, type Env } from '../config/env.js';
 import type { Decision } from '../confirmations/confirmations.service.js';
 import { DB, type Db } from '../db/db.module.js';
-import { confirmations, moneyEntries, parties, workshops } from '../db/schema.js';
+import { confirmations, moneyEntries, parties, settlements, workshops } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
 import { LinksService } from '../links/links.js';
 import { todayIst } from '../lots/lots.js';
 import { OutboxService } from '../messaging/outbox.js';
 import { PrivacyService } from '../trust/privacy.service.js';
-import { moneyConfirmText, moneyKindText, moneyReadBackText, moneyReceiptText } from '../messaging/texts.js';
-import { moneyWithConfirmations, unsettledMoney } from './money-read.js';
+import { moneyConfirmText, moneyKindText, moneyReadBackText, moneyReceiptText, paymentConfirmText, paymentModeText, paymentReceiptText } from '../messaging/texts.js';
+import { resolveNeedsYou } from '../agent/needs-you.js';
+import { SettlementsModule, settlementView } from '../settlements/settlements.js';
+import { moneyWithConfirmations, paymentsFor, unsettledMoney } from './money-read.js';
 
 export interface NewMoneyEntry {
   partyId: string;
@@ -27,6 +29,22 @@ export interface NewMoneyEntry {
   note?: string | null;
   clientId?: string | null;
 }
+
+/** A payment against a settlement he approved. TDS is what the owner took off, as he writes it; Otto never works it out. */
+export interface NewPayment {
+  amountPaise: number;
+  mode: PaymentMode;
+  date?: string;
+  reference?: string | null;
+  tdsPaise?: number | null;
+  note?: string | null;
+  clientId?: string | null;
+}
+
+const PAYMENT_ERRORS: Record<string, [string, string, HttpStatus]> = {
+  NOTHING_LEFT: ['NOTHING_LEFT', 'This settlement is paid already, or the rest waits for his OK.', HttpStatus.CONFLICT],
+  MORE_THAN_LEFT: ['PAYMENT_MORE_THAN_LEFT', 'This is more than is left to pay on the settlement, counting payments that wait for his OK.', HttpStatus.BAD_REQUEST],
+};
 
 /**
  * Advances and part payments as signed entries. The owner records one; it waits for the karigar's
@@ -77,13 +95,72 @@ export class MoneyService {
     return { ...(await this.get(workshopId, id)), replayed: false };
   }
 
+  /**
+   * Records a payment against a settlement he approved: cash, a bank transfer or UPI, part or whole.
+   * It waits for his OK like any money entry and counts as paid only once he confirms it.
+   */
+  async recordPayment(workshopId: string, user: AuthUser, settlementId: string, input: NewPayment) {
+    if (input.clientId) {
+      const [again] = await this.db.select().from(moneyEntries).where(and(eq(moneyEntries.workshopId, workshopId), eq(moneyEntries.clientId, input.clientId)));
+      if (again) return { ...(await this.get(workshopId, again.id)), replayed: true };
+    }
+    const date = input.date ?? todayIst();
+    const id = newId('mny');
+    await this.db.transaction(async (tx) => {
+      // One payment at a time per settlement, so two at once cannot both take what is left.
+      const [s] = await tx.select().from(settlements).where(and(eq(settlements.workshopId, workshopId), eq(settlements.id, settlementId))).for('update');
+      if (!s) throw notFound('Settlement');
+      if (s.status !== 'approved') throw new AppError('SETTLEMENT_NOT_APPROVED', 'A payment is recorded against a settlement he approved. This one is not approved yet.', HttpStatus.CONFLICT, { status: s.status });
+      const view = settlementView(s, (await paymentsFor(tx, [s.id])).get(s.id) ?? []);
+      const paid = view.payment!;
+      const tdsPaise = input.tdsPaise ?? 0;
+      const findings = checkPayment({ amountPaise: input.amountPaise, tdsPaise, mode: input.mode, date, reference: input.reference ?? null }, paid.openPaise, todayIst());
+      if (findings.length) {
+        const known = PAYMENT_ERRORS[findings[0]!];
+        const details = { findings, leftPaise: paid.leftPaise, waitingPaise: paid.waitingPaise, openPaise: paid.openPaise };
+        if (known) throw new AppError(known[0], known[1], known[2], details);
+        throw new AppError('PAYMENT_INVALID', `This payment cannot be recorded: ${findings.join(', ')}`, HttpStatus.BAD_REQUEST, details);
+      }
+      const reference = input.reference?.trim() || null;
+      const note = input.note?.trim() || null;
+      await tx.insert(moneyEntries).values({
+        id,
+        workshopId,
+        partyId: s.partyId,
+        clientId: input.clientId ?? null,
+        kind: 'payment',
+        amountPaise: input.amountPaise,
+        date,
+        note,
+        status: 'pending',
+        createdBy: user.id,
+        settlementId: s.id,
+        mode: input.mode,
+        reference,
+        tdsPaise: tdsPaise || null,
+      });
+      // The owner's side signs as it records, as with any money entry.
+      await tx.insert(confirmations).values({ id: newId('cnf'), moneyEntryId: id, userId: user.id, side: 'giver', via: 'app', decision: 'ok' });
+      await this.events.append(tx, workshopId, {
+        type: 'money.recorded',
+        data: { moneyId: id, partyId: s.partyId, kind: 'payment', settlementId: s.id, amountPaise: input.amountPaise, tdsPaise: tdsPaise || null, mode: input.mode, reference, date, note, by: user.id },
+      });
+    });
+    await this.requestConfirmation(id);
+    return { ...(await this.get(workshopId, id)), replayed: false };
+  }
+
   /** Sends him the entry with OK and Problem buttons, and a signed link to the confirm page as fallback. */
   async requestConfirmation(moneyId: string) {
     const { entry, party, workshopName } = await this.counterparty(moneyId);
     if (entry.status !== 'pending') return null;
     const token = this.links.sign({ kind: 'money', partyId: party.id, moneyId, workshopId: entry.workshopId }, 7);
     const amount = formatRupees(entry.amountPaise);
-    const body = moneyConfirmText(party.language, { workshop: workshopName, kind: entry.kind, amount, date: entry.date, note: entry.note, link: this.links.confirmUrl(token) });
+    const link = this.links.confirmUrl(token);
+    const body =
+      entry.kind === 'payment'
+        ? paymentConfirmText(party.language, { workshop: workshopName, amount, mode: entry.mode ?? 'cash', date: entry.date, reference: entry.reference, tds: entry.tdsPaise ? formatRupees(entry.tdsPaise) : null, link })
+        : moneyConfirmText(party.language, { workshop: workshopName, kind: entry.kind, amount, date: entry.date, note: entry.note, link });
     // The entry stays pending whatever happens here; the link and the bench still work.
     return this.outbox.toParty(party, {
       purpose: 'confirm_money',
@@ -93,7 +170,9 @@ export class MoneyService {
         { id: `problem:${moneyId}`, title: 'Problem' },
       ],
       template: { params: [moneyKindText(party.language, entry.kind), amount, entry.date], quickReplies: [`ok:${moneyId}`, `problem:${moneyId}`] },
-      link: this.links.confirmUrl(token),
+      link,
+      // An alert to the owner about this entry resolves itself once he signs it.
+      subject: moneyId,
     });
   }
 
@@ -132,8 +211,9 @@ export class MoneyService {
         .returning();
       await this.events.append(tx, e.workshopId, {
         type: step.status === 'locked' ? 'money.locked' : 'money.disputed',
-        data: { moneyId, partyId: e.partyId, kind: e.kind, amountPaise: e.amountPaise, date: e.date, via: d.via, byParty: d.partyId ?? null, byUser: d.userId ?? null, note: d.note ?? null },
+        data: { moneyId, partyId: e.partyId, kind: e.kind, amountPaise: e.amountPaise, date: e.date, via: d.via, byParty: d.partyId ?? null, byUser: d.userId ?? null, note: d.note ?? null, ...(e.settlementId ? { settlementId: e.settlementId } : {}) },
       });
+      await resolveNeedsYou(tx, this.events, e.workshopId, { subject: 'money', id: moneyId, outcome: step.status as 'locked' | 'disputed' });
       changedTo = step.status as 'locked' | 'disputed';
       return next!;
     });
@@ -142,9 +222,18 @@ export class MoneyService {
     return row;
   }
 
-  /** After a lock: what was locked, and everything given since his last settlement. */
+  /** After a lock: what was locked, and everything given since his last settlement (for a payment: paid and left). */
   private async sendReceipt(moneyId: string) {
     const { entry, party, workshopName } = await this.counterparty(moneyId);
+    if (entry.kind === 'payment' && entry.settlementId) {
+      const [s] = await this.db.select().from(settlements).where(eq(settlements.id, entry.settlementId));
+      const paid = s ? settlementView(s, (await paymentsFor(this.db, [s.id])).get(s.id) ?? []).payment : null;
+      if (!paid) return;
+      const amount = formatRupees(entry.amountPaise);
+      const body = paymentReceiptText(party.language, amount, entry.date, paid.paid, paid.left, workshopName);
+      await this.outbox.toParty(party, { purpose: 'payment_receipt', body, template: { params: [amount, entry.date, paid.paid, paid.left, workshopName] } });
+      return;
+    }
     const open = netMoney(0, await unsettledMoney(this.db, entry.workshopId, party.id));
     const body = moneyReceiptText(party.language, entry.kind, formatRupees(entry.amountPaise), entry.date, formatRupees(open.deductedPaise), workshopName);
     await this.outbox.toParty(party, { purpose: 'money_receipt', body, template: { params: [moneyKindText(party.language, entry.kind), formatRupees(entry.amountPaise), entry.date, formatRupees(open.deductedPaise), workshopName] } });
@@ -153,19 +242,22 @@ export class MoneyService {
   /** A disputed entry is never netted; the owner sees it in Otto AI and records a corrected one. */
   private async tellOwner(moneyId: string) {
     const { entry, party } = await this.counterparty(moneyId);
-    const what = entry.kind === 'advance' ? 'an advance' : 'a part payment';
+    const what = entry.kind === 'advance' ? 'an advance' : entry.kind === 'payment' ? 'a settlement payment' : 'a part payment';
     await this.actions.draft(entry.workshopId, {
       kind: 'alert',
       partyId: party.id,
       title: `${party.name} said Problem to ${what} of ${formatRupees(entry.amountPaise)}`,
       body: entry.disputeNote ? `"${entry.disputeNote}"` : 'No note.',
-      reason: `Given on ${entry.date}. It is not taken off his labour. Talk to him, then record the right amount as a new entry.`,
+      reason:
+        entry.kind === 'payment'
+          ? `Paid on ${entry.date} by ${paymentModeText('en', entry.mode ?? 'cash')}. It does not count as paid, so the settlement still shows it as owed. Talk to him, then record the payment he got.`
+          : `Given on ${entry.date}. It is not taken off his labour. Talk to him, then record the right amount as a new entry.`,
       data: { key: `money-dispute:${moneyId}`, moneyId },
       source: 'rule',
     });
   }
 
-  async list(workshopId: string, filter: { partyId?: string; status?: 'pending' | 'locked' | 'disputed' }) {
+  async list(workshopId: string, filter: { partyId?: string; status?: 'pending' | 'locked' | 'disputed'; kind?: 'advance' | 'part_payment' | 'payment' }) {
     return moneyWithConfirmations(this.db, workshopId, filter);
   }
 
@@ -185,7 +277,18 @@ const createSchema = z.object({
   note: z.string().max(200).optional(),
   clientId: z.string().min(8).max(64).optional(),
 });
-const listQuery = z.object({ partyId: z.string().optional(), status: z.enum(['pending', 'locked', 'disputed']).optional() });
+const listQuery = z.object({ partyId: z.string().optional(), status: z.enum(['pending', 'locked', 'disputed']).optional(), kind: z.enum(['advance', 'part_payment', 'payment']).optional() });
+const paymentSchema = z.object({
+  /** Whole paise; the domain refuses fractions, zero, anything over ₹10,00,000 and more than is left. */
+  amountPaise: z.number(),
+  mode: z.enum(PAYMENT_MODES),
+  date: z.string().optional(),
+  reference: z.string().max(200).optional(),
+  /** TDS taken off this payment, in paise, as the owner writes it. It counts as paid for him. */
+  tdsPaise: z.number().optional(),
+  note: z.string().max(200).optional(),
+  clientId: z.string().min(8).max(64).optional(),
+});
 
 @Controller('money')
 export class MoneyController {
@@ -207,5 +310,16 @@ export class MoneyController {
   }
 }
 
-@Module({ imports: [AgentModule], controllers: [MoneyController], providers: [MoneyService], exports: [MoneyService] })
+/** Payments against a settlement he approved. Each waits for his OK; the settlement shows paid and left. */
+@Controller('settlements')
+export class SettlementPaymentsController {
+  constructor(private readonly money: MoneyService) {}
+
+  @Post(':id/payments')
+  record(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body({ schema: paymentSchema }) body: z.infer<typeof paymentSchema>) {
+    return this.money.recordPayment(user.workshopId, user, id, body);
+  }
+}
+
+@Module({ imports: [AgentModule, SettlementsModule], controllers: [MoneyController, SettlementPaymentsController], providers: [MoneyService], exports: [MoneyService] })
 export class MoneyModule {}

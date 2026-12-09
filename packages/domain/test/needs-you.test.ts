@@ -21,7 +21,7 @@ describe('resolution', () => {
   it('resolves "give him this link" once he answers the weight, either way', () => {
     const item = withheld('wgh_1', 'confirm_weighing');
     expect(resolution(item, { subject: 'weighing', id: 'wgh_1', outcome: 'locked' })).toBe('Confirmed by both sides. The weight is locked.');
-    expect(resolution(item, { subject: 'weighing', id: 'wgh_1', outcome: 'disputed' })).toBe('He said Problem. A dispute is open.');
+    expect(resolution(item, { subject: 'weighing', id: 'wgh_1', outcome: 'disputed' })).toBe('A problem was raised. A dispute is open.');
     expect(resolution(item, { subject: 'weighing', id: 'wgh_9', outcome: 'locked' })).toBeNull();
     expect(resolution({ kind: 'alert', data: { key: 'wgh_1:tell_owner', weighingId: 'wgh_1' } }, { subject: 'weighing', id: 'wgh_1', outcome: 'locked' })).not.toBeNull();
   });

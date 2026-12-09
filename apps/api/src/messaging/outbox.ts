@@ -15,6 +15,7 @@ export type Purpose =
   | 'confirm_weighing'
   | 'confirm_money'
   | 'money_receipt'
+  | 'payment_receipt'
   | 'number_change_ask'
   | 'reminder'
   | 'away_proposed'
@@ -43,6 +44,7 @@ export const TEMPLATES: Record<Purpose, string | null> = {
   confirm_weighing: 'otto_confirm_weighing',
   confirm_money: 'otto_confirm_money',
   money_receipt: 'otto_money_receipt',
+  payment_receipt: 'otto_payment_receipt',
   number_change_ask: 'otto_confirm_number',
   reminder: 'otto_confirm_reminder',
   away_proposed: 'otto_away_dates',
@@ -87,6 +89,11 @@ export interface Outgoing {
   template?: { params: string[]; quickReplies?: string[]; url?: string };
   weighingId?: string | null;
   lotId?: string | null;
+  /**
+   * What the message asks him to decide, when it is not a weighing: a money entry, an away period, a
+   * number change or a settlement id. An alert to the owner about it is resolved once he decides it.
+   */
+  subject?: string | null;
   inReplyTo?: string | null;
   /** The signed link the person can use instead; given to the owner when WhatsApp is not allowed. */
   link?: string | null;
@@ -171,7 +178,8 @@ export class OutboxService {
 
   /** The owner hears once per item that a person could not be reached on WhatsApp, with the link to give them. */
   private async tellOwner(party: PartyRow, name: string, msg: Outgoing, reason: RouteReason, guardian: boolean) {
-    const key = `withheld:${msg.weighingId ?? msg.lotId ?? party.id}:${guardian ? 'guardian' : 'self'}:${msg.purpose === 'reminder' ? 'confirm_weighing' : msg.purpose}`;
+    const subject = msg.weighingId ?? msg.subject ?? null;
+    const key = `withheld:${subject ?? msg.lotId ?? party.id}:${guardian ? 'guardian' : 'self'}:${msg.purpose === 'reminder' ? 'confirm_weighing' : msg.purpose}`;
     const pending = await this.db
       .select({ data: agentActions.data })
       .from(agentActions)
@@ -191,7 +199,8 @@ export class OutboxService {
         title: guardian ? `${party.name}'s guardian cannot be reached on WhatsApp` : `${name} cannot be reached on WhatsApp`,
         body,
         reason: why,
-        data: { key, purpose: msg.purpose, link: msg.link ?? null, recipient: guardian ? 'guardian' : 'self' },
+        // The subject lets the alert resolve itself once he decides it (see agent/needs-you.ts).
+        data: { key, purpose: msg.purpose, link: msg.link ?? null, recipient: guardian ? 'guardian' : 'self', ...(subject ? { subject } : {}) },
         source: 'rule',
       });
       await this.events.append(tx, party.workshopId, { type: 'agent.drafted', lotId: msg.lotId ?? null, data: { actionId: id, kind: 'alert', title: why, source: 'rule', model: null } });

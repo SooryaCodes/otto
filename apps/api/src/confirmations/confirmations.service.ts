@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { balancesByParty, formatCarats, formatTouch, formatWeight, inServiceWindow } from '@otto/domain';
 import { eq } from 'drizzle-orm';
+import { resolveNeedsYou } from '../agent/needs-you.js';
 import { AppError, notFound } from '../common/errors.js';
 import { newId } from '../common/ids.js';
 import { DB, type Db } from '../db/db.module.js';
@@ -171,6 +172,8 @@ export class ConfirmationsService {
           lotId: w.lotId,
           data: { weighingId, weight: formatWeight(w.weightMg!), via: d.via, partyId: d.partyId ?? null, userId: d.userId ?? null },
         });
+        // "Give him this link" and the like are moot once he has answered.
+        await resolveNeedsYou(tx, this.events, w.workshopId, { subject: 'weighing', id: weighingId, outcome: 'locked' });
         // Scrap is weighed back last: once it is locked and nothing else on the lot waits, the lot is complete.
         if (w.direction === 'return') await this.lots.closeIfComplete(w.workshopId, w.lotId, tx);
         lockedNow = true;
@@ -187,6 +190,7 @@ export class ConfirmationsService {
         lotId: w.lotId,
         data: { weighingId, disputeId, kind, via: d.via, partyId: d.partyId ?? null, note: d.note ?? null },
       });
+      await resolveNeedsYou(tx, this.events, w.workshopId, { subject: 'weighing', id: weighingId, outcome: 'disputed' });
       return disputed!;
     });
     if (lockedNow) {

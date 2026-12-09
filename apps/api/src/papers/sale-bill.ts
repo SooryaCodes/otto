@@ -24,7 +24,7 @@ export const saleBillSchema = z.object({
   /** Hallmarking charges for the bill, from the hallmarking centre's invoice. */
   hallmarkingPaise: z.int().min(0).max(100_000_000).optional(),
   soldTo: z.enum(['jeweller', 'consumer']).optional(),
-  /** Making charge for silver pieces when it differs from the shop's rate (paise per gram). */
+  /** Making charge for silver pieces, paise per gram. Without it, the shop's silver rate; with none agreed, no silver labour (never the gold rate). */
   silverLabourPaisePerGram: z.int().min(0).max(10_000_000).optional(),
 });
 
@@ -66,7 +66,7 @@ export class SaleBillService {
     const settings = await this.settings.row(user.workshopId);
     const rates = this.settings.rates(settings);
     const plan = saleBillPlan({
-      articles: rows.map((r) => ({ description: r.h.article, huid: r.h.huid, metal: r.h.metal, purityPpt: r.h.purityPpt, netMg: r.h.weightMg!, labourPaisePerGram: r.h.metal === 'silver' ? body.silverLabourPaisePerGram : undefined })),
+      articles: rows.map((r) => ({ description: r.h.article, huid: r.h.huid, metal: r.h.metal, purityPpt: r.h.purityPpt, netMg: r.h.weightMg!, labourPaisePerGram: r.h.metal === 'silver' ? (body.silverLabourPaisePerGram ?? shop.silverLabourPaisePerGram ?? 0) : undefined })),
       rates,
       labourPaisePerGram: shop.labourPaisePerGram,
       hallmarkingPaise: body.hallmarkingPaise ?? 0,

@@ -190,16 +190,32 @@ export function pinChangedLine(lang: Lang): string {
   return pinChanged[lang];
 }
 
+/** Silver has its own labour rate; "not set" means silver lots carry no labour until one is agreed. */
+const silverLabour: Record<Lang, { label: string; none: string }> = {
+  en: { label: 'silver labour', none: 'not set' },
+  ml: { label: 'വെള്ളി കൂലി', none: 'നിശ്ചയിച്ചിട്ടില്ല' },
+  hi: { label: 'चाँदी की मज़दूरी', none: 'तय नहीं' },
+  bn: { label: 'রুপোর মজুরি', none: 'ঠিক হয়নি' },
+  ta: { label: 'வெள்ளி கூலி', none: 'நிர்ணயிக்கவில்லை' },
+};
+
+/** "silver labour not set → ₹15.00/g", in his language. Rates are paise per gram; null is not set. */
+export function silverLabourLine(lang: Lang, from: number | null, to: number | null): string {
+  const w = silverLabour[lang];
+  const rate = (p: number | null) => (p == null ? w.none : `₹${(p / 100).toFixed(2)}/g`);
+  return `${w.label} ${rate(from)} → ${rate(to)}`;
+}
+
 // Money entries: advances and part payments the karigar confirms like a weighing.
 
-export type MoneyKindText = 'advance' | 'part_payment';
+export type MoneyKindText = 'advance' | 'part_payment' | 'payment';
 
 const moneyKind: Record<Lang, Record<MoneyKindText, string>> = {
-  en: { advance: 'advance', part_payment: 'part payment' },
-  ml: { advance: 'അഡ്വാൻസ്', part_payment: 'ഭാഗിക പണം' },
-  hi: { advance: 'एडवांस', part_payment: 'आंशिक भुगतान' },
-  bn: { advance: 'অগ্রিম', part_payment: 'আংশিক টাকা' },
-  ta: { advance: 'முன்பணம்', part_payment: 'பகுதி பணம்' },
+  en: { advance: 'advance', part_payment: 'part payment', payment: 'settlement payment' },
+  ml: { advance: 'അഡ്വാൻസ്', part_payment: 'ഭാഗിക പണം', payment: 'സെറ്റിൽമെന്റ് പണം' },
+  hi: { advance: 'एडवांस', part_payment: 'आंशिक भुगतान', payment: 'हिसाब का भुगतान' },
+  bn: { advance: 'অগ্রিম', part_payment: 'আংশিক টাকা', payment: 'হিসাবের টাকা' },
+  ta: { advance: 'முன்பணம்', part_payment: 'பகுதி பணம்', payment: 'கணக்குப் பணம்' },
 };
 
 /** "advance" or "part payment" in his language. */
@@ -254,6 +270,60 @@ const moneyReceipt: Record<Lang, (what: string, date: string, total: string, ws:
 /** Sent after a money entry locks: what was locked and everything given since the last settlement. */
 export function moneyReceiptText(lang: Lang, kind: MoneyKindText, amount: string, date: string, sinceSettlement: string, workshop: string): string {
   return moneyReceipt[lang](`${moneyKindText(lang, kind)} ${amount}`, date, sinceSettlement, workshop);
+}
+
+// Payments against a settlement he approved: confirmed like any money, then a receipt with paid and left.
+
+export type PaymentModeText = 'cash' | 'bank_transfer' | 'upi';
+
+const paymentMode: Record<Lang, Record<PaymentModeText, string>> = {
+  en: { cash: 'cash', bank_transfer: 'bank transfer', upi: 'UPI' },
+  ml: { cash: 'ക്യാഷ്', bank_transfer: 'ബാങ്ക് ട്രാൻസ്ഫർ', upi: 'UPI' },
+  hi: { cash: 'नकद', bank_transfer: 'बैंक ट्रांसफ़र', upi: 'UPI' },
+  bn: { cash: 'নগদ', bank_transfer: 'ব্যাংক ট্রান্সফার', upi: 'UPI' },
+  ta: { cash: 'ரொக்கம்', bank_transfer: 'வங்கி பரிமாற்றம்', upi: 'UPI' },
+};
+
+/** "cash", "bank transfer" or "UPI" in his language. */
+export function paymentModeText(lang: Lang, mode: PaymentModeText): string {
+  return paymentMode[lang][mode];
+}
+
+export interface PaymentConfirmText {
+  workshop: string;
+  amount: string;
+  mode: PaymentModeText;
+  date: string;
+  reference: string | null;
+  /** TDS taken off this payment, as the owner wrote it; null when none. */
+  tds: string | null;
+  link: string;
+}
+
+const paymentConfirm: Record<Lang, (t: PaymentConfirmText, mode: string) => string> = {
+  en: (t, m) => `Payment from ${t.workshop} for your settlement: ${t.amount} by ${m} on ${t.date}.${t.reference ? ` Reference ${t.reference}.` : ''}${t.tds ? ` TDS ${t.tds} taken off and paid for you.` : ''}\nReply OK if you got it, or Problem.\n${t.link}`,
+  ml: (t, m) => `${t.workshop} ൽ നിന്ന് സെറ്റിൽമെന്റ് പണം: ${t.amount}, ${m}, ${t.date}.${t.reference ? ` റഫറൻസ് ${t.reference}.` : ''}${t.tds ? ` TDS ${t.tds} കുറച്ച് നിങ്ങൾക്കായി അടച്ചു.` : ''}\nകിട്ടിയെങ്കിൽ OK, അല്ലെങ്കിൽ Problem.\n${t.link}`,
+  hi: (t, m) => `${t.workshop} से हिसाब का भुगतान: ${t.amount}, ${m}, ${t.date} को।${t.reference ? ` रेफ़रेंस ${t.reference}.` : ''}${t.tds ? ` TDS ${t.tds} काटकर आपके लिए जमा किया।` : ''}\nमिले हैं तो OK, नहीं तो Problem.\n${t.link}`,
+  bn: (t, m) => `${t.workshop} থেকে হিসাবের টাকা: ${t.amount}, ${m}, ${t.date} তারিখে।${t.reference ? ` রেফারেন্স ${t.reference}।` : ''}${t.tds ? ` TDS ${t.tds} কেটে আপনার হয়ে জমা দেওয়া হয়েছে।` : ''}\nপেয়ে থাকলে OK, না হলে Problem.\n${t.link}`,
+  ta: (t, m) => `${t.workshop} இடமிருந்து கணக்குப் பணம்: ${t.amount}, ${m}, ${t.date} அன்று.${t.reference ? ` குறிப்பு எண் ${t.reference}.` : ''}${t.tds ? ` TDS ${t.tds} பிடித்து உங்களுக்காகச் செலுத்தப்பட்டது.` : ''}\nகிடைத்திருந்தால் OK, இல்லையென்றால் Problem.\n${t.link}`,
+};
+
+/** Asks him to confirm a payment against his settlement, with the signed link as fallback. */
+export function paymentConfirmText(lang: Lang, t: PaymentConfirmText): string {
+  return paymentConfirm[lang](t, paymentModeText(lang, t.mode));
+}
+
+const paymentReceipt: Record<Lang, (amount: string, date: string, paid: string, left: string, ws: string) => string> = {
+  en: (a, d, p, l, ws) => `Locked: settlement payment ${a}, ${d}. Signed by both sides.\nPaid by ${ws} on this settlement so far: ${p}. Left to pay: ${l}.`,
+  ml: (a, d, p, l, ws) => `ലോക്ക് ചെയ്തു: സെറ്റിൽമെന്റ് പണം ${a}, ${d}. രണ്ടുപേരും ഉറപ്പിച്ചു.\nഈ സെറ്റിൽമെന്റിൽ ${ws} ഇതുവരെ തന്നത്: ${p}. ഇനി കിട്ടാനുള്ളത്: ${l}.`,
+  hi: (a, d, p, l, ws) => `लॉक हुआ: हिसाब का भुगतान ${a}, ${d}. दोनों तरफ़ से पक्का।\nइस हिसाब पर ${ws} ने अब तक दिया: ${p}. बाकी: ${l}.`,
+  bn: (a, d, p, l, ws) => `লক হলো: হিসাবের টাকা ${a}, ${d}. দুই পক্ষই নিশ্চিত করেছে।\nএই হিসাবে ${ws} এ পর্যন্ত দিয়েছে: ${p}. বাকি: ${l}.`,
+  ta: (a, d, p, l, ws) => `பூட்டப்பட்டது: கணக்குப் பணம் ${a}, ${d}. இருவரும் உறுதி செய்தனர்.\nஇந்தக் கணக்கில் ${ws} இதுவரை கொடுத்தது: ${p}. மீதம்: ${l}.`,
+};
+
+/** Sent after a payment locks: what was locked, what the settlement has been paid so far, and what is left. */
+export function paymentReceiptText(lang: Lang, amount: string, date: string, paid: string, left: string, workshop: string): string {
+  return paymentReceipt[lang](amount, date, paid, left, workshop);
 }
 
 // Number changes: the karigar confirms from his old number or at the bench.
