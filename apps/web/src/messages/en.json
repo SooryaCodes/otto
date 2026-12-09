@@ -530,5 +530,113 @@
     "errorBody": "This page did not load. Try again in a moment.",
     "retry": "Try again",
     "home": "Back to Otto"
+  },
+  "disputes": {
+    "stage": {
+      "scale_gap": "Usual scale gap",
+      "third_scale": "Third scale",
+      "assay": "Assay centre",
+      "neutral_person": "Neutral person",
+      "closed": "Closed"
+    },
+    "owner": {
+      "title": "Disputes",
+      "lead": "When the numbers differ. Every step is kept, and the reading never changes.",
+      "open": "Open",
+      "closed": "Closed",
+      "noOpen": "No open disputes. When someone says Problem on a weight or a touch, it shows here.",
+      "kind": {
+        "weight": "Weight",
+        "touch": "Touch"
+      },
+      "since": "Since {date}",
+      "closedOn": "Closed {date}",
+      "asRead": "The weighing as read",
+      "touchRead": "Touch {touch}",
+      "usualGapWeight": "Usual gap between your scales: {gap}\u202Fg",
+      "usualGapTouch": "Usual touch gap: {gap}",
+      "said": "What each side said",
+      "saidOk": "{name} said OK",
+      "saidProblem": "{name} said Problem",
+      "workshop": "The workshop",
+      "via": {
+        "app": "In the app",
+        "whatsapp": "On WhatsApp",
+        "link": "By link",
+        "bench": "At the bench",
+        "demo": "Sample reply"
+      },
+      "steps": "Steps",
+      "now": "Now",
+      "atCentre": "At {centre}",
+      "assayTouch": "Assay touch {touch}",
+      "agreedWeight": "Agreed {weight}\u202Fg",
+      "agreedTouch": "Agreed touch {touch}",
+      "hint": {
+        "scale_gap": "Compare the gap with your usual gap. If it is bigger, move it on.",
+        "third_scale": "Both weigh it on a third scale you both name. Close with what it reads.",
+        "assay": "Both send a sample for melt and fire assay. Write the touch when the certificate comes.",
+        "assayDone": "The assay is back. Close at that touch, or move it on.",
+        "neutral_person": "A person you both trust decides. Close with what they say."
+      },
+      "moveTo": "Move to {stage}",
+      "note": "Note for the record",
+      "notePlaceholder": "What you both agreed to do next.",
+      "centre": "Assay centre you both named",
+      "centrePlaceholder": "Sample Assay Centre",
+      "assay": "Write the assay touch",
+      "assayLabel": "Touch on the certificate",
+      "assayNote": "Note",
+      "assayButton": "Save the assay touch",
+      "assayHint": "It is kept. Closing is still your decision.",
+      "close": "Close with what both agree",
+      "outcome": "How it ended",
+      "outcomePlaceholder": "The third scale read 12.480 g. Both accept it.",
+      "agreedWeightLabel": "Agreed weight, grams",
+      "agreedTouchLabel": "Agreed touch",
+      "closeHint": "Leave both empty if the reading stands. An agreed weight or touch is a new weighing. It counts only after his OK.",
+      "closeButton": "Close the dispute",
+      "agreed": "The agreed weighing",
+      "agreedStatus": {
+        "pending": "Waiting for his OK",
+        "locked": "Locked, both said OK",
+        "disputed": "He said Problem again",
+        "blocked": "Blocked"
+      },
+      "readStays": "The weighing as read stays as it was.",
+      "outcomeLine": "How it ended: {outcome}",
+      "openLot": "Open the lot",
+      "openDispute": "Open dispute",
+      "onLot": "Disputes on this lot",
+      "done": {
+        "moved": "Moved on. The step is kept.",
+        "assayed": "Assay touch saved.",
+        "closed": "Closed.",
+        "closedAgreed": "Closed. The agreed weighing went to him for his OK."
+      },
+      "error": {
+        "BAD_STAGE": "A dispute only moves forward.",
+        "ASSAY_CENTRE": "Name the assay centre you both agreed on.",
+        "AGREED_WEIGHT_NEEDED": "Write the agreed weight.",
+        "CLOSED": "This dispute is already closed.",
+        "NOT_AT_ASSAY": "Send it to an assay centre first.",
+        "BAD_WEIGHT": "Write a weight like 12.480.",
+        "BAD_TOUCH": "Write a touch like 91.60.",
+        "SHORT": "Say how it ended, in a few words.",
+        "other": "That did not go through. Check it and try again."
+      }
+    },
+    "karigar": {
+      "inDispute": "In dispute",
+      "nowAt": "Now: {stage}",
+      "assayAt": "Assay at {centre}",
+      "agreedWaits": "Agreed: {value}. Waiting for your OK.",
+      "agreedLocked": "Agreed: {value}. Locked.",
+      "agreedProblem": "Agreed: {value}. You said Problem.",
+      "check": "Check the agreed weight",
+      "closed": "Closed",
+      "correctionOf": "Agreed after the problem on {value}",
+      "nothingLocked": "Nothing is locked until you say OK."
+    }
   }
 }
