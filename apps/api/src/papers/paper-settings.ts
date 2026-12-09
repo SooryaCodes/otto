@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpStatus, Inject, Injectable, Patch } from '@nestjs/common';
-import { KERALA_EWAY_THRESHOLD_PAISE, KERALA_STATE_CODE, type MetalRates, formatRupees } from '@otto/domain';
+import { KERALA_EWAY_THRESHOLD_PAISE, KERALA_STATE_CODE, type MetalRates, formatRupees, purityMark } from '@otto/domain';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { type AuthUser, CurrentUser } from '../auth/auth.js';
@@ -23,8 +23,9 @@ export const paperSettingsPatch = z.object({
 
 type Row = typeof workshopPaperSettings.$inferSelect;
 
-function rateView(paise: number | null, purityPpt: number) {
-  return paise == null ? null : { paisePerGram: paise, purityPpt, text: `${formatRupees(paise)}/g` };
+/** `label` is the purity the rate was saved for ("24K 999", "Silver 925"): the apps label the rate from it, never a fixed 22K. */
+function rateView(metal: 'gold' | 'silver', paise: number | null, purityPpt: number) {
+  return paise == null ? null : { paisePerGram: paise, purityPpt, label: purityMark(metal, purityPpt), text: `${formatRupees(paise)}/g` };
 }
 
 /** The owner's own rate for the day (Otto uses no outside price feed) and the workshop's PIN code. */
@@ -57,8 +58,8 @@ export class PaperSettingsService {
       pinCode: row.pinCode,
       stateCode: ws.stateCode,
       rates: {
-        gold: rateView(row.goldRatePaisePerGram, row.goldRatePurityPpt),
-        silver: rateView(row.silverRatePaisePerGram, row.silverRatePurityPpt),
+        gold: rateView('gold', row.goldRatePaisePerGram, row.goldRatePurityPpt),
+        silver: rateView('silver', row.silverRatePaisePerGram, row.silverRatePurityPpt),
         date: row.rateDate,
         isToday: row.rateDate === todayIst(),
       },

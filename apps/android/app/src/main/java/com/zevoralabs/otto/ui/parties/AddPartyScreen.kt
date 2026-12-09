@@ -72,6 +72,8 @@ class AddPartyViewModel(private val repo: OttoRepository) : ViewModel() {
     var whatsapp by mutableStateOf("+91")
     var wastage by mutableStateOf("1.00")
     var labour by mutableStateOf("350.00")
+    /** Silver labour per gram; empty when he does no silver work. Silver lots carry no labour until it is set. */
+    var silverLabour by mutableStateOf("")
     var paymentDays by mutableStateOf("14")
     var whoHallmarks by mutableStateOf("shop")
     var scaleGap by mutableStateOf("0.250")
@@ -200,6 +202,9 @@ class AddPartyViewModel(private val repo: OttoRepository) : ViewModel() {
     val whatsappOk get() = Regex("^\\+\\d{10,15}$").matches(whatsapp.replace(" ", ""))
     val wastageBp get() = Units.percentToBp(wastage)
     val labourPaise get() = Units.rupeesToPaise(labour)
+    /** Null for empty (not set); a value must be rupees, checked in [silverOk]. */
+    val silverPaise get() = silverLabour.trim().takeIf { it.isNotEmpty() }?.let { Units.rupeesToPaise(it) }
+    val silverOk get() = silverLabour.isBlank() || silverPaise != null
     val days get() = paymentDays.trim().toIntOrNull()?.takeIf { it in 0..365 }
     val gapMg get() = Units.gramsToMg(scaleGap)
 
@@ -209,7 +214,7 @@ class AddPartyViewModel(private val repo: OttoRepository) : ViewModel() {
         val paise = labourPaise
         val d = days
         val gap = gapMg
-        if (!nameOk || !whatsappOk || bp == null || paise == null || d == null || gap == null || busy) return
+        if (!nameOk || !whatsappOk || bp == null || paise == null || d == null || gap == null || !silverOk || busy) return
         // Opt-in counts only for words the person was shown.
         if (guardianProblems.isNotEmpty() || (wantsOptIn && wordsNow !is OptInWordsState.Ready)) return
         val minor = minor
@@ -224,7 +229,7 @@ class AddPartyViewModel(private val repo: OttoRepository) : ViewModel() {
                         type = type,
                         language = language,
                         whatsapp = whatsapp.replace(" ", ""),
-                        terms = Terms(bp, paise, d, whoHallmarks, gap, purity),
+                        terms = Terms(bp, paise, d, whoHallmarks, gap, purity, silverLabourPaisePerGram = silverPaise),
                         under18 = minor,
                         guardian = if (minor) {
                             NewGuardian(
@@ -325,6 +330,13 @@ fun AddPartyScreen(onDone: () -> Unit) {
                 vm.labour, { vm.labour = it }, stringResource(R.string.terms_labour), keyboardType = KeyboardType.Decimal,
                 error = if (vm.showErrors && vm.labourPaise == null) stringResource(R.string.field_invalid, "350.00") else null,
             )
+            // Silver has its own rate. Empty: no silver labour until it is set (never the gold rate).
+            OttoField(
+                vm.silverLabour, { vm.silverLabour = it }, stringResource(R.string.terms_silver_labour), keyboardType = KeyboardType.Decimal,
+                placeholder = "15",
+                error = if (vm.showErrors && !vm.silverOk) stringResource(R.string.field_invalid, "15.00") else null,
+            )
+            Text(stringResource(R.string.terms_silver_labour_hint), style = OttoType.Note)
             OttoField(
                 vm.paymentDays, { vm.paymentDays = it }, stringResource(R.string.terms_payment_days), keyboardType = KeyboardType.Number,
                 error = if (vm.showErrors && vm.days == null) stringResource(R.string.field_invalid, "14") else null,

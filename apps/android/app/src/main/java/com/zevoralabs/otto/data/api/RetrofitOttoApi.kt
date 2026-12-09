@@ -1,6 +1,8 @@
 package com.zevoralabs.otto.data.api
 
 import android.util.Log
+import com.zevoralabs.otto.data.model.NewPayment
+import com.zevoralabs.otto.data.model.Settlement
 import com.zevoralabs.otto.data.model.AgentAction
 import com.zevoralabs.otto.data.model.AnswerRequest
 import com.zevoralabs.otto.data.model.OwnerGrievance
@@ -145,6 +147,10 @@ class RetrofitOttoApi(
     override suspend fun money(partyId: String?, status: String?): List<MoneyEntry> = call { service.money(partyId, status) }
 
     override suspend fun settlementPreview(partyId: String): SettlementPreview = call { service.settlementPreview(partyId) }
+
+    override suspend fun settlements(partyId: String): List<Settlement> = call { service.settlements(partyId) }
+
+    override suspend fun recordPayment(settlementId: String, payment: NewPayment): MoneyEntry = call { service.recordPayment(settlementId, payment) }
     override suspend fun optInWords(lang: String): ShownText = call { service.optInWords(lang) }
 
     override suspend fun notice(lang: String): PrivacyNoticeText = call { service.notice(lang) }

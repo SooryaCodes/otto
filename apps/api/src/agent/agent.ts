@@ -17,7 +17,8 @@ import { AgentActionsService } from './agent-actions.service.js';
 import { AgentRunner } from './agent-runner.js';
 import { LyzrClient } from './lyzr.js';
 
-const listSchema = z.object({ status: z.enum(['pending', 'approved', 'rejected', 'sent']).optional() });
+/** Without a status, everything but resolved items; `status=resolved` shows those, each with `resolvedWhy`. */
+const listSchema = z.object({ status: z.enum(['pending', 'approved', 'rejected', 'sent', 'resolved']).optional() });
 const approveSchema = z.object({ editedText: z.string().max(2000).optional() });
 const rejectSchema = z.object({ reason: z.string().max(500).optional() });
 
@@ -114,8 +115,9 @@ export class ToolsController {
   @Post('drafts/labour-bill')
   async bill(@Body({ schema: billSchema }) b: z.infer<typeof billSchema>) {
     const l = await this.lot(b.workshopId, b.lotId);
-    const draft = await this.papers.labourBillFor(b.workshopId, l.id);
-    if (!draft) throw new AppError('NOTHING_TO_BILL', 'This lot has no shop order or no piece back yet');
+    const r = await this.papers.labourBillOrProblem(b.workshopId, l.id);
+    if ('problem' in r) throw new AppError(r.problem.code, r.problem.message);
+    const draft = r.draft;
     const a = await this.actions.draft(b.workshopId, {
       kind: 'labour_bill',
       lotId: l.id,

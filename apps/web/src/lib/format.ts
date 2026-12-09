@@ -1,7 +1,7 @@
 /**
  * Display helpers only. No rules live here: every number shown comes from the API.
  */
-import { formatRupees } from "@otto/domain";
+import { formatRupees, purityMark } from "@otto/domain";
 import { intlLocale, type Locale } from "@/i18n/locales";
 
 export function rupees(paise: number): string {
@@ -13,6 +13,14 @@ const KARAT: Record<number, string> = { 999: "24K", 958: "23K", 916: "22K", 833:
 /** 916 -> "22K". Unknown purities show as parts per thousand. */
 export function karat(purityPpt: number): string {
   return KARAT[purityPpt] ?? `${purityPpt}`;
+}
+
+/**
+ * The purity a rate was saved for, as its label reads: gold 999 is "24K 999", 916 is "22K 916";
+ * silver 925 is "925". From the saved purity, never a fixed 22K (purityMark in @otto/domain).
+ */
+export function ratePurity(metal: "gold" | "silver", purityPpt: number): string {
+  return metal === "silver" ? String(purityPpt) : purityMark("gold", purityPpt);
 }
 
 /** 340 basis points -> "3.4%". */
@@ -83,4 +91,9 @@ export function formatTurnaround(minutes: number | null | undefined): string {
 /** Today in India as YYYY-MM-DD, for the earliest date a form allows. */
 export function todayInIndia(): string {
   return new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+}
+
+/** The day in India for a moment from the API ("2026-12-09T18:33:52Z" is 10 Dec in India). */
+export function dayInIndia(iso: string): string {
+  return new Date(new Date(iso).getTime() + 5.5 * 3_600_000).toISOString().slice(0, 10);
 }

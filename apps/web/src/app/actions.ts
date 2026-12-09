@@ -414,3 +414,54 @@ export async function forceNumber(partyId: string, form: FormData): Promise<void
   revalidatePath(`/people/${partyId}`);
   redirect(personPath(partyId, failed ? `nerror=${failed}` : "done=forced", "#number"));
 }
+
+// Owner: the silver labour rate, and payments against a settlement he approved
+
+/** Sets his silver labour rate. New silver lots keep it; he is told on WhatsApp in his language. */
+export async function saveSilverRate(partyId: string, form: FormData): Promise<void> {
+  const paise = parseRupees(text(form, "rate"));
+  let failed: string | null = paise == null ? "RATE" : null;
+  if (paise != null) {
+    try {
+      const path = personPath(partyId, "", "");
+      await orLogin(path, async () => (await ownerApi(path)).updatePartyTerms(partyId, { silverLabourPaisePerGram: paise }));
+    } catch (error) {
+      unstable_rethrow(error);
+      failed = errorCode(error);
+    }
+  }
+  revalidatePath(`/people/${partyId}`);
+  redirect(personPath(partyId, failed ? `terror=${failed}` : "done=terms", "#terms"));
+}
+
+/**
+ * Records a payment against a settlement he approved: cash, bank transfer or UPI, part or whole, and
+ * TDS if the owner took it off. It waits for his OK; `back` is the page the form was on.
+ */
+export async function recordPayment(settlementId: string, back: string, form: FormData): Promise<void> {
+  const amountPaise = parseRupees(text(form, "amount"));
+  const tdsText = text(form, "tds");
+  const tdsPaise = tdsText ? parseRupees(tdsText) : null;
+  const modeText = text(form, "mode");
+  const mode = modeText === "bank_transfer" || modeText === "upi" ? modeText : "cash";
+  let failed: string | null = amountPaise == null || (tdsText !== "" && tdsPaise == null) ? "AMOUNT" : null;
+  if (!failed && amountPaise != null) {
+    try {
+      await orLogin(back, async () =>
+        (await ownerApi(back)).recordPayment(settlementId, {
+          amountPaise,
+          mode,
+          date: text(form, "date") || undefined,
+          reference: text(form, "reference").slice(0, 60) || undefined,
+          tdsPaise: tdsPaise ?? undefined,
+          clientId: text(form, "clientId") || undefined,
+        }),
+      );
+    } catch (error) {
+      unstable_rethrow(error);
+      failed = errorCode(error);
+    }
+  }
+  revalidatePath(back);
+  redirect(`${back}${back.includes("?") ? "&" : "?"}${failed ? `perror=${failed}&ps=${encodeURIComponent(settlementId)}` : `done=payment&ps=${encodeURIComponent(settlementId)}`}#pay-${encodeURIComponent(settlementId)}`);
+}

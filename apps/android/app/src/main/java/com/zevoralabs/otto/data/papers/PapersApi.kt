@@ -30,12 +30,17 @@ import java.util.concurrent.TimeUnit
  * and HUIDs from a hallmarking receipt. Kept apart from OttoApi so this feature stays in its own files.
  */
 interface PapersApi {
+    /** GET /workshop/papers: today's rates, each with the purity it was saved for. */
+    suspend fun settings(): PaperSettings
     suspend fun checkEway(request: EwayRequest): EwayResult
     suspend fun huids(lotId: String): List<Huid>
     suspend fun addHuids(lotId: String, data: NewHuids, receiptJpeg: ByteArray): List<Huid>
 }
 
 interface PapersService {
+    @GET("workshop/papers")
+    suspend fun settings(): PaperSettings
+
     @POST("papers/eway/check")
     suspend fun checkEway(@Body body: EwayRequest): EwayResult
 
@@ -48,6 +53,8 @@ interface PapersService {
 }
 
 class RetrofitPapersApi(private val service: PapersService, private val json: Json = OttoJson) : PapersApi {
+    override suspend fun settings(): PaperSettings = call { service.settings() }
+
     override suspend fun checkEway(request: EwayRequest): EwayResult = call { service.checkEway(request) }
 
     override suspend fun huids(lotId: String): List<Huid> = call { service.huids(lotId) }

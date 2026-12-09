@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkMoneyEntry, confirmStep, MAX_ENTRY_PAISE, moneyLineText, netMoney, parseRupees } from '../src/money.js';
+import { checkMoneyEntry, checkPayment, confirmStep, MAX_ENTRY_PAISE, moneyLineText, netMoney, parseRupees, settlementPaid } from '../src/money.js';
 import { settle } from '../src/settlement.js';
 
 describe('confirmStep', () => {
@@ -96,5 +96,46 @@ describe('netMoney', () => {
 
   it('writes each line as a deduction', () => {
     expect(moneyLineText({ id: 'm1', kind: 'advance', date: '2026-11-12', amountPaise: 500_000 })).toBe('Advance, 2026-11-12: -₹5,000.00');
+  });
+});
+
+describe('settlementPaid', () => {
+  it('counts only confirmed payments, TDS included, and keeps the rest owed', () => {
+    const p = settlementPaid(1_000_000, [
+      { amountPaise: 400_000, tdsPaise: 0, status: 'locked' },
+      { amountPaise: 99_000, tdsPaise: 1_000, status: 'locked' },
+      { amountPaise: 200_000, tdsPaise: 0, status: 'pending' },
+      { amountPaise: 300_000, tdsPaise: 0, status: 'disputed' },
+    ]);
+    expect(p).toEqual({ netPaise: 1_000_000, paidPaise: 500_000, tdsPaise: 1_000, waitingPaise: 200_000, leftPaise: 500_000, openPaise: 300_000 });
+  });
+
+  it('never says less than nothing is left, and owes nothing on a settlement he owes back', () => {
+    expect(settlementPaid(100, [{ amountPaise: 100, tdsPaise: 0, status: 'locked' }]).leftPaise).toBe(0);
+    expect(settlementPaid(-5_000, []).leftPaise).toBe(0);
+  });
+});
+
+describe('checkPayment', () => {
+  const today = '2026-12-09';
+  const ok = { amountPaise: 500_000, mode: 'bank_transfer', date: today };
+
+  it('accepts a part payment by cash, bank transfer or UPI, with or without TDS', () => {
+    expect(checkPayment(ok, 1_000_000, today)).toEqual([]);
+    expect(checkPayment({ ...ok, mode: 'cash' }, 500_000, today)).toEqual([]);
+    expect(checkPayment({ ...ok, mode: 'upi', tdsPaise: 5_000, reference: 'UTR 1234' }, 505_000, today)).toEqual([]);
+  });
+
+  it('refuses more than is left, counting the TDS, and a settlement already paid', () => {
+    expect(checkPayment({ ...ok, tdsPaise: 1 }, 500_000, today)).toEqual(['MORE_THAN_LEFT']);
+    expect(checkPayment(ok, 0, today)).toEqual(['NOTHING_LEFT']);
+  });
+
+  it('refuses unknown modes, bad TDS and the usual bad amounts and dates', () => {
+    expect(checkPayment({ ...ok, mode: 'gold' }, 1_000_000, today)).toEqual(['UNKNOWN_MODE']);
+    expect(checkPayment({ ...ok, tdsPaise: -1 }, 1_000_000, today)).toEqual(['TDS_NEGATIVE']);
+    expect(checkPayment({ ...ok, tdsPaise: 1.5 }, 1_000_000, today)).toEqual(['TDS_NOT_WHOLE_PAISE']);
+    expect(checkPayment({ ...ok, amountPaise: 0, date: '2026-12-10' }, 1_000_000, today)).toEqual(['AMOUNT_NOT_POSITIVE', 'DATE_IN_FUTURE']);
+    expect(checkPayment({ ...ok, reference: 'x'.repeat(61) }, 1_000_000, today)).toEqual(['REFERENCE_TOO_LONG']);
   });
 });

@@ -201,7 +201,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
         )}
       </Section>
 
-      {account.money ? <MoneyMine entries={account.money} locale={locale} m={m} title={dualInline(m("mine.title"), mEn ? mEn("mine.title") : null)} /> : null}
+      {account.money ? <MoneyMine entries={account.money} locale={locale} m={m} mEn={mEn} title={dualInline(m("mine.title"), mEn ? mEn("mine.title") : null)} /> : null}
 
       <AwayDays token={token} locale={locale} periods={awayDays.ok ? awayDays.data : []} note={awayNote} t={t} gloss={gloss} />
 
@@ -426,7 +426,7 @@ function AwayDays({
       <p className="mb-4 text-[15px] text-ink-2">{t("away.why")}</p>
 
       {note.moved > 0 ? <p className="mb-3 rounded-[14px] bg-gold-wash p-4">{t("away.moved", { n: note.moved })}</p> : null}
-      {note.error ? <p className="mb-3 rounded-[14px] bg-bad/10 p-4 text-bad">{note.error === "AWAY_OVERLAPS" ? t("away.errorOverlap") : t("away.errorDates")}</p> : null}
+      {note.error ? <p className="mb-3 rounded-[14px] bg-bad/10 p-4 text-bad">{note.error === "AWAY_OVERLAPS" ? t("away.errorOverlap") : note.error === "AWAY_REASON_NOT_KEPT" ? t("away.errorReason") : t("away.errorDates")}</p> : null}
 
       {periods.length === 0 ? (
         <p className="rounded-[20px] bg-surface p-5 text-ink-2">{t("away.none")}</p>
@@ -680,6 +680,29 @@ function SettlementCard({ s, token, locale, t, tEn, m }: { s: Settlement; token:
           {t(`settlementStatus.${s.status}`)}
         </Status>
       )}
+
+      {/* Once he approved it: what the workshop has paid (he said OK to it), what waits for his OK, and what is left. */}
+      {s.payment ? (
+        <dl className="mt-4 grid grid-cols-2 gap-3 rounded-[14px] bg-gold-wash px-4 py-3">
+          <div>
+            <dt className="text-sm text-ink-2">{m("settlement.paid")}</dt>
+            <dd className="mt-0.5 text-lg font-semibold">
+              <Money paise={s.payment.paidPaise} text={s.payment.paid} />
+            </dd>
+          </div>
+          <div>
+            <dt className="text-sm text-ink-2">{m("settlement.left")}</dt>
+            <dd className="mt-0.5 text-lg font-semibold">
+              <Money paise={s.payment.leftPaise} text={s.payment.left} />
+            </dd>
+          </div>
+          {s.payment.waitingPaise > 0 ? (
+            <p className="col-span-2 text-sm text-ink-2">
+              {m("settlement.waitingOk")}: <Money paise={s.payment.waitingPaise} text={s.payment.waiting} />
+            </p>
+          ) : null}
+        </dl>
+      ) : null}
     </li>
   );
 }

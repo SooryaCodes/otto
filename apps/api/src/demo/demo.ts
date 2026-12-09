@@ -139,7 +139,7 @@ export class DemoService {
       { id: 'pty_demo_biswajit', name: 'Biswajit', type: 'karigar' as const, language: 'bn' as const, whatsapp: '+911000000002', wastageBp: 450, labourPaisePerGram: 25_000, wastageIsWage: true },
       { id: 'pty_demo_manoj', name: 'Manoj', type: 'karigar' as const, language: 'ml' as const, whatsapp: '+911000000003', wastageBp: 250, labourPaisePerGram: 20_000 },
       { id: 'pty_demo_shafeeq', name: 'Shafeeq', type: 'specialist' as const, language: 'ml' as const, whatsapp: '+911000000004', wastageBp: 100, labourPaisePerGram: 45_000 },
-      { id: 'pty_demo_selvam', name: 'Selvam', type: 'karigar' as const, language: 'ta' as const, whatsapp: '+911000000006', wastageBp: 200, labourPaisePerGram: 30_000, wastageByTypeBp: { kundan: 300 } },
+      { id: 'pty_demo_selvam', name: 'Selvam', type: 'karigar' as const, language: 'ta' as const, whatsapp: '+911000000006', wastageBp: 200, labourPaisePerGram: 30_000, silverLabourPaisePerGram: 1_500, wastageByTypeBp: { kundan: 300 } },
       { id: 'pty_demo_ruby', name: 'Ruby Jewellers', type: 'shop' as const, language: 'en' as const, whatsapp: '+911000000005', wastageBp: 0, labourPaisePerGram: 35_000 },
     ];
     await tx.insert(s.parties).values(people.map((p) => ({ ...p, workshopId: w, benchPinHash: p.type === 'shop' ? null : pin })));
@@ -178,7 +178,8 @@ export class DemoService {
       const k = people.find((p) => p.id === l.karigarId)!;
       const { itemType = 'plain', metal = 'gold', purityPpt = 916, touchBp = purityPpt * 10, ...row } = l;
       const byType: Partial<Record<string, number>> = ('wastageByTypeBp' in k ? k.wastageByTypeBp : undefined) ?? {};
-      const terms = { wastageBp: byType[itemType] ?? k.wastageBp, labourPaisePerGram: k.labourPaisePerGram, creditTouchBp: null };
+      const silverRate = 'silverLabourPaisePerGram' in k ? k.silverLabourPaisePerGram : null;
+      const terms = { wastageBp: byType[itemType] ?? k.wastageBp, labourPaisePerGram: k.labourPaisePerGram, creditTouchBp: null, silverLabourPaisePerGram: metal === 'silver' ? silverRate : null };
       await tx.insert(s.lots).values({ ...row, ...terms, workDays: Math.max(0, daysBetween(today, l.dueDate)), workshopId: w, metal, purityPpt, itemType, touchBp });
       await this.events.append(tx, w, { type: 'lot.opened', lotId: l.id, data: { ref: l.ref, karigarId: l.karigarId, item: l.item, metal, purityPpt, itemType, touch: formatTouch(touchBp), dueDate: l.dueDate, terms, by: ownerId } });
     }

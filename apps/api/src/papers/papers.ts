@@ -1,4 +1,4 @@
-import { Controller, Get, Inject, Injectable, Logger, Module, type OnApplicationShutdown, Param, Res } from '@nestjs/common';
+import { Controller, Get, HttpStatus, Inject, Injectable, Logger, Module, type OnApplicationShutdown, Param, Res } from '@nestjs/common';
 import { financialYear, formatRupees, formatWeight, labourBill, purityMark, rupeesInWords } from '@otto/domain';
 import { and, eq } from 'drizzle-orm';
 import type { Response } from 'express';
@@ -17,10 +17,14 @@ import { todayIst } from '../lots/lots.js';
 export interface LabourBillDraft {
   lotId: string;
   shopId: string;
+  metal: 'gold' | 'silver';
   netMg: number;
   ratePaisePerGram: number;
   bill: ReturnType<typeof labourBill>;
 }
+
+/** Why a lot cannot be billed yet: no shop order, nothing back, or a silver lot with no silver rate agreed with the shop. */
+export type LabourBillProblem = { code: 'NOTHING_TO_BILL'; message: string } | { code: 'NO_SILVER_RATE'; message: string; shopId: string };
 
 /** Drafts and renders the delivery challan and labour bill for a lot. All sums come from @otto/domain. */
 @Injectable()
@@ -38,24 +42,37 @@ export class PapersService implements OnApplicationShutdown {
     if (this.browser) await (await this.browser).close();
   }
 
-  /** What a labour bill for this lot would say. Null when the lot has no shop order or no piece back yet. */
+  /** What a labour bill for this lot would say. Null when it cannot be billed yet (see labourBillOrProblem). */
   async labourBillFor(workshopId: string, lotId: string): Promise<LabourBillDraft | null> {
+    const r = await this.labourBillOrProblem(workshopId, lotId);
+    return 'problem' in r ? null : r.draft;
+  }
+
+  /**
+   * The labour bill for this lot, or why there is none yet. A silver lot is billed at the silver rate
+   * agreed with the shop; with none agreed it is not billed at all, never at the gold rate.
+   */
+  async labourBillOrProblem(workshopId: string, lotId: string): Promise<{ draft: LabourBillDraft } | { problem: LabourBillProblem }> {
+    const nothing = { problem: { code: 'NOTHING_TO_BILL' as const, message: 'This lot has no shop order or no piece back yet' } };
     const [lot] = await this.db.select().from(lots).where(and(eq(lots.workshopId, workshopId), eq(lots.id, lotId)));
-    if (!lot?.orderId) return null;
+    if (!lot?.orderId) return nothing;
     const [order] = await this.db.select().from(orders).where(eq(orders.id, lot.orderId));
     const [shop] = order ? await this.db.select().from(parties).where(eq(parties.id, order.shopId)) : [];
-    if (!order || !shop) return null;
+    if (!order || !shop) return nothing;
     const locked = await lockedWeighings(this.db, workshopId, { lotIds: [lotId] });
-    // Labour is billed on net gold: a stone-set piece's stones are not gold.
+    // Labour is billed on net metal: a stone-set piece's stones are not gold.
     const netMg = locked.filter((w) => w.direction === 'return').reduce((sum, w) => sum + w.grossMg - (w.stoneMg ?? 0), 0);
-    if (netMg === 0) return null;
-    return { lotId, shopId: shop.id, netMg, ratePaisePerGram: shop.labourPaisePerGram, bill: labourBill({ netMg, ratePaisePerGram: shop.labourPaisePerGram }) };
+    if (netMg === 0) return nothing;
+    const rate = lot.metal === 'silver' ? shop.silverLabourPaisePerGram : shop.labourPaisePerGram;
+    if (rate == null) return { problem: { code: 'NO_SILVER_RATE', message: `No silver labour rate is agreed with ${shop.name}. Set one on their page; Otto does not bill silver at the gold rate.`, shopId: shop.id } };
+    return { draft: { lotId, shopId: shop.id, metal: lot.metal, netMg, ratePaisePerGram: rate, bill: labourBill({ netMg, ratePaisePerGram: rate }) } };
   }
 
   /** Creates the challan and labour bill as documents (status draft until a person approves). */
   async createForLot(tx: DbOrTx, workshopId: string, lotId: string) {
-    const draft = await this.labourBillFor(workshopId, lotId);
-    if (!draft) throw new AppError('NOTHING_TO_BILL', 'This lot has no shop order or no piece back yet');
+    const r = await this.labourBillOrProblem(workshopId, lotId);
+    if ('problem' in r) throw new AppError(r.problem.code, r.problem.message, HttpStatus.BAD_REQUEST, r.problem.code === 'NO_SILVER_RATE' ? { shopId: r.problem.shopId } : undefined);
+    const draft = r.draft;
     const [ws] = await tx.select().from(workshops).where(eq(workshops.id, workshopId));
     const [lot] = await tx.select().from(lots).where(eq(lots.id, lotId));
     const [shop] = await tx.select().from(parties).where(eq(parties.id, draft.shopId));

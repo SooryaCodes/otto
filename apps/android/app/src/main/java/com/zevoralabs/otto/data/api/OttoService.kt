@@ -1,5 +1,7 @@
 package com.zevoralabs.otto.data.api
 
+import com.zevoralabs.otto.data.model.NewPayment
+import com.zevoralabs.otto.data.model.Settlement
 import com.zevoralabs.otto.data.model.AgentAction
 import com.zevoralabs.otto.data.model.AnswerRequest
 import com.zevoralabs.otto.data.model.OwnerGrievance
@@ -150,6 +152,12 @@ interface OttoService {
 
     @GET("settlements/preview")
     suspend fun settlementPreview(@Query("partyId") partyId: String): SettlementPreview
+
+    @GET("settlements")
+    suspend fun settlements(@Query("partyId") partyId: String): List<Settlement>
+
+    @POST("settlements/{id}/payments")
+    suspend fun recordPayment(@Path("id") settlementId: String, @Body body: NewPayment): MoneyEntry
     // Trust
 
     @GET("whatsapp/opt-in-words")

@@ -1,11 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { formatWeight } from '@otto/domain';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, ne } from 'drizzle-orm';
 import type { AuthUser } from '../auth/auth.js';
 import { AppError, notFound } from '../common/errors.js';
 import { newId } from '../common/ids.js';
 import { DB, type Db } from '../db/db.module.js';
-import { agentActions, lots, parties, payments, weighings } from '../db/schema.js';
+import { agentActions, lots, parties, payments, settlements, weighings } from '../db/schema.js';
 import { EventsService } from '../events/events.service.js';
 import { OutboxService } from '../messaging/outbox.js';
 import { PapersService } from '../papers/papers.js';
@@ -84,8 +84,12 @@ export class AgentActionsService {
     });
   }
 
-  async list(workshopId: string, status?: 'pending' | 'approved' | 'rejected' | 'sent') {
-    const where = status ? and(eq(agentActions.workshopId, workshopId), eq(agentActions.status, status)) : eq(agentActions.workshopId, workshopId);
+  /**
+   * The queue, newest first. Resolved items (what they were about was decided elsewhere) are left out
+   * unless asked for with `status=resolved`.
+   */
+  async list(workshopId: string, status?: 'pending' | 'approved' | 'rejected' | 'sent' | 'resolved') {
+    const where = status ? and(eq(agentActions.workshopId, workshopId), eq(agentActions.status, status)) : and(eq(agentActions.workshopId, workshopId), ne(agentActions.status, 'resolved'));
     return this.db.select().from(agentActions).where(where).orderBy(desc(agentActions.createdAt)).limit(200);
   }
 
@@ -174,7 +178,11 @@ export class AgentActionsService {
         .where(and(eq(agentActions.workshopId, user.workshopId), eq(agentActions.id, id), eq(agentActions.status, 'pending')))
         .returning();
       if (!row) throw new AppError('NOT_PENDING', 'This draft was already decided or does not exist');
-      await this.events.append(tx, user.workshopId, { type: 'agent.rejected', lotId: row.lotId, data: { actionId: id, reason: reason ?? null, by: user.id } });
+      // A settlement draft nobody was sent is dropped with it, so its lots are settled again at the next
+      // run on the terms of the day (a silver rate set since, say).
+      const settlementId = row.kind === 'settlement' ? String((row.data as { settlementId?: string }).settlementId ?? '') : '';
+      const dropped = settlementId ? await tx.delete(settlements).where(and(eq(settlements.id, settlementId), eq(settlements.workshopId, user.workshopId), eq(settlements.status, 'draft'))).returning({ id: settlements.id }) : [];
+      await this.events.append(tx, user.workshopId, { type: 'agent.rejected', lotId: row.lotId, data: { actionId: id, reason: reason ?? null, by: user.id, ...(dropped.length ? { settlementDropped: settlementId } : {}) } });
       return row;
     });
   }

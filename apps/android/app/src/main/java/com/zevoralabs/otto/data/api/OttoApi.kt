@@ -1,5 +1,7 @@
 package com.zevoralabs.otto.data.api
 
+import com.zevoralabs.otto.data.model.NewPayment
+import com.zevoralabs.otto.data.model.Settlement
 import com.zevoralabs.otto.data.model.AgentAction
 import com.zevoralabs.otto.data.model.Board
 import com.zevoralabs.otto.data.model.GrievanceState
@@ -116,6 +118,12 @@ interface OttoApi {
 
     /** GET /settlements/preview: labour on confirmed returns, less money he signed for, line by line. */
     suspend fun settlementPreview(partyId: String): SettlementPreview
+
+    /** GET /settlements?partyId=: his settlements, newest first; an approved one carries paid and left. */
+    suspend fun settlements(partyId: String): List<Settlement>
+
+    /** POST /settlements/:id/payments: cash, bank transfer or UPI against a settlement he approved. Waits for his OK. */
+    suspend fun recordPayment(settlementId: String, payment: NewPayment): MoneyEntry
     // Trust
 
     /** GET /whatsapp/opt-in-words?lang=: the words to show before recording an opt-in in person. */

@@ -117,7 +117,9 @@ export class EwayService {
       if (shop) {
         recipient = shop.name;
         isSale = shop.whoHallmarks === 'maker';
-        if (isSale) labourPaise = labourBill({ netMg: items.reduce((s, i) => s + i.weightMg, 0), ratePaisePerGram: shop.labourPaisePerGram }).labour;
+        // Gold at the gold rate, silver at the shop's silver rate (none agreed: no silver labour on the bill).
+        const netOf = (m: 'gold' | 'silver') => items.filter((i) => i.metal === m).reduce((s, i) => s + i.weightMg, 0);
+        if (isSale) labourPaise = labourBill({ netMg: netOf('gold'), ratePaisePerGram: shop.labourPaisePerGram }).labour + labourBill({ netMg: netOf('silver'), ratePaisePerGram: shop.silverLabourPaisePerGram ?? 0 }).labour;
       }
     }
 

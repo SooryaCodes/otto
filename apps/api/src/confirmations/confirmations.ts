@@ -134,7 +134,22 @@ export class ConfirmationsController {
     return {
       subject: 'money' as const,
       party: { id: party.id, name: party.name, language: party.language },
-      money: { id: entry.id, kind: entry.kind, amountPaise: entry.amountPaise, amountText: formatRupees(entry.amountPaise), date: entry.date, note: entry.note, status: entry.status, createdAt: entry.createdAt },
+      money: {
+        id: entry.id,
+        kind: entry.kind,
+        amountPaise: entry.amountPaise,
+        amountText: formatRupees(entry.amountPaise),
+        date: entry.date,
+        note: entry.note,
+        status: entry.status,
+        createdAt: entry.createdAt,
+        // A payment against his settlement: how it was paid, the reference, and TDS taken off for him.
+        mode: entry.mode,
+        reference: entry.reference,
+        tdsPaise: entry.tdsPaise,
+        tdsText: entry.tdsPaise ? formatRupees(entry.tdsPaise) : null,
+        settlementId: entry.settlementId,
+      },
       workshop: { name: workshopName },
       accountUrl: this.links.accountUrl(this.links.sign({ kind: 'account', partyId: party.id, workshopId: entry.workshopId }, 90)),
       ...this.gateView(party),
@@ -200,6 +215,7 @@ export class ConfirmationsController {
       amountPaise: r.entry.amountPaise,
       amountText: formatRupees(r.entry.amountPaise),
       date: r.entry.date,
+      mode: r.entry.mode,
     }));
   }
 

@@ -13,7 +13,8 @@ import { lockedWeighings } from '../lots/ledger-read.js';
 import { OutboxService } from '../messaging/outbox.js';
 import { PrivacyService } from '../trust/privacy.service.js';
 import { settlementReadyText } from '../messaging/texts.js';
-import { moneyLineView, unsettledMoney } from '../money/money-read.js';
+import { type MoneyView, moneyLineView, paymentPart, paymentsFor, unsettledMoney } from '../money/money-read.js';
+import { resolveNeedsYou } from '../agent/needs-you.js';
 
 type Row = typeof settlements.$inferSelect;
 
@@ -34,8 +35,13 @@ function moneyPartView(money: MoneyNetting | undefined, labourPaise: number) {
   };
 }
 
-export function settlementView(s: Row) {
+/**
+ * A settlement as the apps see it. `payment` is set once he has approved it: what has been paid against
+ * it (confirmed by him), what waits for his OK, and what is left.
+ */
+export function settlementView(s: Row, payments: MoneyView[] = []) {
   const data = s.data as ReturnType<typeof settle> & { money?: MoneyNetting };
+  const money = moneyPartView(data.money, s.labourPaise);
   return {
     id: s.id,
     partyId: s.partyId,
@@ -62,8 +68,14 @@ export function settlementView(s: Row) {
       issuedFine: l.issuedFineMg == null ? null : formatWeight(l.issuedFineMg),
       returnedFine: l.returnedFineMg == null ? null : formatWeight(l.returnedFineMg),
       fineShort: l.fineShortMg == null ? null : formatWeight(l.fineShortMg),
+      /** The labour rate this lot was paid at, per gram; null when no rate was agreed for its metal. Older settlements leave it out. */
+      rate: l.labourRatePaise === undefined ? undefined : l.labourRatePaise == null ? null : `${formatRupees(l.labourRatePaise)}/g`,
+      labourMissing: l.labourMissing ?? false,
     })),
-    ...moneyPartView(data.money, s.labourPaise),
+    /** A silver lot here carries no labour because no silver rate was agreed. Set one before sending it. */
+    silverLabourMissing: data.silverLabourMissing ?? false,
+    ...money,
+    payment: s.status === 'approved' ? paymentPart(money.netPaise, payments) : null,
     karigarNote: s.karigarNote,
     createdAt: s.createdAt,
     sentAt: s.sentAt,
@@ -131,18 +143,21 @@ export class SettlementsService {
   /**
    * What the workshop owes each worker for work done, in paise: labour on confirmed returns not in a
    * settlement yet, less the money he signed for, plus settlements drafted or sent to him that he has
-   * not decided. Once he approves a settlement it counts as settled (Otto does not record the payment
-   * itself yet). Never below zero: a worker who got more in advances than he earned is owed nothing.
+   * not decided, plus what is left to pay on settlements he approved (a payment counts once he confirms
+   * it). Never below zero: a worker who got more in advances than he earned is owed nothing.
    */
   async owedByParty(workshopId: string): Promise<Map<string, number>> {
     const ps = await this.db.select().from(parties).where(and(eq(parties.workshopId, workshopId), inArray(parties.type, ['karigar', 'specialist'])));
-    const open = await this.db.select().from(settlements).where(and(eq(settlements.workshopId, workshopId), inArray(settlements.status, ['draft', 'sent'])));
+    const open = await this.db.select().from(settlements).where(and(eq(settlements.workshopId, workshopId), inArray(settlements.status, ['draft', 'sent', 'approved'])));
+    const paid = await paymentsFor(this.db, open.filter((x) => x.status === 'approved').map((x) => x.id));
     const out = new Map<string, number>();
     for (const p of ps) {
       const { result } = await this.compute(workshopId, p);
       const now = netMoney(result.labourTotal, await unsettledMoney(this.db, workshopId, p.id)).netPaise;
-      const drafted = open.filter((x) => x.partyId === p.id).reduce((sum, x) => sum + settlementView(x).netPaise, 0);
-      out.set(p.id, Math.max(0, now + drafted));
+      const mine = open.filter((x) => x.partyId === p.id);
+      const drafted = mine.filter((x) => x.status !== 'approved').reduce((sum, x) => sum + settlementView(x).netPaise, 0);
+      const left = mine.filter((x) => x.status === 'approved').reduce((sum, x) => sum + (settlementView(x, paid.get(x.id) ?? []).payment?.leftPaise ?? 0), 0);
+      out.set(p.id, Math.max(0, now + drafted) + left);
     }
     return out;
   }
@@ -166,12 +181,13 @@ export class SettlementsService {
         // Fine at each weighing's own touch; a touch-based lot credits pieces at the agreed touch.
         issuedFineMg: issued.reduce((s, w) => s + fineOf(w), 0),
         returnedFineMg: returned.reduce((s, w) => s + fineOf(w), 0),
-        // Each lot is settled on the terms agreed when it was issued.
+        // Each lot is settled on the terms agreed when it was issued. A silver lot is paid at the silver rate
+        // it was issued with, else the person's silver rate, else nothing (never at the gold rate).
         wastageBp: l.wastageBp ?? undefined,
-        labourPaisePerGram: l.labourPaisePerGram ?? undefined,
+        labourPaisePerGram: (l.metal === 'silver' ? l.silverLabourPaisePerGram : l.labourPaisePerGram) ?? undefined,
       };
     });
-    const result = settle(inputs, { labourPaisePerGram: party.labourPaisePerGram, wastageBp: party.wastageBp, wastageIsWage: party.wastageIsWage });
+    const result = settle(inputs, { labourPaisePerGram: party.labourPaisePerGram, silverLabourPaisePerGram: party.silverLabourPaisePerGram, wastageBp: party.wastageBp, wastageIsWage: party.wastageIsWage });
     return { returned, result };
   }
 
@@ -187,7 +203,7 @@ export class SettlementsService {
     const link = this.links.accountUrl(this.links.sign({ kind: 'account', partyId: s.partyId, workshopId }, 90));
     const view = settlementView({ ...s, status: 'sent' });
     const body = settlementReadyText(p!.language, formatRupees(s.labourPaise), view.money.lines.length ? view.money.deducted : null, view.net, link);
-    await this.outbox.toParty(p!, { purpose: 'settlement_ready', body, template: { params: [formatRupees(s.labourPaise), view.net] }, link });
+    await this.outbox.toParty(p!, { purpose: 'settlement_ready', body, template: { params: [formatRupees(s.labourPaise), view.net] }, link, subject: settlementId });
     return view;
   }
 
@@ -201,23 +217,39 @@ export class SettlementsService {
       const status = decision === 'approve' ? 'approved' : 'questioned';
       const [row] = await tx.update(settlements).set({ status, karigarNote: note ?? null, decidedAt: new Date() }).where(eq(settlements.id, settlementId)).returning();
       await this.events.append(tx, workshopId, { type: `settlement.${status}`, data: { settlementId, partyId, note: note ?? null } });
+      await resolveNeedsYou(tx, this.events, workshopId, { subject: 'settlement', id: settlementId, outcome: status });
       return settlementView(row!);
     });
   }
 
   async forParty(partyId: string) {
     const rows = await this.db.select().from(settlements).where(and(eq(settlements.partyId, partyId), ne(settlements.status, 'draft'))).orderBy(desc(settlements.createdAt));
-    return rows.map(settlementView);
+    return this.withPayments(rows);
   }
 
-  async list(workshopId: string) {
-    const rows = await this.db.select().from(settlements).where(eq(settlements.workshopId, workshopId)).orderBy(desc(settlements.createdAt));
-    return rows.map(settlementView);
+  /** The owner's list, newest first. `?partyId=` for one person (his page shows what is left to pay). */
+  async list(workshopId: string, partyId?: string) {
+    const where = partyId ? and(eq(settlements.workshopId, workshopId), eq(settlements.partyId, partyId)) : eq(settlements.workshopId, workshopId);
+    const rows = await this.db.select().from(settlements).where(where).orderBy(desc(settlements.createdAt));
+    return this.withPayments(rows);
+  }
+
+  async get(workshopId: string, id: string) {
+    const [row] = await this.db.select().from(settlements).where(and(eq(settlements.workshopId, workshopId), eq(settlements.id, id)));
+    if (!row) throw notFound('Settlement');
+    const [view] = await this.withPayments([row]);
+    return view!;
+  }
+
+  private async withPayments(rows: Row[]) {
+    const paid = await paymentsFor(this.db, rows.filter((r) => r.status === 'approved').map((r) => r.id));
+    return rows.map((r) => settlementView(r, paid.get(r.id) ?? []));
   }
 }
 
 const decisionSchema = z.object({ decision: z.enum(['approve', 'question']), note: z.string().max(500).optional() });
 const previewQuery = z.object({ partyId: z.string().min(1) });
+const listQuery = z.object({ partyId: z.string().min(1).optional() });
 
 @Controller()
 export class SettlementsController {
@@ -227,14 +259,20 @@ export class SettlementsController {
   ) {}
 
   @Get('settlements')
-  list(@CurrentUser() user: AuthUser) {
-    return this.settlementsService.list(user.workshopId);
+  list(@CurrentUser() user: AuthUser, @Query({ schema: listQuery }) q: z.infer<typeof listQuery>) {
+    return this.settlementsService.list(user.workshopId, q.partyId);
   }
 
   /** The settlement as it would be drafted now, money given taken off line by line. Saves nothing. */
   @Get('settlements/preview')
   preview(@CurrentUser() user: AuthUser, @Query({ schema: previewQuery }) q: z.infer<typeof previewQuery>) {
     return this.settlementsService.preview(user.workshopId, q.partyId);
+  }
+
+  /** One settlement, with what has been paid against it once he approved it. */
+  @Get('settlements/:id')
+  get(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.settlementsService.get(user.workshopId, id);
   }
 
   /** The karigar approves or questions his settlement from his own account link. */

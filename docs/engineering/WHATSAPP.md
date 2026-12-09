@@ -12,7 +12,7 @@ Every message to a person goes through one place, `OutboxService.toParty`. The r
 
 1. **Inside the 24-hour window** (opened by the person's last message to us): free-form text or reply buttons, billed as a service message.
 2. **Outside the window:** an approved utility template, and only to a number that opted in. A message that has no template (see section 5) is not sent.
-3. **Otherwise it is withheld.** If it needs an answer (a weight, money or a number change to confirm, a reminder, away dates, a settlement, a guardian's consent, an answer to a complaint), the owner gets one alert in Otto AI with the signed link to hand over in person or on a call.
+3. **Otherwise it is withheld.** If it needs an answer (a weight, money or a number change to confirm, a reminder, away dates, a settlement, a guardian's consent, an answer to a complaint), the owner gets one alert in Otto AI with the signed link to hand over in person or on a call. The alert names what it is about (`data.subject`), and resolves itself once he answers it some other way (see Resolved in `API.md`).
 
 Every outgoing message is logged with its purpose, template, lot, recipient, category and status (sent, withheld, skipped or failed). A failed send changes nothing else: the weighing or entry stays pending, and the link and the bench still work. New code must send through `OutboxService.toParty`, never `messenger.send*` directly, or it skips these rules.
 
@@ -33,6 +33,7 @@ Business-started messages need an approved template. Create each as a **Utility*
 | `otto_confirm_reminder` | | weight, item | OK, Problem |
 | `otto_receipt` | | weight, item, what he now holds, workshop | |
 | `otto_money_receipt` | | kind, amount, date, money given since his last settlement, workshop | |
+| `otto_payment_receipt` | | amount, date, paid on the settlement so far, left to pay, workshop | |
 | `otto_settlement_ready` | | labour, net | |
 | `otto_number_changed` | | workshop, old number masked, new number masked | |
 | `otto_terms_changed` | | workshop, the changes | |
@@ -43,7 +44,8 @@ Business-started messages need an approved template. Create each as a **Utility*
 
 English bodies for the three confirm templates:
 - `otto_confirm_weighing`: `Gold handed over: {{1}} g, {{2}}, {{3}}. Due {{4}}. Is this right?` Touch rides in the purity slot, and stones and net in the item slot, so touch and stones needed no new approval.
-- `otto_confirm_money`: `Money from your workshop: {{1}} {{2}}, given on {{3}}. Did you get it?`
+- `otto_confirm_money`: `Money from your workshop: {{1}} {{2}}, given on {{3}}. Did you get it?` A payment against a settlement uses the same template, with "settlement payment" (in his language) as the kind; the free-form version also says how it was paid, the reference and any TDS taken off.
+- `otto_payment_receipt` (English body): `Locked: settlement payment {{1}}, {{2}}. Signed by both sides. Paid by {{5}} on this settlement so far: {{3}}. Left to pay: {{4}}.`
 - `otto_confirm_number`: `{{1}} wants to move your Otto messages to a new number, {{2}}. Is this your new number?`
 
 No template has a URL button yet, so a message sent as a template does not carry the signed link; the free-form version of the same message does.
@@ -72,7 +74,8 @@ These are replies, sent only inside the 24-hour window as free-form text or butt
 - **Complaint:** a message with "complaint" in any of the five languages becomes a complaint with a 90-day clock; he gets a receipt and the owner an alert.
 - **STOP:** opts out of WhatsApp messages (section 3).
 - **Voice:** never counts on its own, because speech in Malayalam, Tamil and Bengali is often misheard. The audio is stored with its SHA-256 as evidence, Otto transcribes it (Sarvam `saaras:v4`, `mode=transcribe`) and replies inside the window with what it heard, the weight and item, and `OK` and `Problem` buttons carrying the same payloads as the template. Only the tap locks.
-- **Receipt:** after every lock the karigar gets a short message in his language with what was locked and what he now holds (`otto_receipt` outside the window). After money locks, `otto_money_receipt`.
+- **Receipt:** after every lock the karigar gets a short message in his language with what was locked and what he now holds (`otto_receipt` outside the window). After money locks, `otto_money_receipt`; after a payment against his settlement locks, `otto_payment_receipt` with paid so far and what is left.
+- **Terms changed:** `otto_terms_changed` lists each change. The silver labour line is in his language ("silver labour not set → ₹15.00/g"; Malayalam "വെള്ളി കൂലി നിശ്ചയിച്ചിട്ടില്ല → ₹15.00/g"); the other lines are still English inside the translated wrapper.
 - **Spoken receipt:** if he asked for receipts as voice notes (`voiceReceipts`), the receipt is also spoken in his language (Sarvam Bulbul `bulbul:v3`, speaker `shubh`), only inside the window. The audio is uploaded to WhatsApp and sent with `voice: true` only when it is Ogg Opus, which WhatsApp shows as a voice note; otherwise it goes as MP3 audio. `TTS_DRIVER=simulated` by default.
 
 ## 7. Prices and the meter

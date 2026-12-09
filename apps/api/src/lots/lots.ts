@@ -4,6 +4,7 @@ import type { Response } from 'express';
 import { and, asc, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { type AuthUser, CurrentUser } from '../auth/auth.js';
+import { resolveNeedsYou } from '../agent/needs-you.js';
 import { AppError, notFound } from '../common/errors.js';
 import { newId } from '../common/ids.js';
 import { DB, type Db } from '../db/db.module.js';
@@ -104,7 +105,13 @@ export class LotsService {
       }
       // The terms agreed today travel with the lot, so a later change to the person's terms does not reach back.
       // Wastage can differ by item type; the one that applied is the one the lot keeps.
-      const terms = { wastageBp: wastageFor(karigar, input.itemType), labourPaisePerGram: karigar.labourPaisePerGram, creditTouchBp: karigar.creditTouchBp };
+      // A silver lot keeps the silver labour rate (null while none is agreed: it then carries no labour).
+      const terms = {
+        wastageBp: wastageFor(karigar, input.itemType),
+        labourPaisePerGram: karigar.labourPaisePerGram,
+        creditTouchBp: karigar.creditTouchBp,
+        silverLabourPaisePerGram: input.metal === 'silver' ? karigar.silverLabourPaisePerGram : null,
+      };
       const [row] = await tx
         .insert(lots)
         .values({ id, workshopId: user.workshopId, orderId: input.orderId ?? null, karigarId: input.karigarId, ref, item: input.item, metal: input.metal, purityPpt: input.purityPpt, occasionDate: occasion, dueDate: due, workDays, ...terms, itemType: input.itemType, touchBp })
@@ -246,6 +253,8 @@ export class LotsService {
       const locked = await lockedWeighings(db, workshopId, { lotIds: [lotId] });
       const loss = lotLoss(locked);
       await this.events.append(db, workshopId, { type: 'lot.closed', lotId, data: { ...lossView(loss), by } });
+      // A re-plan or reminder for a lot that is finished is moot.
+      await resolveNeedsYou(db, this.events, workshopId, { subject: 'lot', id: lotId, outcome: 'closed' });
       return row;
     };
     return tx ? run(tx) : this.db.transaction(run);

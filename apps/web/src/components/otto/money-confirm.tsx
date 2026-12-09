@@ -22,6 +22,9 @@ export async function MoneyConfirm({ view, token, locale, failed, lang }: { view
   const en = locale === "en" ? null : tr.en;
   const action = confirmWeighing.bind(null, token);
   const e = view.money;
+  // A payment against his settlement reads as one: how it was paid, the reference, and TDS paid for him.
+  const isPayment = e.kind === "payment";
+  const title = isPayment ? "confirm.paymentTitle" : "confirm.title";
 
   return (
     <main lang={locale} className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pb-6">
@@ -30,9 +33,9 @@ export async function MoneyConfirm({ view, token, locale, failed, lang }: { view
       </LinkBar>
 
       <h1 className="title mt-3">
-        <Dual main={m("confirm.title")} gloss={mEn?.("confirm.title")} />
+        <Dual main={m(title)} gloss={mEn?.(title)} />
       </h1>
-      <p className="mt-2 text-ink-2">{m("confirm.subtitle", { from: view.workshop.name })}</p>
+      <p className="mt-2 text-ink-2">{m(isPayment ? "confirm.paymentSubtitle" : "confirm.subtitle", { from: view.workshop.name })}</p>
 
       <section className="mt-6 rounded-[20px] bg-gold-wash p-5">
         <p className="text-ink-2">{m(`kind.${e.kind}`)}</p>
@@ -40,6 +43,9 @@ export async function MoneyConfirm({ view, token, locale, failed, lang }: { view
           <Money paise={e.amountPaise} text={e.amountText} />
         </p>
         <p className="mt-3 text-sm text-ink-2">{m("confirm.givenOn", { date: formatDate(e.date, locale) })}</p>
+        {isPayment && e.mode ? <p className="mt-1 text-sm text-ink-2">{m("confirm.paidBy", { mode: m(`mode.${e.mode}`) })}</p> : null}
+        {isPayment && e.reference ? <p className="num mt-1 text-sm break-words text-ink-2">{m("confirm.reference", { ref: e.reference })}</p> : null}
+        {isPayment && e.tdsText ? <p className="mt-1 text-sm text-ink-2">{m("confirm.tds", { amount: e.tdsText })}</p> : null}
         {e.note ? <p className="mt-1 text-sm break-words text-ink-2">&ldquo;{e.note}&rdquo;</p> : null}
       </section>
 
@@ -80,7 +86,9 @@ export async function MoneyConfirm({ view, token, locale, failed, lang }: { view
         ) : (
           <div role="status" className="flex items-start gap-3 rounded-[20px] bg-surface p-5">
             {e.status === "locked" ? <CircleCheck className="mt-0.5 size-6 shrink-0 text-good" aria-hidden /> : <TriangleAlert className="mt-0.5 size-6 shrink-0 text-bad" aria-hidden />}
-            <p className="text-lg font-medium">{e.status === "locked" ? m("confirm.doneLocked") : m("confirm.doneProblem")}</p>
+            <p className="text-lg font-medium">
+              {e.status === "locked" ? m(isPayment ? "confirm.paymentDoneLocked" : "confirm.doneLocked") : m(isPayment ? "confirm.paymentDoneProblem" : "confirm.doneProblem")}
+            </p>
           </div>
         )}
 

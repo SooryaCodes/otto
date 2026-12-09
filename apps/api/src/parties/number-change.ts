@@ -1,6 +1,7 @@
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { type NumberChangeAnswer, decideNumberChange, planNumberChange } from '@otto/domain';
 import { and, desc, eq } from 'drizzle-orm';
+import { resolveNeedsYou } from '../agent/needs-you.js';
 import { AppError, notFound } from '../common/errors.js';
 import { newId } from '../common/ids.js';
 import { ENV, type Env } from '../config/env.js';
@@ -82,6 +83,7 @@ export class NumberChangeService {
       for (const o of older) {
         await tx.update(numberChanges).set({ status: 'cancelled', decidedAt: new Date() }).where(eq(numberChanges.id, o.id));
         await this.events.append(tx, workshopId, { type: 'party.number_change_cancelled', data: { changeId: o.id, partyId, replacedBy: id, by } });
+        await resolveNeedsYou(tx, this.events, workshopId, { subject: 'number_change', id: o.id, outcome: 'cancelled' });
       }
       if (plan === 'first') {
         const [row] = await tx.insert(numberChanges).values({ id, workshopId, partyId, fromNumber: null, toNumber: to, status: 'confirmed', via: 'first', requestedBy: by, decidedAt: new Date() }).returning();
@@ -120,6 +122,7 @@ export class NumberChangeService {
           { id: `problem:${change.id}`, title: 'Problem' },
         ],
         template: { params: [ws, maskNumber(change.toNumber)], quickReplies: [`ok:${change.id}`, `problem:${change.id}`] },
+        subject: change.id,
       },
       { number: change.fromNumber },
     );
@@ -149,6 +152,7 @@ export class NumberChangeService {
       } else {
         await this.events.append(tx, c.workshopId, { type: 'party.number_change_refused', data: { changeId, partyId: c.partyId, from: c.fromNumber, to: c.toNumber, via, byParty: who.partyId ?? null } });
       }
+      await resolveNeedsYou(tx, this.events, c.workshopId, { subject: 'number_change', id: changeId, outcome: outcome.status });
       return row!;
     });
     await this.tellDecided(result).catch((error: unknown) => this.log.warn(`number change result for ${changeId} failed: ${error instanceof Error ? error.message : String(error)}`));

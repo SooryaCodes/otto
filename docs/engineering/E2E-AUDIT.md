@@ -63,7 +63,7 @@ Names and numbers are the sample workshop's placeholders and test people added f
 
 - **Flow:** money (5), settlement netting; same numbers everywhere.
 - **What happened:** the board's `owedPaise` was hard-coded to 0, so the web showed "Owed ₹0.00" and "Nil" on every row, while the sample data showed real figures.
-- **Fix:** labour on confirmed returns not yet settled, less money he signed for, plus settlements drafted or sent and not yet decided; never below zero. Once he approves a settlement it no longer counts: Otto does not record the payment itself yet (see Not fixed).
+- **Fix:** labour on confirmed returns not yet settled, less money he signed for, plus settlements drafted or sent and not yet decided; never below zero. Since the follow-up (finding 16), approved settlements count too, until each payment against them is confirmed.
 - **Test:** "shows on the board what each karigar is owed".
 
 ### 8. Medium: a slow API hung every web page (fixed)
@@ -103,14 +103,38 @@ Names and numbers are the sample workshop's placeholders and test people added f
 - **Fix:** the seeded lot is due the day it comes back.
 - **Test:** "seeds a sample record a lender would read as on time".
 
+### 14. Medium: Needs you kept items whose subject was decided (fixed, 9 December)
+
+- **What happened:** an alert stayed after its subject was decided: "give him this link" after he confirmed, a guardian alert after the guardian agreed, a touch alert after the dispute closed. The owner had to reject each one, and the board counted them.
+- **Fix:** a `resolved` status. When a weighing locks or is disputed, money is signed, a dispute closes, away dates are confirmed or taken off, a guardian answers, a number change or settlement is decided, a complaint is answered or a lot closes, every open item about it is resolved in the same transaction, with the reason (`resolvedWhy`), as an `agent.resolved` event. The rules are `resolution` in `packages/domain/src/needs-you.ts`. `GET /agent/actions` leaves resolved items out unless asked (`status=resolved`); the board, web Otto AI and Android Needs you count only open ones and show resolved ones folded with their reason. Migration 0011.
+- **Tests:** domain `needs-you.test.ts`; API `open5.e2e-spec.ts` "Needs you resolves an item once what it is about is decided" (a weight at the bench, money by link, a touch alert through its dispute, away dates confirmed and taken off, a guardian's answer, a complaint answered, a re-plan when its lot closes).
+
+### 15. Medium: silver was paid at the gold labour rate (fixed, 9 December)
+
+- **What happened:** a person had one labour rate per gram, so 495 g of silver anklets settled at ₹1,48,500 at the gold rate.
+- **Fix:** `terms.silverLabourPaisePerGram` on each person (null until set) and kept on each silver lot as issued. Settlements, the preview, Otto AI's settlement draft and labour bills use it; with none agreed a silver lot carries no labour and the settlement says so (`labourMissing`, `silverLabourMissing`) rather than guessing. The labour bill for a silver lot needs the shop's silver rate (`NO_SILVER_RATE`). Shown and set on the web karigar page and the Android person page; he is told the change in his language. Rejecting a settlement draft now drops it, so its lots are drafted again at the new rate.
+- **Tests:** domain `settlement.test.ts` "pays silver at the silver rate, never at the gold rate" and "settles silver with no labour, and says so"; API "settles silver with no labour, and says so, until a silver rate is agreed", "keeps the silver rate a lot was issued with", "tells him the silver rate in Malayalam, and refuses a silver labour bill with no silver rate".
+
+### 16. Medium: payments were not recorded, so owed stopped at approval (fixed, 9 December)
+
+- **What happened:** Otto did not record that a settlement was paid, so "owed" stopped counting a settlement once he approved it.
+- **Fix:** `POST /settlements/:id/payments`: cash, bank transfer or UPI against an approved settlement, part or whole, with a reference and TDS as written. Each is a money entry he confirms like any other (WhatsApp, link, bench PIN; voice read back). The settlement shows paid, waiting and left; owed counts it until each payment is confirmed; a receipt follows his OK. Web: karigar page and `/settlements/[id]`; his account and `/c`. Android: person page; Needs you lists payments he has not confirmed.
+- **Tests:** domain `money.test.ts` (`settlementPaid`, `checkPayment`); API "records part payments he confirms, shows paid and left, and counts owed until his OK", "takes a payment only against a settlement he approved, and a Problem on it is not paid", "keeps a confirmed payment as it was signed, in the database too".
+
+### 17. Low: the papers page said "Gold, 22K" for any rate (fixed, 9 December)
+
+- **Fix:** each rate carries the label of the purity it was saved for (`label`: "24K 999"); the web papers page and Android Settings label it from the saved purity. The web form sends only the amount, so the purity and its label stay.
+- **Tests:** API "labels the rate from the purity it was saved for"; domain `purityMark` for 999 and silver 925; Android `RateLabelTest`.
+
+### 18. Low: away dates with a reason returned a bare 400 (fixed, 9 December)
+
+- **Fix:** 400 `AWAY_REASON_NOT_KEPT` with `details.fields` and a plain message that the reason is never stored; nothing is saved. The web account page and Android say so in the user's language.
+- **Test:** API "refuses away dates sent with a reason by name, and stores nothing".
+
 ## Found and not fixed
 
 - **No dispute screen in either app.** The web and Android can raise a dispute but not move it up the ladder, record an assay or close it; that is API only (`DisputeResolve` is listed as designed, not built, in PRODUCT.md). The fix in finding 1 changes what closing does, so the screen, when built, shows `correction` waiting for his OK.
-- **Stale items in Needs you.** An alert stays after its subject is decided: "give him this link" after he confirmed, a guardian alert after the guardian agreed, a touch alert after the assay. The owner has to reject each one. A clean fix needs a "resolved" status for agent actions on the API, web and Android.
-- **Silver labour at the gold rate.** A person has one labour rate per gram, so 495 g of silver anklets settled at ₹1,48,500 at the gold rate. Terms need a silver rate (the sale bill already takes one). A product decision, so left as is.
-- **Owed after approval.** Otto does not record that a settlement was paid, so "owed" stops counting a settlement once he approves it. A payment record against the settlement would make this exact.
-- **The papers page says "Gold, 22K" for the rate** even when the owner set it for 999 through the API or Android; the web form only ever saves the amount.
-- **Rejected inputs that do not reach the apps:** away dates with a reason field return the generic 400 `BAD_REQUEST` rather than a named code.
+- **Terms changed on WhatsApp are mostly English.** Only the new silver labour line is in his language; the older lines (wastage, labour, payment days) are English inside the translated wrapper.
 
 ## Not tested
 

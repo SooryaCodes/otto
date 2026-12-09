@@ -44,7 +44,7 @@ List of karigars, shops and specialists with what each holds (pure gold). Add a 
 6. Status updates live: pending, then locked when the karigar taps OK, or disputed.
 
 ### 6. Needs you (approval queue)
-Otto AI drafts, newest first: reminders, re-plans, settlements, challans, labour bills, payment matches, alerts. Each card: title, the draft text or document preview, why Otto AI suggested it, which model, and **Approve**, **Edit**, **Reject**. Nothing is sent until approved. Then money waiting for the karigar's OK, the open disputes (each row opens its dispute; **See all** opens the list), and complaints with their 90-day clock; a complaint that came as a voice note plays in the answer sheet (play and pause, a gold bar, the time), with what Otto heard under it.
+Otto AI drafts, newest first: reminders, re-plans, settlements, challans, labour bills, payment matches, alerts. Each card: title, the draft text or document preview, why Otto AI suggested it, which model, and **Approve**, **Edit**, **Reject**. Nothing is sent until approved. Then payments against a settlement he has not confirmed (still owed until he does), money waiting for the karigar's OK, the open disputes (each row opens its dispute; **See all** opens the list), items that resolved on their own (folded, each with its reason), and complaints with their 90-day clock; a complaint that came as a voice note plays in the answer sheet (play and pause, a gold bar, the time), with what Otto heard under it.
 
 ### 6a. Disputes
 `GET /disputes`. Open first, then closed. Each row: the person, the weight as read (or the touch, for a touch dispute) and the lot, and where it stands as a dot and a word: the step for an open one ("Third scale", "Assay"), and for a closed one what became of the agreed weight ("Waiting for his OK", "Locked, both OK", "He said Problem again"). Empty: "No disputes. When a karigar says Problem, it shows here." Reached from Needs you and from a lot.
@@ -59,7 +59,7 @@ Otto AI drafts, newest first: reminders, re-plans, settlements, challans, labour
 - **Open the lot** at the foot of the list.
 
 ### 7. Settings
-Language, workshop details, scale profile (2 or 3 decimals, capacity), sign out.
+Language, workshop details, scale profile (2 or 3 decimals, capacity), today's rate (read only, labelled from the purity it was saved for: 24K for 999, 22K for 916), sign out.
 
 ## Offline
 

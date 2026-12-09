@@ -3,6 +3,7 @@ import { type CheckFinding, canAdvanceDispute, disputeActions, disputeLadder, fo
 import { and, asc, desc, eq, inArray, ne, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { type AuthUser, CurrentUser } from '../auth/auth.js';
+import { resolveNeedsYou } from '../agent/needs-you.js';
 import { AppError, notFound } from '../common/errors.js';
 import { ConfirmationsService } from '../confirmations/confirmations.service.js';
 import { DB, type Db } from '../db/db.module.js';
@@ -219,6 +220,8 @@ export class DisputesService {
       await tx.update(weighings).set({ status: 'disputed' }).where(eq(weighings.id, w.id));
       const [row] = await tx.insert(disputes).values({ id, workshopId: user.workshopId, weighingId: w.id, kind, openedBy: user.id, reason: input.reason }).returning();
       await this.events.append(tx, user.workshopId, { type: 'weighing.disputed', lotId: w.lotId, data: { weighingId: w.id, disputeId: id, kind, via: 'app', userId: user.id, note: input.reason } });
+      // It no longer waits for his OK, so "give him this link" is moot. A touch alert stays until the dispute closes.
+      await resolveNeedsYou(tx, this.events, user.workshopId, { subject: 'weighing', id: w.id, outcome: 'disputed' });
       return row!;
     });
   }
@@ -346,6 +349,8 @@ export class DisputesService {
           by: user.id,
         },
       });
+      // A touch alert about this weighing is answered by the close.
+      await resolveNeedsYou(tx, this.events, user.workshopId, { subject: 'dispute', id, weighingId: w.id, outcome: 'closed' });
       return { row: row!, correction };
     });
     // He gets the agreed entry with OK and Problem, through the send policy. It waits whatever happens here.

@@ -70,7 +70,11 @@ export class AccountService {
     );
     const view = partyView(party, balance, silver);
     // Money he was given, signed or waiting, newest first. He sees every entry about himself.
-    const money = await moneyWithConfirmations(this.db, workshopId, { partyId });
+    // Money still waiting for his OK carries its own answer link, like a weight does.
+    const money = (await moneyWithConfirmations(this.db, workshopId, { partyId })).map((e) => ({
+      ...e,
+      confirmUrl: e.status === 'pending' ? this.links.confirmUrl(this.links.sign({ kind: 'money', partyId, moneyId: e.id, workshopId }, 7)) : null,
+    }));
     // `balance` is gold; `silver` is his silver account, null when he has none.
     return { party: view, balance: view.balance, silver: view.silver, lots: lotViews, entries, settlements: await this.settlements.forParty(partyId), money };
   }
