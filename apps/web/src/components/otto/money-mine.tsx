@@ -1,5 +1,6 @@
 import { Banknote } from "lucide-react";
 import type { getTranslations } from "next-intl/server";
+import { DualLabel } from "@/components/otto/dual";
 import { Money } from "@/components/otto/money";
 import { Status } from "@/components/otto/status";
 import type { Locale } from "@/i18n/locales";
@@ -15,7 +16,7 @@ export const moneyTone: Record<MoneyStatus, Tone> = { pending: "watch", locked: 
  * His advances, part payments and settlement payments on his own account: amount, what, when, and
  * whether he said OK. One still waiting carries "Check this", which opens its confirm page.
  */
-export function MoneyMine({ entries, locale, m, title }: { entries: MoneyEntry[]; locale: Locale; m: M; title: React.ReactNode }) {
+export function MoneyMine({ entries, locale, m, title, mEn = null }: { entries: MoneyEntry[]; locale: Locale; m: M; title: React.ReactNode; mEn?: M | null }) {
   return (
     <section aria-labelledby="money" className="mt-8">
       <h2 id="money" className="mb-1 text-lg font-semibold">
@@ -41,8 +42,8 @@ export function MoneyMine({ entries, locale, m, title }: { entries: MoneyEntry[]
                   {m(`mine.status.${e.status}`)}
                 </Status>
                 {e.status === "pending" && e.confirmUrl ? (
-                  <a href={e.confirmUrl} className="mt-2 inline-flex min-h-11 items-center rounded-full bg-ink px-5 font-semibold text-ground">
-                    {m("mine.check")}
+                  <a href={e.confirmUrl} className="mt-2 inline-flex min-h-11 items-center rounded-full bg-ink px-5 py-1.5 leading-snug font-semibold text-ground">
+                    <DualLabel main={m("mine.check")} english={mEn ? mEn("mine.check") : null} />
                   </a>
                 ) : null}
               </div>

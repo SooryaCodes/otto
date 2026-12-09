@@ -92,3 +92,8 @@ export function formatTurnaround(minutes: number | null | undefined): string {
 export function todayInIndia(): string {
   return new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
 }
+
+/** The day in India for a moment from the API ("2026-12-09T18:33:52Z" is 10 Dec in India). */
+export function dayInIndia(iso: string): string {
+  return new Date(new Date(iso).getTime() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+}

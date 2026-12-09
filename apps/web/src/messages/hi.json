@@ -386,7 +386,8 @@
       "noPayments": "अभी कोई भुगतान नहीं।",
       "seeSettlement": "खोलें",
       "allPaid": "पूरा चुका दिया",
-      "back": "{name} पर वापस"
+      "back": "{name} पर वापस",
+      "noRate": "चाँदी की दर नहीं"
     },
     "mode": {
       "cash": "नकद",

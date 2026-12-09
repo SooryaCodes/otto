@@ -385,7 +385,8 @@
       "noPayments": "No payment yet.",
       "seeSettlement": "Open",
       "allPaid": "Paid in full",
-      "back": "Back to {name}"
+      "back": "Back to {name}",
+      "noRate": "No silver rate"
     },
     "mode": {
       "cash": "Cash",

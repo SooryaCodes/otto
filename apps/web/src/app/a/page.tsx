@@ -196,7 +196,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/a">) {
         )}
       </Section>
 
-      {account.money ? <MoneyMine entries={account.money} locale={locale} m={m} title={dualInline(m("mine.title"), mEn ? mEn("mine.title") : null)} /> : null}
+      {account.money ? <MoneyMine entries={account.money} locale={locale} m={m} mEn={mEn} title={dualInline(m("mine.title"), mEn ? mEn("mine.title") : null)} /> : null}
 
       <AwayDays token={token} locale={locale} periods={awayDays.ok ? awayDays.data : []} note={awayNote} t={t} gloss={gloss} />
 

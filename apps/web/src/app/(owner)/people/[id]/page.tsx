@@ -12,7 +12,7 @@ import { PaidAndLeft, PaymentForm } from "@/components/otto/settlement-pay";
 import { Status } from "@/components/otto/status";
 import { localeEnglishNames, pickLocale, type Locale } from "@/i18n/locales";
 import { ApiError, type MoneyEntry, type MoneyLine, type OwnerSettlement, type PartyDetail, type SettlementPreview } from "@/lib/api";
-import { formatDay, percentFromBp, rupees } from "@/lib/format";
+import { dayInIndia, formatDay, percentFromBp, rupees } from "@/lib/format";
 import { load } from "@/lib/load";
 import { orLogin, ownerApi } from "@/lib/session";
 
@@ -171,7 +171,7 @@ function Settlements({ list, path, locale, m, paidFor, done, error }: { list: Ow
           <li key={s.id} className="space-y-3">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <Link href={`/settlements/${encodeURIComponent(s.id)}`} className="font-semibold text-gold-deep hover:underline hover:underline-offset-4">
-                {m("owner.settlementOf", { date: formatDay(s.createdAt.slice(0, 10), locale) })}
+                {m("owner.settlementOf", { date: formatDay(dayInIndia(s.createdAt), locale) })}
               </Link>
               <Money text={s.net} className="text-lg font-semibold" />
             </div>
@@ -265,7 +265,7 @@ function SettlementNow({ preview, locale, m }: { preview: SettlementPreview; loc
         {preview.lines.map((l) => (
           <div key={l.ref} className="flex items-baseline justify-between gap-3">
             <dt className="text-ink-2">{m("owner.labour", { ref: l.ref, item: l.item, weight: l.piece })}</dt>
-            <dd>{l.labourMissing ? <Status tone="watch">{m("owner.silverNotSet")}</Status> : <Money text={l.labour} />}</dd>
+            <dd>{l.labourMissing ? <Status tone="watch">{m("owner.noRate")}</Status> : <Money text={l.labour} />}</dd>
           </div>
         ))}
         {preview.money.lines.map((l) => (

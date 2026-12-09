@@ -9,7 +9,7 @@ import { PaidAndLeft, PaymentForm, PaymentList } from "@/components/otto/settlem
 import { Status } from "@/components/otto/status";
 import { pickLocale } from "@/i18n/locales";
 import { ApiError, type MoneyLine } from "@/lib/api";
-import { formatDay } from "@/lib/format";
+import { dayInIndia, formatDay } from "@/lib/format";
 import { load } from "@/lib/load";
 import { orLogin, ownerApi } from "@/lib/session";
 
@@ -47,7 +47,7 @@ export default async function SettlementPage({ params, searchParams }: PageProps
           <ArrowLeft className="size-4" /> {m("owner.back", { name: person.name })}
         </Link>
         <header className="mt-2">
-          <h1 className="title">{m("owner.settlementOf", { date: formatDay(s.createdAt.slice(0, 10), locale) })}</h1>
+          <h1 className="title">{m("owner.settlementOf", { date: formatDay(dayInIndia(s.createdAt), locale) })}</h1>
           <p className="mt-2 text-ink-2">{person.name}</p>
         </header>
       </div>
@@ -77,7 +77,7 @@ export default async function SettlementPage({ params, searchParams }: PageProps
               {s.lines.map((l) => (
                 <div key={l.ref} className="flex items-baseline justify-between gap-3">
                   <dt className="text-ink-2">{m("owner.labour", { ref: l.ref, item: l.item, weight: l.piece })}</dt>
-                  <dd>{l.labourMissing ? <Status tone="watch">{m("owner.silverNotSet")}</Status> : <Money text={l.labour} />}</dd>
+                  <dd>{l.labourMissing ? <Status tone="watch">{m("owner.noRate")}</Status> : <Money text={l.labour} />}</dd>
                 </div>
               ))}
               {s.money.lines.map((l) => (
