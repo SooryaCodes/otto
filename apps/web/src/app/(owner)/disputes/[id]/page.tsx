@@ -102,6 +102,7 @@ function errorText(code: string, t: DisputeWords): string {
 
 /** The weighing as read: the photo, the weight as the screen's biggest figure, the touch on a touch dispute, and the usual gap. */
 function AsRead({ d, t }: { d: DisputeDetail; t: DisputeWords }) {
+  const w = d.weighing;
   return (
     <section aria-label={t("owner.asRead")} className="order-1 rounded-[20px] bg-surface p-5 sm:p-6 lg:order-none">
       <p className="text-ink-2">{t("owner.asRead")}</p>
@@ -174,11 +175,8 @@ function Steps({ d, t, locale }: { d: DisputeDetail; t: DisputeWords; locale: Lo
         const current = stage === d.stage && stage !== "closed";
         const past = i < at || (stage === "closed" && d.stage === "closed");
         const reached = events.length > 0;
-        const last = i === order.length - 1;
         return (
-          <li key={stage} className="relative flex gap-4 pb-5 last:pb-0">
-            {/* The track: a short tone step between dots, not a ruled line. */}
-            {!last ? <span aria-hidden className="absolute top-5 bottom-0 left-[5px] w-0.5 rounded-full bg-surface-2" /> : null}
+          <li key={stage} className="flex gap-4 pb-5 last:pb-0">
             <span
               aria-hidden
               className={cn("relative mt-1.5 size-3 shrink-0 rounded-full", current ? "bg-gold" : past && reached ? "bg-good" : "bg-surface-3")}
@@ -341,12 +339,14 @@ function CloseForm({ d, t, primary: lead }: { d: DisputeDetail; t: DisputeWords;
   );
 }
 
-/** After the close: how it ended, and the agreed weighing with its status. The reading as it was stays above. */
+/** After the close: the agreed weighing with its status (how it ended is the Closed step above). The reading as it was stays beside. */
 function Closed({ d, t }: { d: DisputeDetail; t: DisputeWords }) {
   const c = d.correction;
+  // A close with nothing agreed: the outcome is in the Closed step, so nothing more to show.
+  if (!c && d.steps.some((s) => s.kind === "closed")) return null;
   return (
     <div className="mt-6 space-y-4">
-      {d.outcome ? <p className="text-[15px] break-words">{t("owner.outcomeLine", { outcome: d.outcome })}</p> : null}
+      {!c && d.outcome ? <p className="text-[15px] break-words">{t("owner.outcomeLine", { outcome: d.outcome })}</p> : null}
       {c ? (
         <div className="rounded-[14px] bg-gold-wash p-4">
           <p className="text-sm text-ink-2">{t("owner.agreed")}</p>

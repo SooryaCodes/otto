@@ -35,7 +35,7 @@ export function DisputeRow({ d, t, locale }: { d: Dispute; t: DisputeWords; loca
         <div className="min-w-0 flex-1">
           <p className="font-medium">{d.party.name}</p>
           <p className="text-sm text-ink-2">
-            {d.lot.ref} {d.lot.item} · {t(`owner.kind.${d.kind}`)} · {disputedValue(d, t)}
+            {d.lot.ref} {d.lot.item} · {disputedValue(d, t)}
           </p>
           {closed && d.correction ? (
             <p className="text-sm text-ink-2">
@@ -58,10 +58,10 @@ export function DisputeRow({ d, t, locale }: { d: Dispute; t: DisputeWords; loca
   );
 }
 
-/** The agreed value as he reads it: "12.480 g", or "12.000 g, 74.60" when the touch was agreed. */
-function agreedValue(c: NonNullable<KarigarDispute["correction"]>, kind: KarigarDispute["kind"]): string {
-  const weight = c.weight ? `${c.weight} g` : "";
-  return kind === "touch" && c.touch ? [weight, c.touch].filter(Boolean).join(", ") : weight;
+/** The agreed value as he reads it: "12.480 g", or "12.000 g, Touch 74.60" when the touch was agreed. */
+function agreedValue(c: NonNullable<KarigarDispute["correction"]>, kind: KarigarDispute["kind"], t: DisputeWords): string {
+  const weight = c.weight ? `${c.weight}\u202Fg` : "";
+  return kind === "touch" && c.touch ? [weight, t("owner.touchRead", { touch: c.touch })].filter(Boolean).join(", ") : weight;
 }
 
 /**
@@ -72,21 +72,25 @@ export function KarigarDisputeNote({ d, t, check, className }: { d: KarigarDispu
   const c = d.correction;
   return (
     <div className={className}>
-      <p className="text-[15px]">
-        <span className="font-semibold">{t("karigar.inDispute")}</span>
-        <span className="text-ink-2">
-          {" · "}
-          {d.stage === "closed" ? t("karigar.closed") : t("karigar.nowAt", { stage: t(`stage.${d.stage}`) })}
-          {d.stage === "assay" && d.assayCentre ? ` · ${t("karigar.assayAt", { centre: d.assayCentre })}` : ""}
-        </span>
-      </p>
+      {d.stage === "closed" ? (
+        <p className="text-[15px] font-semibold">{t("karigar.closed")}</p>
+      ) : (
+        <p className="text-[15px]">
+          <span className="font-semibold">{t("karigar.inDispute")}</span>
+          <span className="text-ink-2">
+            {" · "}
+            {t("karigar.nowAt", { stage: t(`stage.${d.stage}`) })}
+            {d.stage === "assay" && d.assayCentre ? ` · ${t("karigar.assayAt", { centre: d.assayCentre })}` : ""}
+          </span>
+        </p>
+      )}
       {c ? (
         <p className="mt-1 text-[15px] text-ink-2">
           {c.status === "pending"
-            ? t("karigar.agreedWaits", { value: agreedValue(c, d.kind) })
+            ? t("karigar.agreedWaits", { value: agreedValue(c, d.kind, t) })
             : c.status === "locked"
-              ? t("karigar.agreedLocked", { value: agreedValue(c, d.kind) })
-              : t("karigar.agreedProblem", { value: agreedValue(c, d.kind) })}
+              ? t("karigar.agreedLocked", { value: agreedValue(c, d.kind, t) })
+              : t("karigar.agreedProblem", { value: agreedValue(c, d.kind, t) })}
         </p>
       ) : d.stage !== "closed" ? (
         <p className="mt-1 text-sm text-ink-2">{t("karigar.nothingLocked")}</p>

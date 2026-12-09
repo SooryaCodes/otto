@@ -657,7 +657,7 @@
       "outcomePlaceholder": "The third scale read 12.480 g. Both accept it.",
       "agreedWeightLabel": "Agreed weight, grams",
       "agreedTouchLabel": "Agreed touch",
-      "closeHint": "Leave both empty if the reading stands. An agreed weight or touch is a new weighing. It counts only after his OK.",
+      "closeHint": "Leave it empty if the reading stands. An agreed value is a new weighing. It counts only after his OK.",
       "closeButton": "Close the dispute",
       "agreed": "The agreed weighing",
       "agreedStatus": {
@@ -697,7 +697,7 @@
       "agreedLocked": "Agreed: {value}. Locked.",
       "agreedProblem": "Agreed: {value}. You said Problem.",
       "check": "Check the agreed weight",
-      "closed": "Closed",
+      "closed": "Dispute closed",
       "correctionOf": "Agreed after the problem on {value}",
       "nothingLocked": "Nothing is locked until you say OK."
     }
