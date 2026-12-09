@@ -8,7 +8,10 @@ import type { IsoDate, Metal } from "./types";
 
 export interface PaperRate {
   paisePerGram: number;
+  /** The purity the rate was saved for: 999, 916, 925... The page labels the rate from it, never a fixed 22K. */
   purityPpt: number;
+  /** The API's own label for that purity ("24K 999", "Silver 925"). Older servers leave it out. */
+  label?: string;
   text: string;
 }
 

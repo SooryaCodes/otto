@@ -92,8 +92,13 @@ export const parties = pgTable(
     creditTouchBp: integer('credit_touch_bp'),
     /** Wastage allowed per item type (stone_set, kundan, enamel), when it differs from the usual one. */
     wastageByTypeBp: jsonb('wastage_by_type_bp').$type<Partial<Record<'plain' | 'stone_set' | 'kundan' | 'enamel', number>>>(),
+    /** Labour per gram of silver. Null: none agreed yet, so silver lots carry no labour (never the gold rate). */
+    silverLabourPaisePerGram: integer('silver_labour_paise_per_gram'),
   },
-  (t) => [index('parties_workshop_type').on(t.workshopId, t.type)],
+  (t) => [
+    index('parties_workshop_type').on(t.workshopId, t.type),
+    check('parties_silver_labour_not_negative', sql`${t.silverLabourPaisePerGram} IS NULL OR ${t.silverLabourPaisePerGram} >= 0`),
+  ],
 );
 
 export const orders = pgTable('orders', {
@@ -143,6 +148,8 @@ export const lots = pgTable(
     touchBp: integer('touch_bp'),
     /** Touch-based settlement agreed when the lot was issued: returns credited at this touch. */
     creditTouchBp: integer('credit_touch_bp'),
+    /** A silver lot's labour per gram, agreed when it was issued. Null: the person's silver rate at settlement, if any. */
+    silverLabourPaisePerGram: integer('silver_labour_paise_per_gram'),
   },
   (t) => [index('lots_workshop_status').on(t.workshopId, t.status), index('lots_karigar').on(t.karigarId)],
 );
@@ -252,13 +259,16 @@ export const agentActions = pgTable(
     body: text('body').notNull(),
     reason: text('reason'),
     data: jsonb('data').notNull().default(sql`'{}'::jsonb`),
-    status: text('status', { enum: ['pending', 'approved', 'rejected', 'sent'] }).notNull().default('pending'),
+    /** resolved: what it was about was decided elsewhere (he said OK, the guardian agreed), so it left Needs you. */
+    status: text('status', { enum: ['pending', 'approved', 'rejected', 'sent', 'resolved'] }).notNull().default('pending'),
     source: text('source', { enum: ['lyzr', 'simulated', 'rule'] }).notNull(),
     model: text('model'),
     confidence: integer('confidence'),
     createdAt: created(),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     decidedBy: text('decided_by'),
+    /** Why it was resolved, in plain words ("Confirmed by both sides. The weight is locked."). */
+    resolvedWhy: text('resolved_why'),
   },
   (t) => [index('agent_actions_status').on(t.workshopId, t.status)],
 );
@@ -359,8 +369,9 @@ export const settlements = pgTable('settlements', {
 });
 
 /**
- * Money given to a karigar outside the settlement: a weekly advance or a part payment. Like a weighing
- * it waits for his OK; only locked entries are taken off his labour at settlement, line by line.
+ * Money given to a karigar: a weekly advance or a part payment before a settlement (taken off his
+ * labour at settlement, line by line), or a payment against a settlement he approved (never taken off,
+ * it pays the settlement). Like a weighing each waits for his OK, and only a locked one counts.
  */
 export const moneyEntries = pgTable(
   'money_entries',
@@ -370,7 +381,7 @@ export const moneyEntries = pgTable(
     partyId: text('party_id').notNull().references(() => parties.id),
     /** Made on the phone so a retry from the offline queue returns the first entry. */
     clientId: text('client_id'),
-    kind: text('kind', { enum: ['advance', 'part_payment'] }).notNull(),
+    kind: text('kind', { enum: ['advance', 'part_payment', 'payment'] }).notNull(),
     amountPaise: bigint('amount_paise', { mode: 'number' }).notNull(),
     /** The day the money changed hands, YYYY-MM-DD. */
     date: text('date').notNull(),
@@ -380,11 +391,19 @@ export const moneyEntries = pgTable(
     createdBy: text('created_by'),
     createdAt: created(),
     lockedAt: timestamp('locked_at', { withTimezone: true }),
+    /** A payment: the approved settlement it pays, how (cash, bank_transfer, upi), the bank or UPI reference, and TDS taken off as written. */
+    settlementId: text('settlement_id').references((): AnyPgColumn => settlements.id),
+    mode: text('mode', { enum: ['cash', 'bank_transfer', 'upi'] }),
+    reference: text('reference'),
+    tdsPaise: bigint('tds_paise', { mode: 'number' }),
   },
   (t) => [
     uniqueIndex('money_entries_client').on(t.workshopId, t.clientId),
     index('money_entries_party').on(t.partyId, t.status),
+    index('money_entries_settlement').on(t.settlementId),
     check('money_entries_amount_positive', sql`${t.amountPaise} > 0`),
+    check('money_entries_payment_shape', sql`((${t.kind} = 'payment') = (${t.settlementId} IS NOT NULL)) AND ((${t.kind} = 'payment') = (${t.mode} IS NOT NULL))`),
+    check('money_entries_tds_not_negative', sql`${t.tdsPaise} IS NULL OR ${t.tdsPaise} >= 0`),
   ],
 );
 

@@ -1,5 +1,6 @@
 import { Banknote } from "lucide-react";
 import type { getTranslations } from "next-intl/server";
+import { DualLabel } from "@/components/otto/dual";
 import { Money } from "@/components/otto/money";
 import { Status } from "@/components/otto/status";
 import type { Locale } from "@/i18n/locales";
@@ -11,8 +12,11 @@ type M = Awaited<ReturnType<typeof getTranslations<"money">>>;
 
 export const moneyTone: Record<MoneyStatus, Tone> = { pending: "watch", locked: "good", disputed: "bad" };
 
-/** His advances and part payments on his own account: amount, what, when, and whether he said OK. */
-export function MoneyMine({ entries, locale, m, title }: { entries: MoneyEntry[]; locale: Locale; m: M; title: React.ReactNode }) {
+/**
+ * His advances, part payments and settlement payments on his own account: amount, what, when, and
+ * whether he said OK. One still waiting carries "Check this", which opens its confirm page.
+ */
+export function MoneyMine({ entries, locale, m, title, mEn = null }: { entries: MoneyEntry[]; locale: Locale; m: M; title: React.ReactNode; mEn?: M | null }) {
   return (
     <section aria-labelledby="money" className="mt-8">
       <h2 id="money" className="mb-1 text-lg font-semibold">
@@ -33,10 +37,15 @@ export function MoneyMine({ entries, locale, m, title }: { entries: MoneyEntry[]
                   <Money paise={e.amountPaise} text={e.amountText} className="text-lg font-semibold" />
                   <span className="shrink-0 text-sm text-ink-2">{formatDay(e.date, locale)}</span>
                 </p>
-                <p className="text-sm text-ink-2">{m(`kind.${e.kind}`)}</p>
+                <p className="text-sm text-ink-2">{[m(`kind.${e.kind}`), e.mode ? m(`mode.${e.mode}`) : null, e.tdsText ? `TDS ${e.tdsText}` : null].filter(Boolean).join(" · ")}</p>
                 <Status tone={moneyTone[e.status]} className="mt-1 whitespace-normal">
                   {m(`mine.status.${e.status}`)}
                 </Status>
+                {e.status === "pending" && e.confirmUrl ? (
+                  <a href={e.confirmUrl} className="mt-2 inline-flex min-h-11 items-center rounded-full bg-ink px-5 py-1.5 leading-snug font-semibold text-ground">
+                    <DualLabel main={m("mine.check")} english={mEn ? mEn("mine.check") : null} />
+                  </a>
+                ) : null}
               </div>
             </li>
           ))}

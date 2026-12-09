@@ -16,6 +16,7 @@ import {
   windowOpenUntil,
 } from '@otto/domain';
 import { and, eq } from 'drizzle-orm';
+import { resolveNeedsYou } from '../agent/needs-you.js';
 import { AppError, notFound } from '../common/errors.js';
 import { DB, type Db, type DbOrTx } from '../db/db.module.js';
 import { parties, privacyAcks, workshops } from '../db/schema.js';
@@ -234,6 +235,8 @@ export class PrivacyService {
       const ackId = await this.ack(tx, p, { kind: 'guardian', subject: 'guardian', decision, shown, channel, phone: p.guardianWhatsapp });
       await tx.update(parties).set({ guardianStatus: status, guardianDecidedAt: new Date() }).where(eq(parties.id, p.id));
       await this.events.append(tx, workshopId, { type: status === 'confirmed' ? 'guardian.confirmed' : 'guardian.refused', data: { partyId: p.id, ackId, guardian: p.guardianName, version: shown.version, lang: shown.lang, sha256: shown.sha256, channel } });
+      // "Give the guardian this link" is moot once the guardian answers.
+      await resolveNeedsYou(tx, this.events, workshopId, { subject: 'guardian', id: p.id, outcome: status });
     });
     return { status, changed: true };
   }

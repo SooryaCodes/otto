@@ -19,6 +19,16 @@ class FakePapersApi(private val lot: suspend (String) -> Lot) : PapersApi {
         ),
     )
 
+    /** The sample rates: gold saved for 22K (916), silver for 999, as the API's sample workshop keeps them. */
+    override suspend fun settings(): PaperSettings = PaperSettings(
+        pinCode = "680001",
+        rates = PaperRates(
+            gold = PaperRate(GOLD_RATE, 916, "22K 916", rupees(GOLD_RATE) + "/g"),
+            silver = PaperRate(SILVER_RATE, 999, "Silver 999", rupees(SILVER_RATE) + "/g"),
+            isToday = true,
+        ),
+    )
+
     override suspend fun checkEway(request: EwayRequest): EwayResult {
         var goods = 0L
         var weightMg = 0L

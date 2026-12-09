@@ -15,6 +15,23 @@ data class EwayRequest(
     }
 }
 
+/** One of the owner's own rates: paise per gram, and the purity it was saved for (999, 916, 925...). */
+@Serializable
+data class PaperRate(
+    val paisePerGram: Long,
+    val purityPpt: Int,
+    /** The API's label for that purity ("24K 999"). Older servers leave it out. */
+    val label: String? = null,
+    val text: String = "",
+)
+
+@Serializable
+data class PaperRates(val gold: PaperRate? = null, val silver: PaperRate? = null, val date: String? = null, val isToday: Boolean = false)
+
+/** GET /workshop/papers: the owner's rate for the day and the PIN code. */
+@Serializable
+data class PaperSettings(val pinCode: String? = null, val rates: PaperRates = PaperRates())
+
 @Serializable
 data class EwayItem(val lotId: String, val weight: String)
 

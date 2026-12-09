@@ -1,5 +1,7 @@
 package com.zevoralabs.otto.data.api
 
+import com.zevoralabs.otto.data.model.PaymentMode
+import com.zevoralabs.otto.data.model.NewPayment
 import com.zevoralabs.otto.data.model.MoneyKind
 import com.zevoralabs.otto.data.model.NewMoneyEntry
 import kotlinx.coroutines.test.runTest
@@ -50,6 +52,37 @@ class MoneyApiTest {
         assertEquals("Bearer test-token", request.getHeader("Authorization"))
         assertEquals("pending", entry.status)
         assertEquals("₹2,500.00", entry.amountText)
+    }
+
+    @Test
+    fun `a payment is posted against its settlement with no nulls, and the settlement reads paid and left`() = runTest {
+        server.enqueue(
+            json(
+                """{"id":"mny_9","partyId":"pty_1","kind":"payment","amountPaise":196000,"amountText":"₹1,960.00","date":"2026-12-09",
+                "status":"pending","settlementId":"stl_1","mode":"bank_transfer","reference":"UTR 0001","tdsPaise":4000,"tdsText":"₹40.00"}""",
+                code = 201,
+            ),
+        )
+        val entry = api.recordPayment("stl_1", NewPayment(196_000, PaymentMode.BANK_TRANSFER, reference = "UTR 0001", tdsPaise = 4_000, clientId = "c-2"))
+        val request = server.takeRequest()
+        assertEquals("/v1/settlements/stl_1/payments", request.path)
+        assertEquals("""{"amountPaise":196000,"mode":"bank_transfer","reference":"UTR 0001","tdsPaise":4000,"clientId":"c-2"}""", request.body.readUtf8())
+        assertEquals("payment", entry.kind)
+        assertEquals("₹40.00", entry.tdsText)
+
+        server.enqueue(
+            json(
+                """[{"id":"stl_1","partyId":"pty_1","status":"approved","labour":"₹2,940.00","netPaise":294000,"net":"₹2,940.00",
+                "lines":[{"ref":"L1","item":"Silver chain","metal":"silver","piece":"9.800","labour":"₹0.00","rate":null,"labourMissing":true}],
+                "silverLabourMissing":true,"payment":{"paidPaise":200000,"paid":"₹2,000.00","tdsPaise":4000,"waitingPaise":0,"waiting":"₹0.00",
+                "leftPaise":94000,"left":"₹940.00","openPaise":94000,"payments":[]},"createdAt":"2026-12-09T10:00:00.000Z"}]""",
+            ),
+        )
+        val s = api.settlements("pty_1").single()
+        assertEquals("/v1/settlements?partyId=pty_1", server.takeRequest().path)
+        assertEquals("₹940.00", s.payment?.left)
+        assertTrue(s.silverLabourMissing)
+        assertTrue(s.lines.single().labourMissing)
     }
 
     @Test

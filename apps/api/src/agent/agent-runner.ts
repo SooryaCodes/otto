@@ -158,7 +158,10 @@ export class AgentRunner {
           `${view.lines.length} lot${view.lines.length === 1 ? '' : 's'}: ${view.lines.map((l) => `${l.ref} ${l.item} ${l.piece} g, labour ${l.labour}`).join('; ')}. Wastage saved ${view.saved} g${view.wastageIsWage ? ' (his earnings)' : ''}, over the allowance ${view.over} g.` +
           (view.money.lines.length ? ` Less money he signed for: ${view.money.lines.map((l) => l.label).join('; ')}. To pay: ${view.net}.` : '') +
           (view.money.waiting.length ? ` Not taken off, waiting for his OK: ${view.money.waiting.map((l) => l.label).join('; ')}.` : '') +
-          (view.money.disputed.length ? ` Not taken off, he said Problem: ${view.money.disputed.map((l) => l.label).join('; ')}.` : ''),
+          (view.money.disputed.length ? ` Not taken off, he said Problem: ${view.money.disputed.map((l) => l.label).join('; ')}.` : '') +
+          (view.silverLabourMissing
+            ? ` No silver labour rate is agreed with ${party.name}, so ${view.lines.filter((l) => l.labourMissing).map((l) => `${l.ref} ${l.item}`).join(', ')} carries no labour here. Reject this draft, set his silver rate on his page, and Otto drafts it again with silver labour.`
+            : ''),
         reason: 'Confirmed returns not settled yet',
         data: { key: `settlement:${row.id}`, settlementId: row.id, partyId: party.id },
         source: 'rule',

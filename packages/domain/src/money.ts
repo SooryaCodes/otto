@@ -129,3 +129,91 @@ export function moneyKindLabel(kind: MoneyKind): string {
 export function moneyLineText(line: MoneyLine): string {
   return `${moneyKindLabel(line.kind)}, ${line.date}: ${formatRupees(-line.amountPaise)}`;
 }
+
+// Payments against an approved settlement.
+
+/**
+ * How a settlement was paid. Cash, a bank transfer (often with TDS taken off by the payer) or UPI.
+ * Each payment waits for his OK like any money entry; only a confirmed one counts as paid.
+ */
+export const PAYMENT_MODES = ['cash', 'bank_transfer', 'upi'] as const;
+export type PaymentMode = (typeof PAYMENT_MODES)[number];
+
+/** Every kind a money entry can be: given before a settlement (netted), or paid against one (never netted). */
+export type MoneyEntryKind = MoneyKind | 'payment';
+
+export interface PaymentForSettlement {
+  amountPaise: Paise;
+  /** TDS the owner took off this payment and pays to the government for him, as he wrote it. Otto never works it out. */
+  tdsPaise: Paise;
+  status: ConfirmStatus;
+}
+
+export interface SettlementPaid {
+  /** What the settlement pays him: labour less the money taken off. */
+  netPaise: Paise;
+  /** Confirmed payments, TDS included: money he got plus tax paid for him. */
+  paidPaise: Paise;
+  /** The TDS inside paidPaise. */
+  tdsPaise: Paise;
+  /** Recorded and waiting for his OK: not paid yet. */
+  waitingPaise: Paise;
+  /** Still to pay: net less what he confirmed. Never below zero. */
+  leftPaise: Paise;
+  /** Left after the waiting payments too: the most a new payment may be. Never below zero. */
+  openPaise: Paise;
+}
+
+/**
+ * What an approved settlement has been paid. A payment counts once he confirms it; one he said
+ * Problem to never counts. Part payments are fine: the rest stays owed.
+ */
+export function settlementPaid(netPaise: Paise, payments: readonly PaymentForSettlement[]): SettlementPaid {
+  if (!Number.isSafeInteger(netPaise)) throw new RangeError('netPaise must be whole paise');
+  const sum = (status: ConfirmStatus, part: (p: PaymentForSettlement) => number) => payments.filter((p) => p.status === status).reduce((s, p) => s + part(p), 0);
+  const paidPaise = sum('locked', (p) => p.amountPaise + p.tdsPaise);
+  const waitingPaise = sum('pending', (p) => p.amountPaise + p.tdsPaise);
+  const due = Math.max(0, netPaise);
+  return {
+    netPaise,
+    paidPaise,
+    tdsPaise: sum('locked', (p) => p.tdsPaise),
+    waitingPaise,
+    leftPaise: Math.max(0, due - paidPaise),
+    openPaise: Math.max(0, due - paidPaise - waitingPaise),
+  };
+}
+
+export interface PaymentInput {
+  amountPaise: number;
+  tdsPaise?: number | null;
+  mode: string;
+  date: string;
+  reference?: string | null;
+}
+
+export type PaymentFinding =
+  | MoneyFinding
+  | 'UNKNOWN_MODE'
+  | 'TDS_NOT_WHOLE_PAISE'
+  | 'TDS_NEGATIVE'
+  | 'REFERENCE_TOO_LONG'
+  | 'NOTHING_LEFT'
+  | 'MORE_THAN_LEFT';
+
+/**
+ * What is wrong with a payment before it is recorded against a settlement. `openPaise` is what is
+ * left after confirmed and waiting payments; a payment (with its TDS) may not go over it.
+ */
+export function checkPayment(input: PaymentInput, openPaise: Paise, today: string): PaymentFinding[] {
+  const out: PaymentFinding[] = checkMoneyEntry({ kind: 'advance', amountPaise: input.amountPaise, date: input.date }, today);
+  if (!(PAYMENT_MODES as readonly string[]).includes(input.mode)) out.push('UNKNOWN_MODE');
+  const tds = input.tdsPaise ?? 0;
+  if (!Number.isSafeInteger(tds)) out.push('TDS_NOT_WHOLE_PAISE');
+  else if (tds < 0) out.push('TDS_NEGATIVE');
+  if ((input.reference ?? '').length > 60) out.push('REFERENCE_TOO_LONG');
+  if (out.length) return out;
+  if (openPaise <= 0) return ['NOTHING_LEFT'];
+  if (input.amountPaise + tds > openPaise) return ['MORE_THAN_LEFT'];
+  return [];
+}

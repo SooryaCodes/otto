@@ -47,6 +47,8 @@ Web: Next.js                                                  [apps/web]
 ## Money and numbers are signed the same way
 
 - **Advances and part payments** (`apps/api/src/money`) are entries the owner records and the karigar confirms through the same channels as a weighing: WhatsApp OK and Problem, the signed link, the bench PIN, and a voice reply read back for a tap. OK locks, Problem disputes and tells the owner. A settlement takes off only locked entries, one line each (`netMoney` in `packages/domain/src/money.ts`); waiting and disputed ones are listed, never taken off.
+- **Payments against a settlement** he approved are money entries too (`kind: 'payment'`, with the settlement, how it was paid, a reference and TDS as written). He confirms each the same way; only a confirmed one counts as paid, and the settlement shows paid and left (`settlementPaid` in `packages/domain/src/money.ts`). They are never taken off another settlement.
+- **Silver labour** has its own rate per person and per lot; a silver lot with no agreed rate carries no labour and the settlement says so.
 - **A WhatsApp number change** (`apps/api/src/parties/number-change.ts`) is proposed by the owner and takes effect when the karigar taps OK from his old number or enters his PIN at the bench. If the old phone is lost, the owner forces it with a written reason; that goes into the chain and to both numbers. Rules: `packages/domain/src/number-change.ts`.
 
 ## Touch and stones
@@ -78,6 +80,7 @@ Speech to text for voice replies (`apps/api/src/speech`, Sarvam `saaras:v4`) and
 - It runs every 15 minutes and on demand (`POST /v1/agent/run`). See `OTTO-AI.md`.
 - Its tools are API endpoints described by the API's OpenAPI spec: read lots and history, draft a message, a re-plan, a settlement, a challan, a labour bill, match a payment, raise an alert.
 - Every tool that would change something creates a **draft** in the approval queue. Nothing is sent or stored as final until a person approves.
+- An alert or draft whose subject is decided elsewhere (he said OK at the bench, the guardian agreed, the dispute closed) is **resolved** in the same transaction, with the reason, and leaves Needs you (`packages/domain/src/needs-you.ts`, `apps/api/src/agent/needs-you.ts`).
 - Dates come from `planner.ts`, money from `papers.ts`. The agent never computes either.
 
 ## Data

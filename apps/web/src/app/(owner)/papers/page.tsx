@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { Lot, Party } from "@/lib/api";
 import { type EwayLevel, type EwayResult, type HoldingsLine, type Huid, type HuidStatus, type PaperSettings, type TripPurpose, getPapersApi } from "@/lib/api/papers-api";
-import { formatDate, rupees } from "@/lib/format";
+import { formatDate, ratePurity, rupees } from "@/lib/format";
 import type { Tone } from "@/lib/labels";
 import { load } from "@/lib/load";
 import { getSessionToken, orLogin, ownerApi } from "@/lib/session";
@@ -144,6 +144,10 @@ type T = Awaited<ReturnType<typeof getTranslations<"papers">>>;
 
 function Rates({ settings, owner, t }: { settings: PaperSettings; owner: boolean; t: T }) {
   const r = settings.rates;
+  // Each rate is labelled from the purity it was saved for (24K for 999, 22K for 916). The form sends the
+  // amount only, so the purity, and so the label, stays; with no rate yet it is the API's default.
+  const goldLabel = t("rate.gold", { purity: ratePurity("gold", r.gold?.purityPpt ?? 916) });
+  const silverLabel = t("rate.silver", { purity: ratePurity("silver", r.silver?.purityPpt ?? 999) });
   return (
     <section id="rate" aria-labelledby="rate-title" className={card}>
       <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -154,11 +158,11 @@ function Rates({ settings, owner, t }: { settings: PaperSettings; owner: boolean
       </div>
       <div className="mt-4 grid gap-6 sm:grid-cols-2">
         <div>
-          <p className="text-ink-2">{t("rate.gold")}</p>
+          <p className="text-ink-2">{goldLabel}</p>
           <p className="display num mt-2 text-3xl sm:text-4xl">{r.gold ? r.gold.text : t("rate.none")}</p>
         </div>
         <div>
-          <p className="text-ink-2">{t("rate.silver")}</p>
+          <p className="text-ink-2">{silverLabel}</p>
           <p className="display num mt-2 text-3xl sm:text-4xl">{r.silver ? r.silver.text : t("rate.none")}</p>
         </div>
       </div>
@@ -167,11 +171,11 @@ function Rates({ settings, owner, t }: { settings: PaperSettings; owner: boolean
       {owner ? (
         <form action={saveRates} className="mt-5 grid gap-4 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
           <label className={field}>
-            <span>{t("rate.gold")}</span>
+            <span>{goldLabel}</span>
             <Input name="gold" inputMode="decimal" placeholder={r.gold ? String(r.gold.paisePerGram / 100) : "11250"} />
           </label>
           <label className={field}>
-            <span>{t("rate.silver")}</span>
+            <span>{silverLabel}</span>
             <Input name="silver" inputMode="decimal" placeholder={r.silver ? String(r.silver.paisePerGram / 100) : "150"} />
           </label>
           <label className={field}>

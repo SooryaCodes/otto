@@ -43,10 +43,10 @@ List of karigars, shops and specialists with what each holds (pure gold). Add a 
 6. Status updates live: pending, then locked when the karigar taps OK, or disputed.
 
 ### 6. Needs you (approval queue)
-Otto AI drafts, newest first: reminders, re-plans, settlements, challans, labour bills, payment matches, alerts. Each card: title, the draft text or document preview, why Otto AI suggested it, which model, and **Approve**, **Edit**, **Reject**. Nothing is sent until approved. Then money waiting for the karigar's OK, and complaints with their 90-day clock; a complaint that came as a voice note plays in the answer sheet (play and pause, a gold bar, the time), with what Otto heard under it.
+Otto AI drafts, newest first: reminders, re-plans, settlements, challans, labour bills, payment matches, alerts. Each card: title, the draft text or document preview, why Otto AI suggested it, which model, and **Approve**, **Edit**, **Reject**. Nothing is sent until approved. Then payments against a settlement he has not confirmed (still owed until he does), money waiting for the karigar's OK, items that resolved on their own (folded, each with its reason), and complaints with their 90-day clock; a complaint that came as a voice note plays in the answer sheet (play and pause, a gold bar, the time), with what Otto heard under it.
 
 ### 7. Settings
-Language, workshop details, scale profile (2 or 3 decimals, capacity), sign out.
+Language, workshop details, scale profile (2 or 3 decimals, capacity), today's rate (read only, labelled from the purity it was saved for: 24K for 999, 22K for 916), sign out.
 
 ## Offline
 

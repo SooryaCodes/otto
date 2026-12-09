@@ -35,8 +35,12 @@ import type {
   MoneyLine,
   NewMoneyEntry,
   NumberChange,
+  NewPayment,
+  OwnerSettlement,
   SettlementLine,
+  SettlementPayment,
   SettlementPreview,
+  Terms,
 } from "./types";
 import type {
   AccountPrivacy,
@@ -64,6 +68,8 @@ export interface OttoApi {
   // Parties
   listParties(type?: PartyType): Promise<Party[]>;
   getParty(id: string): Promise<PartyDetail>;
+  /** PATCH /parties/:id with terms only: the fields sent change, and he is told on WhatsApp. */
+  updatePartyTerms(id: string, terms: Partial<Terms>): Promise<Party>;
 
   // Lots
   listLots(query?: { status?: "open" | "closed"; karigarId?: string }): Promise<Lot[]>;
@@ -104,6 +110,7 @@ export interface OttoApi {
   getBoard(): Promise<Board>;
 
   // Otto AI
+  /** Without a status: everything but resolved items. "resolved": those, each with resolvedWhy. */
   listAgentActions(status?: AgentAction["status"]): Promise<AgentAction[]>;
   approveAgentAction(id: string, body?: { editedText?: string }): Promise<AgentAction>;
   rejectAgentAction(id: string, body?: { reason?: string }): Promise<AgentAction>;
@@ -123,6 +130,11 @@ export interface OttoApi {
   listMoney(query?: { partyId?: string; status?: MoneyEntry["status"] }): Promise<MoneyEntry[]>;
   settlementPreview(partyId: string): Promise<SettlementPreview>;
   benchMoney(workshopId: string): Promise<BenchMoney[]>;
+  // Settlements and payments against the ones he approved
+  listSettlements(partyId?: string): Promise<OwnerSettlement[]>;
+  getSettlement(id: string): Promise<OwnerSettlement>;
+  /** It waits for his OK; the settlement counts it as paid once he confirms. */
+  recordPayment(settlementId: string, body: NewPayment): Promise<MoneyEntry>;
 
   // WhatsApp number changes, signed by both sides
   proposeNumber(partyId: string, whatsapp: string): Promise<{ plan: "same" | "first" | "confirm"; change: NumberChange | null }>;
@@ -245,6 +257,7 @@ export function createHttpApi(options: { token?: string | null; baseUrl?: string
 
     listParties: (type) => call("GET", "/parties", undefined, { type }),
     getParty: (id) => call("GET", `/parties/${enc(id)}`),
+    updatePartyTerms: (id, terms) => call("PATCH", `/parties/${enc(id)}`, { terms }),
 
     listLots: (query) => call("GET", "/lots", undefined, query),
     getLot: (id) => call("GET", `/lots/${enc(id)}`),
@@ -312,6 +325,9 @@ export function createHttpApi(options: { token?: string | null; baseUrl?: string
     listMoney: (query) => call("GET", "/money", undefined, query),
     settlementPreview: (partyId) => call("GET", "/settlements/preview", undefined, { partyId }),
     benchMoney: (workshopId) => call("GET", `/bench/${enc(workshopId)}/money`),
+    listSettlements: (partyId) => call("GET", "/settlements", undefined, { partyId }),
+    getSettlement: (id) => call("GET", `/settlements/${enc(id)}`),
+    recordPayment: (settlementId, body) => call("POST", `/settlements/${enc(settlementId)}/payments`, body),
 
     proposeNumber: (partyId, whatsapp) => call("POST", `/parties/${enc(partyId)}/number-change`, { whatsapp }),
     forceNumber: (partyId, reason) => call("POST", `/parties/${enc(partyId)}/number-change/force`, { reason }),
@@ -331,6 +347,7 @@ interface ApiSettlement {
   labourPaise?: number;
   karigarNote: string | null;
   createdAt: string;
+  payment?: SettlementPayment | null;
 }
 
 const moneyLine = (l: MoneyLine): SettlementLine => ({ label: l.label, amountPaise: -l.amountPaise, amountText: l.amountText, moneyKind: l.kind, date: l.date });
@@ -356,6 +373,7 @@ export function toWebSettlement(raw: unknown): Settlement | null {
     status: s.status === "sent" ? "pending" : s.status,
     note: s.karigarNote ?? undefined,
     notCounted: [...(s.money?.waiting ?? []), ...(s.money?.disputed ?? [])].map(moneyLine),
+    payment: s.payment ?? null,
   };
 }
 

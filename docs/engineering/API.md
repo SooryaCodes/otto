@@ -42,11 +42,12 @@ The day's rate and the PIN code for papers are at `/workshop/papers` (see Papers
 | GET | /parties/:id | | Party with `openLots` and `numberChange` (the one waiting, or null) |
 | PATCH | /parties/:id | partial, including `under18`, `guardian` (or null) and `voiceReceipts` | Party. Only the fields sent change. Every change is a `party.updated` event (before and after), and the person is told in their language. A new guardian or a new guardian number is asked again. `whatsapp` only proposes a new number: the response keeps the old one and adds `numberChange` (see Number changes). |
 
-`Party = { id, name, type, language: 'ml'|'bn'|'hi'|'ta'|'en', whatsapp, hasBenchPin, voiceReceipts, terms: { wastageBp, labourPaisePerGram, paymentDays, whoHallmarks: 'shop'|'maker', scaleGapMg, purityPpt, wastageIsWage, touchToleranceBp: 40, creditTouchBp: null | 9200, wastageByTypeBp: null | { plain?, stone_set?, kundan?, enamel? } }, balance: { heldFine: "0.485", issuedFine, returnedFine, lostFine }, silver: null | { heldFine, issuedFine, returnedFine, lostFine }, under18, guardian: null | { name, whatsapp, status: 'pending'|'confirmed'|'refused', decidedAt, optIn: 'in'|'out'|'none' }, whatsappOptIn: { status: 'in'|'out'|'none', at, channel, version }, notice: { version, at, current }, windowOpenUntil }`
+`Party = { id, name, type, language: 'ml'|'bn'|'hi'|'ta'|'en', whatsapp, hasBenchPin, voiceReceipts, terms: { wastageBp, labourPaisePerGram, silverLabourPaisePerGram: null | 1500, paymentDays, whoHallmarks: 'shop'|'maker', scaleGapMg, purityPpt, wastageIsWage, touchToleranceBp: 40, creditTouchBp: null | 9200, wastageByTypeBp: null | { plain?, stone_set?, kundan?, enamel? } }, balance: { heldFine: "0.485", issuedFine, returnedFine, lostFine }, silver: null | { heldFine, issuedFine, returnedFine, lostFine }, under18, guardian: null | { name, whatsapp, status: 'pending'|'confirmed'|'refused', decidedAt, optIn: 'in'|'out'|'none' }, whatsappOptIn: { status: 'in'|'out'|'none', at, channel, version }, notice: { version, at, current }, windowOpenUntil }`
 
 - `touchToleranceBp`: how far a returned piece's touch may test below the touch given before it is flagged (40 is 0.40).
 - `creditTouchBp`: touch-based settlement. Returned pieces are credited at this touch; null credits them at their tested touch.
 - `wastageByTypeBp`: wastage for a kind of work when it differs from `wastageBp`.
+- `silverLabourPaisePerGram`: labour per gram of silver. `labourPaisePerGram` is gold's. Null (the default) means none is agreed: silver lots then carry no labour, and settlements say so (`silverLabourMissing`); silver is never paid at the gold rate. A silver lot keeps the silver rate it was issued with. A change (`PATCH` with `terms.silverLabourPaisePerGram`) is told to him on WhatsApp in his language ("silver labour not set → ₹15.00/g").
 - `whatsappOptIn.status` is `none` when the opt-in was given for a different number than the one on file.
 - `windowOpenUntil`: when the 24-hour WhatsApp window his last message opened closes; null when it is shut. The window belongs to the number on file: a confirmed number change closes it.
 - `balance.heldFine` is what he holds now: open lots only. `lostFine` is what closed lots lost in making, fixed at close and judged against terms; nobody holds it. `heldFine = issuedFine - returnedFine - lostFine`.
@@ -66,7 +67,7 @@ A change is confirmed only by a tap `ok:<changeId>` from the old number or his P
 
 ## Away dates
 
-A karigar's days away (a home trip). Only confirmed days count in the Planner. There is no reason field on purpose: the workshop sees "away" and the dates, never why; a body with any other field gets 400.
+A karigar's days away (a home trip). Only confirmed days count in the Planner. There is no reason field on purpose: the workshop sees "away" and the dates, never why. A body with a reason, or any field other than `from` and `to`, gets 400 `AWAY_REASON_NOT_KEPT` with `details.fields` and a plain message that the reason is never stored; nothing is saved.
 
 | Method | Path | Who | Body | Returns |
 |---|---|---|---|---|
@@ -81,7 +82,7 @@ A karigar's days away (a home trip). Only confirmed days count in the Planner. T
 
 `AwayPeriod = { id, partyId, from, to, days, status: 'proposed'|'confirmed'|'cancelled', setBy: 'karigar'|'owner', createdAt, confirmedAt }`
 
-Errors: 400 `BAD_AWAY_DATES` with `details.problem` (`bad_date`, `ends_before_start`, `too_long` over 120 days, `in_the_past`), 409 `AWAY_OVERLAPS` with `details.awayId`, 400 `NOT_A_WORKER` for a shop. Away days are counted from the lot's issue day.
+Errors: 400 `BAD_AWAY_DATES` with `details.problem` (`bad_date`, `ends_before_start`, `too_long` over 120 days, `in_the_past`), 409 `AWAY_OVERLAPS` with `details.awayId`, 400 `AWAY_REASON_NOT_KEPT` with `details.fields`, 400 `NOT_A_WORKER` for a shop. Away days are counted from the lot's issue day.
 
 ## Orders and lots
 
@@ -130,14 +131,15 @@ Errors: 400 `BAD_AWAY_DATES` with `details.problem` (`bad_date`, `ends_before_st
 | Method | Path | Who | Body | Returns |
 |---|---|---|---|---|
 | GET | /confirm/:token | karigar (link) | | A weighing: `{ subject: 'weighing', party: { id, name, language }, weighing: { id, direction, kind, weight, status, photoUrl, createdAt, touch, stones, gross, net, fine }, lot: { id, ref, item, purity, dueDate, metal, itemType }, accountUrl, gate, noticeVersion }`. Money: `{ subject: 'money', party, money: { id, kind, amountPaise, amountText, date, note, status, createdAt }, workshop: { name }, accountUrl, gate, noticeVersion }`. |
-| POST | /confirm/:token | karigar (link) | `{ decision: 'ok'\|'problem', note? }` | `{ id, status }`, for a weighing or money |
+| POST | /confirm/:token | karigar (link) | `{ decision: 'ok'\|'problem', note? }` | `{ id, status }`, for a weighing or money (a payment too) |
 | POST | /confirm/:token/notice | karigar (link) | `{ version, sha256, lang }` | `{ version, at }`: he read the privacy notice on the confirm page |
 | GET | /bench/:workshopId/waiting | bench tablet | | `[{ weighingId, party: { id, name, hasPin }, direction, kind, weight, lot: { ref, item }, noticeNeeded, guardianPending }]` |
-| GET | /bench/:workshopId/money | bench tablet | | `[{ moneyId, party: { id, name, hasPin }, kind, amountPaise, amountText, date }]` |
+| GET | /bench/:workshopId/money | bench tablet | | `[{ moneyId, party: { id, name, hasPin }, kind, amountPaise, amountText, date, mode }]`; payments against a settlement too (`kind: 'payment'`, `mode`) |
 | POST | /bench/confirm | worker at bench tablet | `{ partyId, pin, decision?` and exactly one of `weighingId, moneyId, numberChangeId }` | `{ id, status }`. 401 `BAD_PIN`, 400 `WRONG_PERSON`. |
 | POST | /bench/notice | worker at bench tablet | `{ partyId, pin, version, sha256, lang }` | `{ version, at }`: he read the notice at the tablet after his PIN |
 | GET, POST | /webhooks/whatsapp | Meta | verification; button taps, typed and voice replies | 200 |
 
+- A money link for a payment adds `mode`, `reference`, `tdsPaise`, `tdsText` and `settlementId` to `money`, so the page reads it as a payment against his settlement.
 - `gate = { notice: 'ok'|'needed', guardian: 'not_needed'|'pending'|'confirmed'|'refused', ok }`. Until `ok`, a confirmation is refused with 403 `NOTICE_NEEDED`, `GUARDIAN_PENDING` or `GUARDIAN_REFUSED`, by link, at the bench and on WhatsApp (where the reason is sent back instead).
 - Quick-reply payloads: `ok:<id>` and `problem:<id>`, where the id says what is signed (`wgh_` a weighing, `mny_` a money entry, `num_` a number change); `notice:read:<partyId>`, `optin:yes:<partyId>`, `optin:no:<partyId>`, `guardian:ok:<partyId>`, `guardian:no:<partyId>`.
 - A typed OK or Problem counts only when exactly one thing (a weighing or money) waits for that person. "complaint" in any of the five languages becomes a complaint; STOP opts out of WhatsApp messages. Voice notes are stored with their SHA-256 on the message row and in the `voice.received` event, then read back for a tap.
@@ -147,10 +149,10 @@ Errors: 400 `BAD_AWAY_DATES` with `details.problem` (`bad_date`, `ends_before_st
 | Method | Path | Who | Body / query | Returns |
 |---|---|---|---|---|
 | POST | /money | owner | `{ partyId, kind: 'advance'\|'part_payment', amountPaise, date?, note?, clientId? }` | MoneyEntry (pending) plus `replayed`; the same `clientId` returns the first entry. He gets OK and Problem (`ok:<moneyId>`, `problem:<moneyId>`) and a signed `/c` link. |
-| GET | /money | owner | `?partyId=&status=pending\|locked\|disputed` | MoneyEntry[], newest first |
+| GET | /money | owner | `?partyId=&status=pending\|locked\|disputed&kind=advance\|part_payment\|payment` | MoneyEntry[], newest first |
 | GET | /money/:id | owner | | MoneyEntry |
 
-`MoneyEntry = { id, partyId, party: { id, name }, kind, amountPaise, amountText: "₹2,000.00", date, note, status: 'pending'|'locked'|'disputed', disputeNote, confirmations: [{ side, via, decision, at }], createdAt, lockedAt }`
+`MoneyEntry = { id, partyId, party: { id, name }, kind: 'advance'|'part_payment'|'payment', amountPaise, amountText: "₹2,000.00", date, note, status: 'pending'|'locked'|'disputed', disputeNote, confirmations: [{ side, via, decision, at }], createdAt, lockedAt, settlementId, mode, reference, tdsPaise, tdsText }`. The last five are set on a payment against a settlement (see Settlements) and null otherwise.
 
 - OK locks it and sends a receipt. Problem disputes it and drafts an alert for the owner. A disputed entry is never taken off; the owner records a corrected one.
 - 400 `MONEY_INVALID` with `details.findings` (`AMOUNT_NOT_WHOLE_PAISE`, `AMOUNT_NOT_POSITIVE`, `AMOUNT_TOO_LARGE` over ₹10,00,000, `UNKNOWN_KIND`, `BAD_DATE`, `DATE_IN_FUTURE`). 400 `NOT_A_WORKER` for a shop.
@@ -159,22 +161,28 @@ Errors: 400 `BAD_AWAY_DATES` with `details.problem` (`bad_date`, `ends_before_st
 
 | Method | Path | Who | Body / query | Returns |
 |---|---|---|---|---|
-| GET | /settlements | owner | | Settlement[] |
+| GET | /settlements | owner | `?partyId=` | Settlement[], newest first |
+| GET | /settlements/:id | owner | | Settlement |
+| POST | /settlements/:id/payments | owner | `{ amountPaise, mode: 'cash'\|'bank_transfer'\|'upi', date?, reference?, tdsPaise?, note?, clientId? }` | MoneyEntry (`kind: 'payment'`, pending) plus `replayed`. Only against an approved settlement: 409 `SETTLEMENT_NOT_APPROVED`. 400 `PAYMENT_MORE_THAN_LEFT` when the amount with its TDS is more than is left counting payments that wait for his OK, 409 `NOTHING_LEFT`, 400 `PAYMENT_INVALID` with `details.findings` (as money, plus `UNKNOWN_MODE`, `TDS_NOT_WHOLE_PAISE`, `TDS_NEGATIVE`, `REFERENCE_TOO_LONG`); `details` also carries `leftPaise`, `waitingPaise` and `openPaise`. |
 | GET | /settlements/preview | owner | `?partyId=` | the settlement as it would be drafted now, with `id: null`, `status: 'preview'` and `party: { id, name }`. Saves nothing. |
 | POST | /account/settlements/:id | karigar (`?t=`) | `{ decision: 'approve'\|'question', note? }` | Settlement (only when sent to him; 400 `NOT_SENT`); refused like a confirmation until his gate is ok |
 
-`Settlement = { id, partyId, status: 'draft'|'sent'|'approved'|'questioned', labour: "₹17,542.00", saved, over, byMetal: { gold?: { saved, over, fineShort }, silver?: { saved, over, fineShort } }, wastageIsWage, lines: [{ ref, item, metal, issued, piece, scrap, loss, allowed, saved, labour, issuedFine, returnedFine, fineShort }], money: { lines: MoneyLine[], deductedPaise, deducted, waiting: MoneyLine[], disputed: MoneyLine[] }, labourPaise, netPaise, net, karigarNote, createdAt, sentAt, decidedAt }`
+`Settlement = { id, partyId, status: 'draft'|'sent'|'approved'|'questioned', labour: "₹17,542.00", saved, over, byMetal: { gold?: { saved, over, fineShort }, silver?: { saved, over, fineShort } }, wastageIsWage, lines: [{ ref, item, metal, issued, piece, scrap, loss, allowed, saved, labour, rate: "₹350.00/g" | null, labourMissing, issuedFine, returnedFine, fineShort }], silverLabourMissing, money: { lines: MoneyLine[], deductedPaise, deducted, waiting: MoneyLine[], disputed: MoneyLine[] }, labourPaise, netPaise, net, payment: null | SettlementPayment, karigarNote, createdAt, sentAt, decidedAt }`
+
+`SettlementPayment = { paidPaise, paid, tdsPaise, waitingPaise, waiting, leftPaise, left, openPaise, payments: MoneyEntry[] }`, set once he approved the settlement.
 
 `MoneyLine = { id, kind, date, amountPaise, amountText: "-₹5,000.00", label }`
 
 - `saved` and `over` are gold only; silver is in `byMetal`. Labour and wastage are on net gold. Each lot is settled on the terms it was issued with.
-- Only locked money entries not yet in a standing settlement are taken off. `waiting` and `disputed` are listed so both sides see them, never taken off. A questioned settlement frees its entries.
+- Only locked money entries not yet in a standing settlement are taken off. `waiting` and `disputed` are listed so both sides see them, never taken off. A questioned settlement frees its entries. Payments against a settlement are never taken off another one.
+- A silver lot is paid at the silver rate it was issued with, else the person's silver rate. With neither, its line has `rate: null`, `labourMissing: true` and no labour, and `silverLabourMissing` is true; Otto AI's settlement draft says so. Rejecting a settlement draft drops the draft settlement, so its lots are drafted again at the next run on the terms of the day.
+- Payments: once he approves a settlement, the owner records what he paid against it: cash, a bank transfer or UPI, in parts or whole, with a bank or UPI reference. `tdsPaise` is TDS the owner took off that payment and pays for him, kept as written (Otto never works it out); it counts as paid. Each payment is a money entry he confirms like any other (WhatsApp OK and Problem as `ok:<moneyId>`, the `/c` link, the bench PIN; a voice reply is read back and only a tap locks). Only a confirmed payment counts as paid; one he said Problem to never does, and the owner gets an alert. After his OK he gets a receipt with paid so far and what is left. Events: `money.recorded`, `money.locked`, `money.disputed` with `kind: 'payment'` and `settlementId`.
 
 ## Karigar's own account
 
 | Method | Path | Query | Returns |
 |---|---|---|---|
-| GET | /account | `?t=<token>` | `{ party, balance, silver, lots: Lot[], entries: [{ id, lot: { id, ref, item, purity, metal, itemType }, direction, kind, weight, status, photoUrl, confirmations, createdAt, touch, stones, gross, net, fine, confirmUrl }], settlements: Settlement[], money: MoneyEntry[] }`. `confirmUrl` is a signed confirm link (7 days) on an entry still `pending`, null otherwise, so his account can open each weight that waits for his OK |
+| GET | /account | `?t=<token>` | `{ party, balance, silver, lots: Lot[], entries: [{ id, lot: { id, ref, item, purity, metal, itemType }, direction, kind, weight, status, photoUrl, confirmations, createdAt, touch, stones, gross, net, fine, confirmUrl }], settlements: Settlement[], money: (MoneyEntry & { confirmUrl })[] }`. `confirmUrl` is a signed confirm link (7 days) on an entry or money (a payment too) still `pending`, null otherwise, so his account can open each thing that waits for his OK. An approved settlement carries `payment` (paid and left). |
 
 His away days, voice receipts, privacy choices and complaints are in Away dates and Trust and privacy.
 
@@ -213,7 +221,7 @@ What a person was shown and what they agreed to. Every acknowledgement stores th
 |---|---|---|
 | GET | /board | `{ totals: { heldFine, heldFineSilver, openLots, atRisk, owedPaise, needsYou }, karigars: [{ party, heldFine, heldFineSilver, openLots, nextDue, risk, owedPaise, lossVerdict }], lots: Lot[], alerts: [{ kind: 'late'\|'away', lotId, text }] }` |
 
-`heldFine` and `lossVerdict` are gold only; `heldFine` is open lots only, so it matches "entrusted for job work" in `/papers/holdings`. `owedPaise` is labour on confirmed returns not in a settlement yet, less the money he signed for, plus settlements drafted or sent and not yet decided by him, never below zero. Once he approves a settlement it no longer counts; Otto does not record the payment itself yet. `heldFineSilver` is null when there are no silver lots. An `away` alert says how many days a lot will run past its due date and the dates the karigar is away.
+`heldFine` and `lossVerdict` are gold only; `heldFine` is open lots only, so it matches "entrusted for job work" in `/papers/holdings`. `owedPaise` is labour on confirmed returns not in a settlement yet, less the money he signed for, plus settlements drafted or sent and not yet decided by him (that part never below zero), plus what is left to pay on settlements he approved: a payment counts once he confirms it. `needsYou` counts open items only: resolved ones are not counted. `heldFineSilver` is null when there are no silver lots. An `away` alert says how many days a lot will run past its due date and the dates the karigar is away.
 
 ## Disputes and assay
 
@@ -265,7 +273,7 @@ Everything here is drafted by code for a CA to check (`needsCaCheck: true`); not
 
 | Method | Path | Who | Body / query | Returns |
 |---|---|---|---|---|
-| GET | /workshop/papers | owner | | `{ pinCode, stateCode, rates: { gold, silver, date, isToday }, eway: { applies, thresholdPaise, thresholdText } }`; `gold` and `silver` are `{ paisePerGram, purityPpt, text } \| null` |
+| GET | /workshop/papers | owner | | `{ pinCode, stateCode, rates: { gold, silver, date, isToday }, eway: { applies, thresholdPaise, thresholdText } }`; `gold` and `silver` are `{ paisePerGram, purityPpt, label, text } \| null`. `label` is the purity the rate was saved for ("24K 999", "22K 916", "Silver 925"); the apps label the rate from it, never a fixed 22K. |
 | PATCH | /workshop/papers | owner only | `{ pinCode?, gold?: { paisePerGram \| null, purityPpt? }, silver?, date? }` | the same. Only the fields sent change; a rate change without a date is for today. A `workshop.paper_settings_updated` event (before and after). |
 | POST | /papers/eway/check | owner | `{ purpose: 'issue'\|'hallmarking'\|'delivery', lotIds?, items?: [{ lotId?, metal?, purityPpt?, weight }], documentNumber?, documentDate?, deliveryPin?, recipientGstin? }` | 200 `{ purpose, level: 'below'\|'near'\|'required'\|'no_rate'\|'not_kerala', warn, message, weight, goodsPaise, labourPaise, taxPaise, totalPaise, totalText, thresholdPaise, missingRates, isSale, recipient, rates, items, partA: { fields, reason, partBRequired: false, notes }, needsCaCheck: true }`. 400 `NOTHING_TO_CHECK`. |
 | POST | /papers/eway/sheet | owner | the same body | the Part A data as an A4 PDF |
@@ -275,7 +283,7 @@ Everything here is drafted by code for a CA to check (`needsCaCheck: true`); not
 | GET | /papers/tally | owner | `?from=&to=` | labour and sale bills as Tally Prime import XML; header `X-Otto-Vouchers` |
 
 - E-way: Kerala only (state 32, or no state set). The limit is ₹10 lakh including 3% GST; `near` from 90%, `warn` only at `required`. Tax is counted in for job work and hallmarking trips to be safe; stones are not valued. A delivery to a shop that has the maker hallmark is a sale, so labour travels on the same bill.
-- Sale bill: HSN 7113 at 3%, each HUID, purity in carat and fineness, hallmarking charges, and the BIS purity line (wording from the BIS jeweller FAQ, question 19; clause 7.3 prescribes no fixed sentence).
+- Sale bill: HSN 7113 at 3%, each HUID, purity in carat and fineness, hallmarking charges, and the BIS purity line (wording from the BIS jeweller FAQ, question 19; clause 7.3 prescribes no fixed sentence). Silver pieces take `silverLabourPaisePerGram`, else the shop's silver rate, else no making charge; never the gold rate. The e-way value of a sale counts silver labour the same way.
 - Samples of every paper: `papers/compliance/`.
 
 ## Evidence
@@ -305,18 +313,34 @@ The meter assumes one business number per workshop (the free service allowance i
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| GET | /agent/actions | `?status=pending` | AgentAction[] |
+| GET | /agent/actions | `?status=pending\|approved\|rejected\|sent\|resolved` | AgentAction[], newest first. Without a status, everything but resolved items. |
 | POST | /agent/actions/:id/approve | `{ editedText? }` | AgentAction (and the resulting send or document) |
 | POST | /agent/actions/:id/reject | `{ reason? }` | AgentAction |
 | POST | /agent/run | | starts a run now |
 
-`AgentAction = { id, kind: 'reminder'|'replan'|'settlement'|'challan'|'labour_bill'|'sale_bill'|'payment_match'|'alert', lotId, partyId, title, body, reason, data, status: 'pending'|'approved'|'rejected'|'sent', source: 'lyzr'|'rule'|'simulated', model: string|null, confidence: 0-100|null, createdAt, decidedAt, decidedBy }`
+`AgentAction = { id, kind: 'reminder'|'replan'|'settlement'|'challan'|'labour_bill'|'sale_bill'|'payment_match'|'alert', lotId, partyId, title, body, reason, data, status: 'pending'|'approved'|'rejected'|'sent'|'resolved', source: 'lyzr'|'rule'|'simulated', model: string|null, confidence: 0-100|null, createdAt, decidedAt, decidedBy, resolvedWhy }`
+
+**Resolved.** An item is resolved, not left for the owner to reject, when what it was about is decided somewhere else. In the same transaction as the decision it gets `status: 'resolved'`, `decidedBy: 'otto'` and `resolvedWhy`, and an `agent.resolved` event (`{ actionId, kind, title, why, subject }`). The rules are `resolution` in `packages/domain/src/needs-you.ts`:
+
+| Item | Resolved when | `resolvedWhy` |
+|---|---|---|
+| A message the send policy did not send, given to the owner with the link (`data.purpose` confirm_weighing or reminder), and the reminder ladder's 24-hour alert | he says OK to the weight, or a problem is raised on it (any channel) | "Confirmed by both sides. The weight is locked." / "A problem was raised. A dispute is open." |
+| The same for money or a payment (`confirm_money`) | he says OK or Problem to it | "He confirmed he got the money. It is locked." / "He said Problem to this money." |
+| The same for away dates (`away_proposed`) | he confirms them, or they are taken off | "He confirmed the away dates." / "The away dates were taken off." |
+| The same for a number change (`number_change_ask`) | he confirms or refuses it, the owner forces it, or a newer number replaces it | as the outcome |
+| The same for a settlement (`settlement_ready`) | he approves or questions it | "He approved the settlement." / "He questioned the settlement." |
+| A guardian's consent request (`guardian_consent`, to the guardian) | the guardian agrees or refuses | "The guardian agreed." / "The guardian said no." |
+| A touch alert (`touch:<weighingId>`) | the return locks, or the dispute about it closes | "The dispute is closed." |
+| A complaint's alert | the complaint is answered | "The complaint was answered." |
+| A re-plan or reminder draft for a lot | the lot closes | "The lot is closed." |
+
+An alert about money he disputed stays: the owner still has to record the right amount. New withheld alerts carry `data.subject` (the money, away, number change or settlement id); older ones are read from their key.
 
 Re-plans drafted because of away days carry `data.away`, `projected` and `shortByDays`.
 
 ## Tools for Lyzr (x-api-key)
 
-`GET /tools/open-lots`, `GET /tools/lots/:id/history`, `POST /tools/drafts/message`, `POST /tools/drafts/replan`, `POST /tools/drafts/labour-bill` (the challan and labour bill), `POST /tools/alerts`. Every `drafts/*` and `alerts` call creates a pending AgentAction; nothing is sent. The tools as OpenAPI: `GET /tools/openapi.json`.
+`GET /tools/open-lots`, `GET /tools/lots/:id/history`, `POST /tools/drafts/message`, `POST /tools/drafts/replan`, `POST /tools/drafts/labour-bill` (the challan and labour bill; a silver lot is billed at the shop's silver rate, 400 `NO_SILVER_RATE` without one), `POST /tools/alerts`. Every `drafts/*` and `alerts` call creates a pending AgentAction; nothing is sent. The tools as OpenAPI: `GET /tools/openapi.json`.
 
 ## Papers, payments, records
 
@@ -337,10 +361,10 @@ Every change is an event in the workshop's hash chain. Types:
 
 - People and trust: `party.added`, `party.updated`, `party.number_change_proposed`, `party.number_changed`, `party.number_change_refused`, `party.number_change_cancelled`, `notice.read`, `whatsapp.opted_in`, `whatsapp.opted_out`, `guardian.requested`, `guardian.confirmed`, `guardian.refused`, `grievance.raised`, `grievance.answered`, `consent.granted`, `consent.revoked`, `voice.received`.
 - Lots and weighings: `order.created`, `lot.opened`, `lot.replanned`, `lot.closed`, `weighing.captured`, `weighing.locked`, `weighing.disputed`, `dispute.advanced`, `dispute.assayed`, `dispute.closed`.
-- Money: `money.recorded`, `money.locked`, `money.disputed`, `settlement.sent`, `settlement.approved`, `settlement.questioned`.
+- Money: `money.recorded`, `money.locked`, `money.disputed` (a payment against a settlement has `kind: 'payment'`, `settlementId`, `mode`, `reference`, `tdsPaise`), `settlement.sent`, `settlement.approved`, `settlement.questioned`.
 - Planner: `away.set`, `away.proposed`, `away.confirmed`, `away.cancelled`, `hallmark.sent` (with `weight`, `metal`, `purityPpt`, `challanNumber` and `ewayLevel` when sent with a weight), `hallmark.received` (with `back` and `kept`).
 - Papers: `workshop.updated`, `workshop.paper_settings_updated`, `document.created`, `huid.added`, `huid.status_changed`.
-- Otto AI: `agent.drafted`, `agent.approved`, `agent.rejected`.
+- Otto AI: `agent.drafted`, `agent.approved`, `agent.rejected` (with `settlementDropped` when a settlement draft is dropped), `agent.resolved`.
 
 ## Environment
 

@@ -4,6 +4,11 @@ import android.util.Log
 import com.zevoralabs.otto.camera.PhotoHash
 import com.zevoralabs.otto.data.api.ApiException
 import com.zevoralabs.otto.data.api.OttoApi
+import com.zevoralabs.otto.data.model.PaymentMode
+import com.zevoralabs.otto.data.model.NewPayment
+import com.zevoralabs.otto.data.model.SettlementPayment
+import com.zevoralabs.otto.data.model.Settlement
+import com.zevoralabs.otto.data.model.ActionStatus
 import com.zevoralabs.otto.data.model.AgentAction
 import com.zevoralabs.otto.data.model.Balance
 import com.zevoralabs.otto.data.model.Board
@@ -440,8 +445,9 @@ class FakeOttoApi(
 
     // Otto AI
 
+    /** As the API: resolved items (decided elsewhere) only when asked for. */
     override suspend fun agentActions(status: String?): List<AgentAction> = io {
-        actions.filter { status == null || it.status == status }.sortedByDescending { it.createdAt }
+        actions.filter { if (status == null) it.status != ActionStatus.RESOLVED else it.status == status }.sortedByDescending { it.createdAt }
     }
 
     override suspend fun approveAction(id: String, editedText: String?): AgentAction = io {
@@ -493,7 +499,9 @@ class FakeOttoApi(
     override suspend fun updateParty(id: String, patch: PartyPatch): Party = io {
         val index = parties.indexOfFirst { it.id == id }
         if (index < 0) throw ApiException(404, "NOT_FOUND", "Person not found")
-        parties[index].copy(voiceReceipts = patch.voiceReceipts ?: parties[index].voiceReceipts).also { parties[index] = it }
+        val p = parties[index]
+        val terms = patch.terms?.silverLabourPaisePerGram?.let { rate -> p.terms?.copy(silverLabourPaisePerGram = rate) } ?: p.terms
+        p.copy(voiceReceipts = patch.voiceReceipts ?: p.voiceReceipts, terms = terms).also { parties[index] = it }
     }
 
     override suspend fun awayFor(partyId: String): List<AwayPeriod> = io {
@@ -591,6 +599,8 @@ class FakeOttoApi(
 
     private val money = mutableListOf<MoneyEntry>()
     private val moneyCreatedAt = mutableMapOf<String, Long>()
+    /** Settlements as the owner sees them; declared before the seed below fills it. */
+    private val settlements = mutableListOf<Settlement>()
 
     init {
         seedMoney()
@@ -618,18 +628,26 @@ class FakeOttoApi(
         money.filter { (partyId == null || it.partyId == partyId) && (status == null || it.status == status) }.sortedByDescending { it.date }
     }
 
-    /** Labour on returned pieces of closed lots at his rate, less every entry he signed for, line by line. */
+    /**
+     * Labour on returned pieces of closed lots at his rate (silver at his silver rate, none when it is not
+     * set), less every entry he signed for, line by line. Payments against a settlement are never taken off.
+     */
     override suspend fun settlementPreview(partyId: String): SettlementPreview = io {
         settleMoney()
         val party = parties.firstOrNull { it.id == partyId } ?: throw ApiException(404, "NOT_FOUND", "Party not found")
-        val rate = party.terms?.labourPaisePerGram ?: 0L
+        val gold = party.terms?.labourPaisePerGram ?: 0L
+        val silver = party.terms?.silverLabourPaisePerGram
+        val paid = mutableMapOf<String, Long>()
         val lines = lots.values.filter { it.karigar.id == partyId && it.status == "closed" }.map { lot ->
             val piece = lot.loss?.piece ?: "0.000"
-            SettlementLotLine(lot.ref, lot.item, piece, rupeesText(labourPaise(piece, rate)))
+            val rate = if (lot.metal == "silver") silver else gold
+            val labour = rate?.let { labourPaise(piece, it) } ?: 0L
+            paid[lot.ref] = labour
+            SettlementLotLine(lot.ref, lot.item, piece, rupeesText(labour), lot.metal, rate?.let { "${rupeesText(it)}/g" }, labourMissing = rate == null)
         }
-        val labour = lines.sumOf { labourPaise(it.piece, rate) }
+        val labour = paid.values.sum()
         fun line(e: MoneyEntry) = MoneyLine(e.id, e.kind, e.date, e.amountPaise, rupeesText(-e.amountPaise))
-        val mine = money.filter { it.partyId == partyId }.sortedBy { it.date }
+        val mine = money.filter { it.partyId == partyId && it.kind != MoneyKind.PAYMENT }.sortedBy { it.date }
         val taken = mine.filter { it.status == MoneyStatus.LOCKED }
         val deducted = taken.sumOf { it.amountPaise }
         SettlementPreview(
@@ -640,7 +658,56 @@ class FakeOttoApi(
                 disputed = mine.filter { it.status == MoneyStatus.DISPUTED }.map(::line),
             ),
             netPaise = labour - deducted, net = rupeesText(labour - deducted),
+            silverLabourMissing = lines.any { it.labourMissing },
         )
+    }
+
+    // Settlements and payments against the ones he approved
+
+    private fun withPayment(s: Settlement): Settlement {
+        if (s.status != Settlement.APPROVED) return s.copy(payment = null)
+        val payments = money.filter { it.settlementId == s.id }.sortedBy { it.date }
+        fun sum(status: String) = payments.filter { it.status == status }.sumOf { it.amountPaise + (it.tdsPaise ?: 0L) }
+        val paid = sum(MoneyStatus.LOCKED)
+        val waiting = sum(MoneyStatus.PENDING)
+        val due = maxOf(0L, s.netPaise)
+        val left = maxOf(0L, due - paid)
+        return s.copy(
+            payment = SettlementPayment(
+                paidPaise = paid, paid = rupeesText(paid), tdsPaise = payments.filter { it.status == MoneyStatus.LOCKED }.sumOf { it.tdsPaise ?: 0L },
+                waitingPaise = waiting, waiting = rupeesText(waiting), leftPaise = left, left = rupeesText(left),
+                openPaise = maxOf(0L, left - waiting), payments = payments,
+            ),
+        )
+    }
+
+    override suspend fun settlements(partyId: String): List<Settlement> = io {
+        settleMoney()
+        settlements.filter { it.partyId == partyId }.sortedByDescending { it.createdAt }.map(::withPayment)
+    }
+
+    /** As the API: only against a settlement he approved, never more than is left counting waiting ones; waits for his OK. */
+    override suspend fun recordPayment(settlementId: String, payment: NewPayment): MoneyEntry = io {
+        payment.clientId?.let { cid -> money.firstOrNull { it.id == "m-$cid" }?.let { return@io it.copy(replayed = true) } }
+        val s = settlements.firstOrNull { it.id == settlementId }?.let(::withPayment) ?: throw ApiException(404, "NOT_FOUND", "Settlement not found")
+        val open = s.payment?.openPaise ?: throw ApiException(409, "SETTLEMENT_NOT_APPROVED", "A payment is recorded against a settlement he approved.")
+        if (payment.amountPaise <= 0 || (payment.tdsPaise ?: 0L) < 0) throw ApiException(400, "PAYMENT_INVALID", "This payment cannot be recorded: AMOUNT")
+        if (payment.mode !in PaymentMode.all) throw ApiException(400, "PAYMENT_INVALID", "This payment cannot be recorded: UNKNOWN_MODE")
+        if (open <= 0) throw ApiException(409, "NOTHING_LEFT", "This settlement is paid already, or the rest waits for his OK.")
+        if (payment.amountPaise + (payment.tdsPaise ?: 0L) > open) throw ApiException(400, "PAYMENT_MORE_THAN_LEFT", "This is more than is left to pay on the settlement.")
+        val party = parties.first { it.id == s.partyId }
+        val id = payment.clientId?.let { "m-$it" } ?: "m-${nextId++}"
+        val at = nowIso()
+        val created = MoneyEntry(
+            id = id, partyId = party.id, party = PartyRef(party.id, party.name), kind = MoneyKind.PAYMENT,
+            amountPaise = payment.amountPaise, amountText = rupeesText(payment.amountPaise), date = today.toString(),
+            status = MoneyStatus.PENDING, confirmations = listOf(Confirmation("giver", "app", "ok", at)), createdAt = at,
+            settlementId = s.id, mode = payment.mode, reference = payment.reference, tdsPaise = payment.tdsPaise?.takeIf { it > 0 },
+            tdsText = payment.tdsPaise?.takeIf { it > 0 }?.let(::rupeesText),
+        )
+        money.add(0, created)
+        moneyCreatedAt[id] = clock()
+        created
     }
 
     /** Simulates the karigar tapping OK on money recorded in this session, as with weighings. Sample entries keep their state. */
@@ -667,6 +734,25 @@ class FakeOttoApi(
         entry("m-1", PartyRef("p-manoj", "Manoj"), MoneyKind.ADVANCE, 200_000, 0, MoneyStatus.PENDING, "Weekly advance")
         entry("m-2", PartyRef("p-ravi", "Ravi"), MoneyKind.ADVANCE, 500_000, 9, MoneyStatus.LOCKED, "Weekly advance")
         entry("m-3", PartyRef("p-ravi", "Ravi"), MoneyKind.PART_PAYMENT, 300_000, 3, MoneyStatus.LOCKED, null)
+        // Ravi approved his November settlement: ₹10,000.00 paid by bank transfer with ₹100.00 TDS taken off
+        // (he said OK), ₹5,000.00 in cash still waiting for his OK.
+        settlements += Settlement(
+            id = "st-ravi-nov", partyId = "p-ravi", status = Settlement.APPROVED, labour = "₹42,000.00",
+            lines = listOf(SettlementLotLine("9", "gold bangles", "120.000", "₹42,000.00", rate = "₹350.00/g")),
+            netPaise = 3_400_000, net = rupeesText(3_400_000), createdAt = isoDaysAgo(12, 10, 0),
+        )
+        fun pay(id: String, paise: Long, tds: Long?, mode: String, daysAgo: Long, status: String, reference: String?) {
+            val at = isoDaysAgo(daysAgo, 17, 0)
+            money += MoneyEntry(
+                id = id, partyId = "p-ravi", party = PartyRef("p-ravi", "Ravi"), kind = MoneyKind.PAYMENT, amountPaise = paise,
+                amountText = rupeesText(paise), date = today.minusDays(daysAgo).toString(), status = status,
+                confirmations = listOf(Confirmation("giver", "app", "ok", at)) + if (status == MoneyStatus.LOCKED) listOf(Confirmation("receiver", "whatsapp", "ok", at)) else emptyList(),
+                createdAt = at, lockedAt = if (status == MoneyStatus.LOCKED) at else null,
+                settlementId = "st-ravi-nov", mode = mode, reference = reference, tdsPaise = tds, tdsText = tds?.let(::rupeesText),
+            )
+        }
+        pay("m-4", 990_000, 10_000, PaymentMode.BANK_TRANSFER, 8, MoneyStatus.LOCKED, "UTR 0001")
+        pay("m-5", 500_000, null, PaymentMode.CASH, 1, MoneyStatus.PENDING, null)
     }
 
     // The server's side, imitated
@@ -932,6 +1018,15 @@ class FakeOttoApi(
             "₹18,375.00 received by UPI matches the labour bill for Lot 13. Mark it paid?",
             "A pasted bank SMS matched an open bill by amount and name. The bank feed is simulated.",
             26, ActionSource.SIMULATED,
+        )
+        // Decided elsewhere, so it left Needs you on its own: Biswajit confirmed at the bench.
+        actions += AgentAction(
+            id = "a-5", kind = "alert", lotId = "l-16", partyId = "p-biswajit", title = "Biswajit cannot be reached on WhatsApp",
+            body = "Otto did not send the weight to confirm. Give Biswajit this link in person or on a call.",
+            reason = "Biswajit has not agreed to WhatsApp messages from the workshop", status = ActionStatus.RESOLVED, source = ActionSource.RULE,
+            createdAt = OffsetDateTime.now(ist).minusHours(30).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
+            decidedAt = OffsetDateTime.now(ist).minusHours(28).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
+            resolvedWhy = "Confirmed by both sides. The weight is locked.",
         )
     }
 

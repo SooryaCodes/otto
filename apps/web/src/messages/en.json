@@ -112,7 +112,8 @@
       "none": "No days away noted.",
       "moved": "{n, plural, one {This moves # lot.} other {This moves # lots.}} The workshop will agree a new date with you.",
       "errorDates": "These dates do not work. Check the first and last day.",
-      "errorOverlap": "These dates overlap days you already added."
+      "errorOverlap": "These dates overlap days you already added.",
+      "errorReason": "Otto keeps only the dates, never a reason. Nothing was saved. Add the dates again."
     },
     "voice": {
       "title": "Receipts by voice",
@@ -252,7 +253,8 @@
   "money": {
     "kind": {
       "advance": "Advance",
-      "part_payment": "Part payment"
+      "part_payment": "Part payment",
+      "payment": "Settlement payment"
     },
     "confirm": {
       "title": "Did you get this money?",
@@ -260,7 +262,14 @@
       "givenOn": "Given on {date}",
       "okButton": "OK, I got it",
       "doneLocked": "Done. This is locked, signed by both of you. It is taken off your labour at settlement.",
-      "doneProblem": "Problem sent. The workshop will call you. Nothing is taken off."
+      "doneProblem": "Problem sent. The workshop will call you. Nothing is taken off.",
+      "paymentTitle": "Did you get this payment?",
+      "paymentSubtitle": "{from} paid this against your settlement. Say OK if you got it.",
+      "paidBy": "By {mode}",
+      "reference": "Reference {ref}",
+      "tds": "TDS {amount} taken off and paid for you",
+      "paymentDoneLocked": "Done. This payment is locked, signed by both of you.",
+      "paymentDoneProblem": "Problem sent. The workshop will call you. It does not count as paid."
     },
     "mine": {
       "title": "Money I got",
@@ -270,11 +279,15 @@
         "pending": "Waiting for your OK on WhatsApp",
         "locked": "You said OK",
         "disputed": "You said Problem"
-      }
+      },
+      "check": "Check this"
     },
     "settlement": {
       "notCounted": "Not taken off",
-      "notCountedHint": "Waiting for your OK, or you said Problem."
+      "notCountedHint": "Waiting for your OK, or you said Problem.",
+      "paid": "Paid so far",
+      "left": "Left to pay",
+      "waitingOk": "Waiting for your OK"
     },
     "bench": {
       "numberWhat": "New WhatsApp number",
@@ -328,7 +341,57 @@
         "disputed": "He said Problem"
       },
       "numberAsked": "Number change asked. Waiting for him.",
-      "numberForced": "Number changed. Both numbers were told why."
+      "numberForced": "Number changed. Both numbers were told why.",
+      "terms": "Terms",
+      "labourGold": "Labour, gold",
+      "labourSilver": "Labour, silver",
+      "wastage": "Wastage allowed",
+      "paymentDays": "Pays within",
+      "days": "{n, plural, one {# day} other {# days}}",
+      "perGram": "{amount} a gram",
+      "silverNotSet": "Not set: silver lots carry no labour until you set it.",
+      "setSilver": "Set silver labour",
+      "changeSilver": "Change silver labour",
+      "silverRate": "Silver labour, rupees a gram",
+      "saveRate": "Save and tell him",
+      "rateHint": "New silver lots keep this rate. He is told on WhatsApp.",
+      "rateSaved": "Saved. He is told on WhatsApp.",
+      "badRate": "Enter a rate like 15 or 15.50.",
+      "silverMissing": "A silver lot here carries no labour: no silver rate is set.",
+      "settlements": "Settlements",
+      "noSettlements": "No settlement yet.",
+      "stStatus": {
+        "draft": "Draft",
+        "sent": "Sent to him",
+        "approved": "He approved",
+        "questioned": "He questioned it"
+      },
+      "settlementOf": "Settlement of {date}",
+      "net": "Settlement",
+      "paid": "Paid, he said OK",
+      "waitingOk": "Waiting for his OK",
+      "left": "Left to pay",
+      "recordPayment": "Record a payment",
+      "mode": "How",
+      "reference": "Reference (bank or UPI)",
+      "tds": "TDS taken off (₹)",
+      "tdsHint": "Only if you took TDS off this payment. Otto keeps it as you write it.",
+      "payButton": "Record and ask him",
+      "paymentRecorded": "Recorded. It counts as paid after his OK.",
+      "paymentTooMuch": "That is more than is left to pay, counting payments waiting for his OK.",
+      "nothingLeft": "This settlement is paid, or the rest waits for his OK.",
+      "notApproved": "He has not approved this settlement yet.",
+      "paymentsTitle": "Payments",
+      "noPayments": "No payment yet.",
+      "seeSettlement": "Open",
+      "allPaid": "Paid in full",
+      "back": "Back to {name}",
+      "noRate": "No silver rate"
+    },
+    "mode": {
+      "cash": "Cash",
+      "bank_transfer": "Bank transfer",
+      "upi": "UPI"
     }
   },
   "help": {
@@ -358,8 +421,8 @@
     "rate": {
       "title": "Today's rate",
       "why": "Otto uses no outside price feed. The e-way check and sale bills use your rate.",
-      "gold": "Gold, 22K, per gram (₹)",
-      "silver": "Silver, 999, per gram (₹)",
+      "gold": "Gold, {purity}, per gram (₹)",
+      "silver": "Silver, {purity}, per gram (₹)",
       "pin": "Workshop PIN code",
       "none": "Not set",
       "setOn": "Set on {date}",

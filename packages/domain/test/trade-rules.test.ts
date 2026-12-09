@@ -229,6 +229,9 @@ describe('labels', () => {
   it('writes purity the way a bill shows it', () => {
     expect(purityMark('gold', 916)).toBe('22K 916');
     expect(purityMark('gold', 750)).toBe('18K 750');
+    // A rate saved for 999 reads 24K, never the 22K default (E2E audit, papers rate label).
+    expect(purityMark('gold', 999)).toBe('24K 999');
+    expect(purityMark('silver', 925)).toBe('Silver 925');
     expect(purityMark('silver', 925)).toBe('Silver 925');
     expect(rupeesPlain(1_841_910)).toBe('18419.10');
     expect(rupeesPlain(-5)).toBe('-0.05');

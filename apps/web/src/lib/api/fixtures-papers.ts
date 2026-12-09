@@ -46,6 +46,9 @@ interface PapersStore {
   pinCode: string | null;
   gold: number | null;
   silver: number | null;
+  /** The purity each rate was saved for, as the API keeps it. */
+  goldPurity: number;
+  silverPurity: number;
   rateDate: string | null;
   huids: Huid[];
   bills: { number: string; date: string; buyer: string; plan: ReturnType<typeof saleBillPlan> }[];
@@ -77,6 +80,8 @@ function seed(): PapersStore {
     pinCode: "680001",
     gold: 1_125_000,
     silver: 15_000,
+    goldPurity: 916,
+    silverPurity: 999,
     rateDate: TODAY,
     huids: [huid("h-1", "A1B2C3", "15.360"), huid("h-2", "D4E5F6", "15.370"), huid("h-3", "G7H8J9", "15.380"), huid("h-4", "K1L2M3", "15.360", "sold")],
     bills: [],
@@ -91,15 +96,15 @@ function ps(): PapersStore {
 }
 
 function rates(s: PapersStore): MetalRates {
-  return { gold: s.gold == null ? null : { paisePerGram: s.gold, purityPpt: 916 }, silver: s.silver == null ? null : { paisePerGram: s.silver, purityPpt: 999 } };
+  return { gold: s.gold == null ? null : { paisePerGram: s.gold, purityPpt: s.goldPurity }, silver: s.silver == null ? null : { paisePerGram: s.silver, purityPpt: s.silverPurity } };
 }
 
 function settings(s: PapersStore): PaperSettings {
-  const rate = (p: number | null, purityPpt: number) => (p == null ? null : { paisePerGram: p, purityPpt, text: `${formatRupees(p)}/g` });
+  const rate = (metal: "gold" | "silver", p: number | null, purityPpt: number) => (p == null ? null : { paisePerGram: p, purityPpt, label: purityMark(metal, purityPpt), text: `${formatRupees(p)}/g` });
   return {
     pinCode: s.pinCode,
     stateCode: "32",
-    rates: { gold: rate(s.gold, 916), silver: rate(s.silver, 999), date: s.rateDate, isToday: s.rateDate === TODAY },
+    rates: { gold: rate("gold", s.gold, s.goldPurity), silver: rate("silver", s.silver, s.silverPurity), date: s.rateDate, isToday: s.rateDate === TODAY },
     eway: { applies: true, thresholdPaise: 100_000_000, thresholdText: formatRupees(100_000_000) },
   };
 }
@@ -262,8 +267,14 @@ export function createFakePapersApi(): PapersApi {
     async updateSettings(body) {
       const s = ps();
       if (body.pinCode !== undefined) s.pinCode = body.pinCode;
-      if (body.gold) s.gold = body.gold.paisePerGram;
-      if (body.silver) s.silver = body.silver.paisePerGram;
+      if (body.gold) {
+        s.gold = body.gold.paisePerGram;
+        if (body.gold.purityPpt !== undefined) s.goldPurity = body.gold.purityPpt;
+      }
+      if (body.silver) {
+        s.silver = body.silver.paisePerGram;
+        if (body.silver.purityPpt !== undefined) s.silverPurity = body.silver.purityPpt;
+      }
       if (body.gold || body.silver) s.rateDate = TODAY;
       return settings(s);
     },
