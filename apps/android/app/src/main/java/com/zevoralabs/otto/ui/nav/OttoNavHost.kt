@@ -36,6 +36,8 @@ import com.zevoralabs.otto.AppContainer
 import com.zevoralabs.otto.R
 import com.zevoralabs.otto.ui.components.Chrome
 import com.zevoralabs.otto.ui.components.LocalChrome
+import com.zevoralabs.otto.ui.disputes.DisputeScreen
+import com.zevoralabs.otto.ui.disputes.DisputesScreen
 import com.zevoralabs.otto.ui.home.HomeScreen
 import com.zevoralabs.otto.ui.lots.LotDetailScreen
 import com.zevoralabs.otto.ui.lots.LotsScreen
@@ -109,7 +111,21 @@ fun OttoNavHost(container: AppContainer) {
                     composable<LotsRoute> {
                         LotsScreen(onLot = { nav.navigate(LotDetailRoute(it)) }, onNewLot = { nav.navigate(NewLotRoute) })
                     }
-                    composable<NeedsYouRoute> { NeedsYouScreen(onPerson = { nav.navigate(PersonRoute(it)) }) }
+                    composable<NeedsYouRoute> {
+                        NeedsYouScreen(
+                            onPerson = { nav.navigate(PersonRoute(it)) },
+                            onDispute = { nav.navigate(DisputeRoute(it)) },
+                            onDisputes = { nav.navigate(DisputesRoute) },
+                        )
+                    }
+                    composable<DisputesRoute> { DisputesScreen(onBack = { nav.popBackStack() }, onDispute = { nav.navigate(DisputeRoute(it)) }) }
+                    composable<DisputeRoute> { entry ->
+                        DisputeScreen(
+                            disputeId = entry.toRoute<DisputeRoute>().id,
+                            onBack = { nav.popBackStack() },
+                            onLot = { nav.navigate(LotDetailRoute(it)) },
+                        )
+                    }
                     composable<PartiesRoute> { PartiesScreen(onAdd = { nav.navigate(AddPartyRoute) }, onPerson = { nav.navigate(PersonRoute(it)) }) }
                     composable<PersonRoute> { entry -> PersonScreen(partyId = entry.toRoute<PersonRoute>().id, onBack = { nav.popBackStack() }) }
                     composable<AddPartyRoute> { AddPartyScreen(onDone = { nav.popBackStack() }) }
@@ -126,6 +142,7 @@ fun OttoNavHost(container: AppContainer) {
                             onBack = { nav.popBackStack() },
                             onWeigh = { nav.navigate(WeighRoute(route.id)) },
                             onAddHuid = { nav.navigate(HuidEntryRoute(route.id)) },
+                            onDispute = { nav.navigate(DisputeRoute(it)) },
                         )
                     }
                     composable<HuidEntryRoute> { entry ->

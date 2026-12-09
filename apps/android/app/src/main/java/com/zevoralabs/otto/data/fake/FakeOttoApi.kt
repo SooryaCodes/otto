@@ -84,6 +84,8 @@ import com.zevoralabs.otto.data.model.LotAway
 import com.zevoralabs.otto.data.model.NewAway
 import com.zevoralabs.otto.data.model.NewHallmarkTrip
 import com.zevoralabs.otto.data.model.PartyPatch
+import com.zevoralabs.otto.data.model.Dispute
+import com.zevoralabs.otto.data.model.DisputeDetail
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -201,7 +203,8 @@ class FakeOttoApi(
             ),
             karigars = karigars,
             lots = open,
-            alerts = open.filter { it.risk == Risk.LATE }.map {
+            // Open disputes first, as the API lists them: each opens on its dispute.
+            alerts = disputeBook.alerts() + open.filter { it.risk == Risk.LATE }.map {
                 BoardAlert("late", it.id, "Lot ${it.ref} ${it.item} with ${it.karigar.name} is past its due date.")
             },
         )
@@ -476,6 +479,34 @@ class FakeOttoApi(
     }
 
     override suspend fun answerGrievance(id: String, answer: String): OwnerGrievance = io { grievances.answer(id, answer) }
+
+    // Disputes and assay (FakeDisputes): the sample's three, with the API's rules.
+
+    private val disputeBook = FakeDisputes(weighings, lots, { parties }, ::nowIso, track = { weighingCreatedAt[it] = clock() })
+
+    init {
+        disputeBook.seed(::isoDaysAgo)
+    }
+
+    override suspend fun disputes(status: String?, lotId: String?, partyId: String?): List<Dispute> = io {
+        settleConfirmations()
+        disputeBook.list(status, lotId, partyId)
+    }
+
+    override suspend fun dispute(id: String): DisputeDetail = io {
+        settleConfirmations()
+        disputeBook.detail(id)
+    }
+
+    override suspend fun advanceDispute(id: String, stage: String, note: String, assayCentre: String?) = io {
+        disputeBook.advance(id, stage, note, assayCentre)
+    }
+
+    override suspend fun recordAssay(id: String, touch: String, note: String?) = io { disputeBook.assay(id, touch, note) }
+
+    override suspend fun closeDispute(id: String, outcome: String, agreedWeight: String?, agreedTouch: String?) = io {
+        disputeBook.close(id, outcome, agreedWeight, agreedTouch)
+    }
 
     private fun update(id: String, change: (AgentAction) -> AgentAction): AgentAction {
         val index = actions.indexOfFirst { it.id == id }

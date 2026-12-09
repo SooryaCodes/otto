@@ -36,6 +36,11 @@ import com.zevoralabs.otto.data.model.NewHallmarkTrip
 import com.zevoralabs.otto.data.model.NoticeShown
 import com.zevoralabs.otto.data.model.PartyPatch
 import com.zevoralabs.otto.data.model.PrivacyNoticeText
+import com.zevoralabs.otto.data.model.AdvanceDispute
+import com.zevoralabs.otto.data.model.AssayResult
+import com.zevoralabs.otto.data.model.CloseDispute
+import com.zevoralabs.otto.data.model.Dispute
+import com.zevoralabs.otto.data.model.DisputeDetail
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okhttp3.Interceptor
@@ -150,6 +155,23 @@ class RetrofitOttoApi(
 
     override suspend fun answerGrievance(id: String, answer: String): OwnerGrievance =
         call { service.answerGrievance(id, AnswerRequest(answer)) }
+
+    override suspend fun disputes(status: String?, lotId: String?, partyId: String?): List<Dispute> =
+        call { service.disputes(status, lotId, partyId) }
+
+    override suspend fun dispute(id: String): DisputeDetail = call { service.dispute(id) }
+
+    override suspend fun advanceDispute(id: String, stage: String, note: String, assayCentre: String?) {
+        call { service.advanceDispute(id, AdvanceDispute(stage, note, assayCentre)) }
+    }
+
+    override suspend fun recordAssay(id: String, touch: String, note: String?) {
+        call { service.recordAssay(id, AssayResult(touch, note)) }
+    }
+
+    override suspend fun closeDispute(id: String, outcome: String, agreedWeight: String?, agreedTouch: String?) {
+        call { service.closeDispute(id, CloseDispute(outcome, agreedWeight, agreedTouch)) }
+    }
 
     private suspend fun <T> call(block: suspend () -> T): T {
         try {

@@ -30,6 +30,7 @@ List of karigars, shops and specialists with what each holds (pure gold). Add a 
 - List with filters (open, at risk, closed).
 - New lot: karigar, item, metal, purity (22K default), occasion date or due date. If an occasion date is given, show the plan the API returns (fitting, hallmarking, due from karigar).
 - Lot detail: issued, returned, scrap, loss against terms, risk, every weighing with photo and status, and a **History** tab (events with the chain check result, said as "The workshop's record checks out: 19 entries, 5 of them for this lot").
+- The lot's disputes, open and closed, as a card under the steps (hidden when there are none). Each row opens the dispute.
 
 ### 5. Weigh (the core)
 1. Choose lot and step: give (issue), take back (return piece, then scrap), deliver, metal in.
@@ -43,7 +44,19 @@ List of karigars, shops and specialists with what each holds (pure gold). Add a 
 6. Status updates live: pending, then locked when the karigar taps OK, or disputed.
 
 ### 6. Needs you (approval queue)
-Otto AI drafts, newest first: reminders, re-plans, settlements, challans, labour bills, payment matches, alerts. Each card: title, the draft text or document preview, why Otto AI suggested it, which model, and **Approve**, **Edit**, **Reject**. Nothing is sent until approved. Then money waiting for the karigar's OK, and complaints with their 90-day clock; a complaint that came as a voice note plays in the answer sheet (play and pause, a gold bar, the time), with what Otto heard under it.
+Otto AI drafts, newest first: reminders, re-plans, settlements, challans, labour bills, payment matches, alerts. Each card: title, the draft text or document preview, why Otto AI suggested it, which model, and **Approve**, **Edit**, **Reject**. Nothing is sent until approved. Then money waiting for the karigar's OK, the open disputes (each row opens its dispute; **See all** opens the list), and complaints with their 90-day clock; a complaint that came as a voice note plays in the answer sheet (play and pause, a gold bar, the time), with what Otto heard under it.
+
+### 6a. Disputes
+`GET /disputes`. Open first, then closed. Each row: the person, the weight as read (or the touch, for a touch dispute) and the lot, and where it stands as a dot and a word: the step for an open one ("Third scale", "Assay"), and for a closed one what became of the agreed weight ("Waiting for his OK", "Locked, both OK", "He said Problem again"). Empty: "No disputes. When a karigar says Problem, it shows here." Reached from Needs you and from a lot.
+
+### 6b. Dispute
+`GET /disputes/:id`. Shows only what the API sends; the app never works out the ladder.
+- **The reading:** the scale photo, the weight as read at figure size, the touch (for a touch dispute, against the touch given), the usual gap both accept, and the weighing's status. Both readings behind "Details".
+- **What both agreed** (once closed): the agreed weight (or touch) with its status, the outcome in quotes, and "The reading stays as it was. Only this one counts, once he says OK." Closed with nothing agreed: says so.
+- **What each side said:** one row per side, "Owner said OK", "Manoj said Problem", with his note, how (WhatsApp, link, bench, voice) and when.
+- **Steps:** the dispute's ladder as a simple vertical sequence (`ladder`, then Closed): passed steps with a green dot, the current one gold with "Now", the rest grey; under each passed step its note, who and when; the assay step names its centre and shows the assay touch; a step jumped over says "Skipped".
+- **Actions:** the one primary from `actions.primary`, pinned at the foot: **Move to {next step}**, **Write the assay touch** or **Close with what both agree**; the other allowed actions as text buttons under it. Each opens a confirmation with its fields: moving on needs what happened (and the centre both named when it goes for assay; the step can be changed among `actions.advance`); the assay needs the touch from the certificate; closing needs what was decided and takes an agreed weight (weight dispute) or touch (touch dispute, filled with the assay result). Errors (`BAD_STAGE`, `ASSAY_CENTRE`, `NOT_AT_ASSAY`, `CLOSED`, `AGREED_WEIGHT_NEEDED`, `STONES_EXCEED_GROSS`, `BAD_TOUCH`) show in place, in the owner's language. Online only.
+- **Open the lot** at the foot of the list.
 
 ### 7. Settings
 Language, workshop details, scale profile (2 or 3 decimals, capacity), sign out.
