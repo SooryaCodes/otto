@@ -5,6 +5,10 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 ## [Unreleased]
 
 ### Added
+- Payments against a settlement he approved: `POST /v1/settlements/:id/payments` records cash, a bank transfer or UPI, part or whole, with an optional reference and TDS taken off as the owner wrote it. He confirms it like any money (WhatsApp OK and Problem, the confirm link, the bench PIN; a voice reply is read back and only a tap locks), then gets a receipt with paid and left (`otto_payment_receipt`). An approved settlement carries `payment` (paid, waiting, left); `GET /settlements?partyId=` and `GET /settlements/:id`. Web: the karigar's page and a settlement page `/settlements/[id]` record it; his account shows paid and left, and money waiting for his OK opens its confirm page. Android: the person page records it; Needs you lists payments he has not confirmed.
+- Silver labour has its own rate: `terms.silverLabourPaisePerGram` on a person (null until set) and on each silver lot as it was issued. Shown and set on the web karigar page and the Android person page (and when adding someone on Android); he is told the change on WhatsApp in his language.
+- Needs you resolves an item when what it was about is decided elsewhere: the weight he said OK or Problem to, the money he signed, the dispute closed, the away dates confirmed or taken off, the guardian's answer, the number change or settlement decided, the complaint answered, the lot closed. Each is an `agent.resolved` event with the reason (`resolvedWhy`). `GET /agent/actions` leaves them out unless `status=resolved`; the web Otto AI page and Android Needs you show them folded.
+- Android: today's rate in Settings, labelled from the purity it was saved for.
 - Web: a karigar's account lists each weight waiting for his OK under "Waiting for you", right under his gold, with "Check this weight" to its confirm page. `GET /account` signs a confirm link (`confirmUrl`, 7 days) on every pending entry.
 - Web: Today notes gold given but not yet OK'd on the karigar's row ("35.000 g waits for OK"), and Lots shows the waiting weight with "Waits for OK", so gold out of the ledger is never out of sight.
 - Web: the sample workshop says what a reply did ("Shafeeq said OK. 35.000 g is locked, signed by both sides") with the handover painting and a link to the lot.
@@ -112,6 +116,12 @@ All notable changes to Otto are recorded here. The format follows [Keep a Change
 - `@nestjs/observe` and `@nestjs/mau`, which `nest new` adds by default (no telemetry to outside services).
 
 ### Fixed
+- Silver lots were paid at the gold labour rate (495 g of silver anklets at ₹1,48,500). Settlements, the preview, Otto AI's settlement draft and labour bills now use the silver rate, or carry no silver labour and say so until one is set. Sale bills and the e-way value no longer fall back to the gold rate for silver either.
+- "Owed to karigars" stopped counting a settlement once he approved it; it now counts what is left until each payment is confirmed.
+- Needs you kept alerts whose subject was decided ("give him this link" after he confirmed, a guardian alert after the guardian agreed, a touch alert after the dispute closed); the owner had to reject each one.
+- The papers page labelled the gold rate "22K" even when it was saved for 999. Rates carry the label of their saved purity (`label`, "24K 999"), and the web and Android label them from it.
+- Away dates sent with a reason returned the generic 400 `BAD_REQUEST`. They return 400 `AWAY_REASON_NOT_KEPT`, saying the reason is never stored, and the web and Android say so plainly.
+- Rejecting a settlement draft left its lots inside a settlement nobody would send, so they were never settled again; the draft settlement is now dropped with it.
 - Web: an open lot's "Not back yet" showed everything given, whatever had come back, on the real API. It is given less back so far. A closed lot says "Pure lost" instead of "Pure still out".
 - A lot's touch check read the disputed return a fire assay had replaced, so a settled lot still showed "touch below terms".
 - The sample workshop's closed lot was due the day before it came back, so the sample lender record showed 0% on time.
