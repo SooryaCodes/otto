@@ -598,6 +598,7 @@
   "disputes": {
     "stage": {
       "scale_gap": "வழக்கமான தராசு வேறுபாடு",
+      "scale_gap_touch": "வழக்கமான மாற்று வேறுபாடு",
       "third_scale": "மூன்றாவது தராசு",
       "assay": "அஸ்ஸே மையம்",
       "neutral_person": "நடுநிலையான நபர்",

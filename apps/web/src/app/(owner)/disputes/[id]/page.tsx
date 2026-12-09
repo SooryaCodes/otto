@@ -6,7 +6,7 @@ import { getTranslations } from "next-intl/server";
 import { closeDispute, moveDisputeOn, writeAssayTouch } from "@/app/dispute-actions";
 import { ApiProblem } from "@/components/otto/api-problem";
 import { Avatar } from "@/components/otto/avatar";
-import { type DisputeWords, stageTone } from "@/components/otto/dispute";
+import { type DisputeWords, stageKey, stageTone } from "@/components/otto/dispute";
 import { Grams } from "@/components/otto/grams";
 import { ScalePhoto } from "@/components/otto/scale-photo";
 import { Status } from "@/components/otto/status";
@@ -54,7 +54,7 @@ export default async function DisputePage({ params, searchParams }: PageProps<"/
             </p>
           </div>
           <div className="pt-2">
-            <Status tone={stageTone(d.stage, d.correction)}>{t(`stage.${d.stage}`)}</Status>
+            <Status tone={stageTone(d.stage, d.correction)}>{t(`stage.${stageKey(d.stage, d.kind)}`)}</Status>
           </div>
         </header>
       </div>
@@ -183,7 +183,7 @@ function Steps({ d, t, locale }: { d: DisputeDetail; t: DisputeWords; locale: Lo
             />
             <div className="min-w-0 flex-1">
               <p className={cn("font-medium", !current && !(past && reached) && "text-ink-3")}>
-                {t(`stage.${stage}`)}
+                {t(`stage.${stageKey(stage, d.kind)}`)}
                 {current ? <span className="ml-2 text-sm font-medium text-gold-deep">{t("owner.now")}</span> : null}
               </p>
               {events.map((e, j) => (

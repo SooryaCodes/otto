@@ -598,6 +598,7 @@
   "disputes": {
     "stage": {
       "scale_gap": "तराज़ू का सामान्य अंतर",
+      "scale_gap_touch": "टंच का सामान्य अंतर",
       "third_scale": "तीसरा तराज़ू",
       "assay": "असे केंद्र",
       "neutral_person": "निष्पक्ष व्यक्ति",

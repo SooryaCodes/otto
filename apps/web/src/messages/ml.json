@@ -598,6 +598,7 @@
   "disputes": {
     "stage": {
       "scale_gap": "സാധാരണ ത്രാസ് വ്യത്യാസം",
+      "scale_gap_touch": "സാധാരണ മാറ്റ് വ്യത്യാസം",
       "third_scale": "മൂന്നാമത്തെ ത്രാസ്",
       "assay": "അസേ സെന്റർ",
       "neutral_person": "നിഷ്പക്ഷനായ ആൾ",

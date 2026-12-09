@@ -597,6 +597,7 @@
   "disputes": {
     "stage": {
       "scale_gap": "Usual scale gap",
+      "scale_gap_touch": "Usual touch gap",
       "third_scale": "Third scale",
       "assay": "Assay centre",
       "neutral_person": "Neutral person",

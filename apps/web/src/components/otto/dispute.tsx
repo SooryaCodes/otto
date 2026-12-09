@@ -19,6 +19,11 @@ export function stageTone(stage: DisputeStage, correction?: { status: WeighingSt
   return "good";
 }
 
+/** The words for a step: a touch dispute starts at the usual touch gap, not the scale gap. */
+export function stageKey(stage: DisputeStage, kind: Dispute["kind"]): DisputeStage | "scale_gap_touch" {
+  return stage === "scale_gap" && kind === "touch" ? "scale_gap_touch" : stage;
+}
+
 /** "12.000 g" for a weight dispute, "touch 75.00" for a touch one: what the two sides differ on. */
 export function disputedValue(d: { kind: Dispute["kind"]; weighing: { weight: string | null; touch: string | null } }, t: DisputeWords): React.ReactNode {
   if (d.kind === "touch" && d.weighing.touch) return t("owner.touchRead", { touch: d.weighing.touch });
@@ -44,11 +49,11 @@ export function DisputeRow({ d, t, locale }: { d: Dispute; t: DisputeWords; loca
             </p>
           ) : null}
           <Status tone={stageTone(d.stage, d.correction)} className="mt-1 whitespace-normal sm:hidden">
-            {t(`stage.${d.stage}`)}
+            {t(`stage.${stageKey(d.stage, d.kind)}`)}
           </Status>
         </div>
         <div className="hidden shrink-0 text-right sm:block">
-          <Status tone={stageTone(d.stage, d.correction)}>{t(`stage.${d.stage}`)}</Status>
+          <Status tone={stageTone(d.stage, d.correction)}>{t(`stage.${stageKey(d.stage, d.kind)}`)}</Status>
           <p className="mt-0.5 text-sm text-ink-2">
             {closed ? t("owner.closedOn", { date: formatDateTime(d.closedAt, locale) }) : t("owner.since", { date: formatDateTime(d.createdAt, locale) })}
           </p>
@@ -79,7 +84,7 @@ export function KarigarDisputeNote({ d, t, check, className }: { d: KarigarDispu
           <span className="font-semibold">{t("karigar.inDispute")}</span>
           <span className="text-ink-2">
             {" · "}
-            {t("karigar.nowAt", { stage: t(`stage.${d.stage}`) })}
+            {t("karigar.nowAt", { stage: t(`stage.${stageKey(d.stage, d.kind)}`) })}
             {d.stage === "assay" && d.assayCentre ? ` · ${t("karigar.assayAt", { centre: d.assayCentre })}` : ""}
           </span>
         </p>
