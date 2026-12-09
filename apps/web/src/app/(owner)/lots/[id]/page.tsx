@@ -6,6 +6,7 @@ import { getTranslations } from "next-intl/server";
 import { ApiProblem } from "@/components/otto/api-problem";
 import { formatWeight, parseWeight } from "@otto/domain";
 import { Art } from "@/components/otto/art";
+import { DisputeRow } from "@/components/otto/dispute";
 import { LotHallmarking } from "@/components/otto/hallmark-trip";
 import { EvidencePdfLink, LotPapers } from "@/components/otto/lot-papers";
 import { Grams } from "@/components/otto/grams";
@@ -16,7 +17,7 @@ import { Simulated } from "@/components/otto/simulated";
 import { Status } from "@/components/otto/status";
 import { WeighingFacts, ownerFactLabels } from "@/components/otto/weighing-facts";
 import { pickLocale } from "@/i18n/locales";
-import { ApiError, type LotDetail, type Weighing } from "@/lib/api";
+import { ApiError, type Dispute, type LotDetail, type Weighing } from "@/lib/api";
 import { formatDate, formatDateTime, formatDay, gramsNumber, karat, percentFromBp } from "@/lib/format";
 import { directionLabel, kindLabel, riskLabel, riskTone, statusTone, verdictLabel, verdictTone, viaLabel, weighingStatusLabel } from "@/lib/labels";
 import { load } from "@/lib/load";
@@ -36,7 +37,16 @@ export default async function LotPage({ params, searchParams }: PageProps<"/lots
   const [lot, chain] = res.data;
   // The chain line in the owner's language, as the karigar's page does with money.
   const me = await load(() => api.me());
-  const chainWords = await getTranslations({ locale: pickLocale(me.ok ? me.data.language : null), namespace: "chain" });
+  const ownerLocale = pickLocale(me.ok ? me.data.language : null);
+  const chainWords = await getTranslations({ locale: ownerLocale, namespace: "chain" });
+  // Disputes on this lot, each linked from its weighing. Their own call, so the lot still shows if it fails.
+  const disputes = await load(() => api.listDisputes({ lotId: id }));
+  const disputeWords = await getTranslations({ locale: ownerLocale, namespace: "disputes" });
+  const disputeOf = new Map<string, Dispute>();
+  for (const d of disputes.ok ? [...disputes.data].reverse() : []) {
+    disputeOf.set(d.weighing.id, d);
+    if (d.correction) disputeOf.set(d.correction.id, d);
+  }
   const total = chain.verify.length;
   const checksOut =
     total != null
@@ -94,7 +104,7 @@ export default async function LotPage({ params, searchParams }: PageProps<"/lots
           {lot.weighings.length === 0 ? <p className="px-3 pb-4 text-ink-2">Nothing weighed yet.</p> : null}
           <ul>
             {lot.weighings.map((w) => (
-              <WeighingRow key={w.id} w={w} />
+              <WeighingRow key={w.id} w={w} dispute={disputeOf.get(w.id) ?? null} />
             ))}
           </ul>
         </section>
@@ -129,6 +139,19 @@ export default async function LotPage({ params, searchParams }: PageProps<"/lots
           </section>
         ) : null}
       </div>
+
+      {disputes.ok && disputes.data.length > 0 ? (
+        <section aria-labelledby="disputes" lang={ownerLocale} className="rounded-[20px] bg-surface p-2 sm:p-3">
+          <h2 id="disputes" className="px-3 pt-3 pb-2 text-lg font-semibold">
+            {disputeWords("owner.onLot")}
+          </h2>
+          <ul>
+            {disputes.data.map((d) => (
+              <DisputeRow key={d.id} d={d} t={disputeWords} locale={ownerLocale} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {messages.ok ? <VoiceNotes notes={messages.data.voiceNotes} /> : null}
       {trips.ok ? <LotHallmarking lot={lot} trips={trips.data} sp={sp} /> : null}
@@ -271,7 +294,7 @@ function TouchCheckLine({ check }: { check: NonNullable<LotDetail["touchCheck"]>
 
 const itemTypeLabel = { plain: "Plain", stone_set: "Stone-set", kundan: "Kundan", enamel: "Enamel" } as const;
 
-function WeighingRow({ w }: { w: Weighing }) {
+function WeighingRow({ w, dispute }: { w: Weighing; dispute: Dispute | null }) {
   const findings = w.check?.findings ?? w.findings ?? [];
   const confirmations = w.confirmations ?? [];
   return (
@@ -318,9 +341,19 @@ function WeighingRow({ w }: { w: Weighing }) {
               .
             </p>
           ) : null}
-          <a href={w.photoUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center font-medium text-gold-deep hover:underline hover:underline-offset-4">
-            Open the photo
-          </a>
+          <div className="flex flex-wrap gap-x-6">
+            <a href={w.photoUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center font-medium text-gold-deep hover:underline hover:underline-offset-4">
+              Open the photo
+            </a>
+            {dispute ? (
+              <Link
+                href={`/disputes/${encodeURIComponent(dispute.id)}`}
+                className="inline-flex min-h-11 items-center font-medium text-gold-deep hover:underline hover:underline-offset-4"
+              >
+                {dispute.weighing.id === w.id ? "Open dispute" : "Agreed after a dispute: open it"}
+              </Link>
+            ) : null}
+          </div>
         </div>
       </details>
     </li>
