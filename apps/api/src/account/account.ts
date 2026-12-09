@@ -14,6 +14,7 @@ import { partyView } from '../parties/parties.js';
 import { FILE_STORE, type FileStore } from '../storage/storage.js';
 import { SettlementsModule, SettlementsService } from '../settlements/settlements.js';
 import { moneyWithConfirmations } from '../money/money-read.js';
+import { disputeFacts } from '../disputes/dispute-read.js';
 
 /** The karigar's own account, opened from a signed WhatsApp link. He sees everything about himself and nothing else. */
 @Injectable()
@@ -41,6 +42,9 @@ export class AccountService {
       .where(and(eq(lots.karigarId, partyId), eq(weighings.workshopId, workshopId)))
       .orderBy(desc(weighings.createdAt))
       .limit(100);
+    const confirmUrl = (weighingId: string) => this.links.confirmUrl(this.links.sign({ kind: 'confirm', partyId, weighingId, workshopId }, 7));
+    // A disputed weight shows its step; an agreed one says what it stands in for, and waits for his OK.
+    const facts = await disputeFacts(this.db, rows.map((r) => r.w.id), confirmUrl);
     const entries = await Promise.all(
       rows
         .filter((r) => r.w.status !== 'blocked')
@@ -57,7 +61,9 @@ export class AccountService {
             confirmations: cs.map((c) => ({ side: c.side, via: c.via, decision: c.decision, at: c.createdAt })),
             createdAt: r.w.createdAt,
             // A weight still waiting for his OK carries its own answer link, so his account is never a dead end.
-            confirmUrl: r.w.status === 'pending' ? this.links.confirmUrl(this.links.sign({ kind: 'confirm', partyId, weighingId: r.w.id, workshopId }, 7)) : null,
+            confirmUrl: r.w.status === 'pending' ? confirmUrl(r.w.id) : null,
+            dispute: facts.onDisputed.get(r.w.id) ?? null,
+            correctionOf: facts.onCorrection.get(r.w.id) ?? null,
             ...weighingExtras(r.w, lotTouchBp(r.lot), r.w.slipKey ? await this.files.url(r.w.slipKey) : null),
           };
         }),

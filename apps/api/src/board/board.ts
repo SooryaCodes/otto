@@ -1,9 +1,9 @@
 import { Controller, Get, Inject, Injectable, Module } from '@nestjs/common';
-import { balancesByParty, formatWeight, judgeLoss, lotLoss, parseWeight } from '@otto/domain';
-import { and, eq, inArray } from 'drizzle-orm';
+import { balancesByParty, formatTouch, formatWeight, judgeLoss, lotLoss, parseWeight } from '@otto/domain';
+import { and, asc, eq, inArray, ne } from 'drizzle-orm';
 import { type AuthUser, CurrentUser } from '../auth/auth.js';
 import { DB, type Db } from '../db/db.module.js';
-import { agentActions, parties } from '../db/schema.js';
+import { agentActions, disputes, lots, parties, weighings } from '../db/schema.js';
 import { lockedWeighings } from '../lots/ledger-read.js';
 import { LotsModule, LotsService } from '../lots/lots.js';
 import { partyView } from '../parties/parties.js';
@@ -53,6 +53,15 @@ export class BoardService {
         owedPaise: owed.get(k.id) ?? 0,
       };
     });
+    // A problem raised on a weighing waits on the owner: each open one is its own line in Needs you.
+    const openDisputes = await this.db
+      .select({ id: disputes.id, kind: disputes.kind, weightMg: weighings.weightMg, touchBp: weighings.touchBp, lotId: lots.id, ref: lots.ref, item: lots.item, partyId: parties.id, name: parties.name })
+      .from(disputes)
+      .innerJoin(weighings, eq(weighings.id, disputes.weighingId))
+      .innerJoin(lots, eq(lots.id, weighings.lotId))
+      .innerJoin(parties, eq(parties.id, lots.karigarId))
+      .where(and(eq(disputes.workshopId, workshopId), ne(disputes.stage, 'closed')))
+      .orderBy(asc(disputes.createdAt));
     const heldMg = [...balances.values()].reduce((sum, b) => sum + b.heldFineMg, 0);
     const silverMg = [...silver.values()].reduce((sum, b) => sum + b.heldFineMg, 0);
     return {
@@ -67,13 +76,25 @@ export class BoardService {
       },
       karigars: rows,
       lots: openLots,
-      alerts: openLots
-        .filter((l) => l.risk === 'late')
-        .map((l) =>
-          l.away
-            ? { kind: 'away', lotId: l.id, text: `${l.ref} ${l.item} will run ${l.away.lateByDays} days past its due date: ${l.karigar.name} is away ${l.away.from} to ${l.away.to}` }
-            : { kind: 'late', lotId: l.id, text: `${l.ref} ${l.item} for ${l.karigar.name} is past its due date` },
-        ),
+      alerts: [
+        ...openDisputes.map((d) => ({
+          kind: 'dispute',
+          disputeId: d.id,
+          lotId: d.lotId,
+          partyId: d.partyId,
+          text:
+            d.kind === 'touch' && d.touchBp != null
+              ? `${d.name} and the workshop differ on touch ${formatTouch(d.touchBp)}: ${d.ref} ${d.item}`
+              : `${d.name} and the workshop differ on ${d.weightMg == null ? 'a weight' : `${formatWeight(d.weightMg)} g`}: ${d.ref} ${d.item}`,
+        })),
+        ...openLots
+          .filter((l) => l.risk === 'late')
+          .map((l) =>
+            l.away
+              ? { kind: 'away', lotId: l.id, text: `${l.ref} ${l.item} will run ${l.away.lateByDays} days past its due date: ${l.karigar.name} is away ${l.away.from} to ${l.away.to}` }
+              : { kind: 'late', lotId: l.id, text: `${l.ref} ${l.item} for ${l.karigar.name} is past its due date` },
+          ),
+      ],
     };
   }
 }
