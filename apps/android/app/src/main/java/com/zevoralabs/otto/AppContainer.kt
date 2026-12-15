@@ -1,6 +1,7 @@
 package com.zevoralabs.otto
 
 import android.content.Context
+import android.util.Log
 import com.zevoralabs.otto.camera.ScaleTextReader
 import com.zevoralabs.otto.data.Connectivity
 import com.zevoralabs.otto.data.DataSourceSwitch
@@ -21,6 +22,7 @@ import com.zevoralabs.otto.data.settings.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.io.File
 
 /** Hand-wired dependencies. One per process, owned by [OttoApp]. */
@@ -59,7 +61,23 @@ class AppContainer(context: Context) {
             baseUrl = s.baseUrl,
             token = { settings.current.token },
             debugLogging = BuildConfig.DEBUG,
+            onTokenRejected = ::sessionRefused,
         ).also { realApi = s.baseUrl to it }
+    }
+
+    /**
+     * The API refused the owner's token (expired, or the server forgot it): sign out, and the app
+     * goes back to sign in. Only for the token still in use, so a late answer from an old session
+     * never signs out a new one.
+     */
+    private fun sessionRefused(refused: String) {
+        if (settings.current.token != refused) return
+        scope.launch {
+            if (settings.current.token == refused) {
+                Log.i("OttoAuth", "Session refused by the API: signing out")
+                repository.signOut()
+            }
+        }
     }
 
     val weighingQueue = WeighingQueue(
@@ -100,6 +118,7 @@ class AppContainer(context: Context) {
         val s = settings.current
         if (s.useFake) return fakePapers ?: FakePapersApi(lot = { id -> fakeApi().lot(id) }).also { fakePapers = it }
         realPapers?.let { (url, api) -> if (url == s.baseUrl) return api }
-        return RetrofitPapersApi.create(baseUrl = s.baseUrl, token = { settings.current.token }).also { realPapers = s.baseUrl to it }
+        return RetrofitPapersApi.create(baseUrl = s.baseUrl, token = { settings.current.token }, onTokenRejected = ::sessionRefused)
+            .also { realPapers = s.baseUrl to it }
     }
 }

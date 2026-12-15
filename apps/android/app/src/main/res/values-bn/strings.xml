@@ -313,6 +313,8 @@
     <string name="lot_fine_given_silver">দেওয়া খাঁটি রুপো</string>
     <string name="lot_fine_back">ফেরত খাঁটি</string>
     <string name="lot_fine_out">এখনও বাইরে খাঁটি</string>
+    <!-- Draft, needs native-speaker review. -->
+    <string name="lot_fine_lost">ঘাটতি খাঁটি</string>
     <string name="touch_check_line">দেওয়া টাচ %1$s, ফেরত %2$s। ঠিক করা ফারাক %3$s।</string>
     <string name="touch_short">টাচ কম</string>
     <string name="touch_within">টাচ শর্তের মধ্যে</string>

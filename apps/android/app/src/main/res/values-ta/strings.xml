@@ -313,6 +313,8 @@
     <string name="lot_fine_given_silver">கொடுத்த சுத்த வெள்ளி</string>
     <string name="lot_fine_back">திரும்பிய சுத்தம்</string>
     <string name="lot_fine_out">இன்னும் வெளியே சுத்தம்</string>
+    <!-- Draft, needs native-speaker review. -->
+    <string name="lot_fine_lost">இழந்த சுத்தம்</string>
     <string name="touch_check_line">கொடுத்த மாற்று %1$s, திரும்பியது %2$s. ஒப்புக்கொண்ட இடைவெளி %3$s.</string>
     <string name="touch_short">மாற்று குறைவு</string>
     <string name="touch_within">மாற்று நிபந்தனைக்குள்</string>

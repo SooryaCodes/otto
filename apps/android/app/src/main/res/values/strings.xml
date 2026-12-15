@@ -319,6 +319,7 @@
     <string name="lot_fine_given_silver">Pure silver given</string>
     <string name="lot_fine_back">Pure back</string>
     <string name="lot_fine_out">Pure still out</string>
+    <string name="lot_fine_lost">Pure lost</string>
     <string name="touch_check_line">Touch given %1$s, back %2$s. Agreed gap %3$s.</string>
     <string name="touch_short">Touch short</string>
     <string name="touch_within">Touch within terms</string>

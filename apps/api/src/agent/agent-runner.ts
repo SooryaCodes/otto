@@ -153,7 +153,8 @@ export class AgentRunner {
       await this.actions.draft(workshopId, {
         kind: 'settlement',
         partyId: party.id,
-        title: `Settlement for ${party.name}: ${view.labour}`,
+        // What the owner pays is the net: labour less the money he signed for. Labour alone overstates it.
+        title: `Settlement for ${party.name}: ${view.net} to pay${view.money.lines.length ? ` (labour ${view.labour})` : ''}`,
         body:
           `${view.lines.length} lot${view.lines.length === 1 ? '' : 's'}: ${view.lines.map((l) => `${l.ref} ${l.item} ${l.piece} g, labour ${l.labour}`).join('; ')}. Wastage saved ${view.saved} g${view.wastageIsWage ? ' (his earnings)' : ''}, over the allowance ${view.over} g.` +
           (view.money.lines.length ? ` Less money he signed for: ${view.money.lines.map((l) => l.label).join('; ')}. To pay: ${view.net}.` : '') +

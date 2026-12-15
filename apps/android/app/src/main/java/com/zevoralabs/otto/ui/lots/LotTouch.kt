@@ -46,7 +46,7 @@ fun LotTouchAndStones(lot: Lot) {
         val silver = lot.metal == "silver"
         Line(stringResource(if (silver) R.string.lot_fine_given_silver else R.string.lot_fine_given), f.issued)
         Line(stringResource(R.string.lot_fine_back), f.returned)
-        Line(stringResource(R.string.lot_fine_out), f.out, strong = true)
+        Line(stringResource(fineOutLabel(lot.status)), f.out, strong = true)
     }
     val check = lot.touchCheck
     if (check?.returned != null) {
@@ -62,6 +62,10 @@ fun LotTouchAndStones(lot: Lot) {
         if (short) Disclosure(stringResource(R.string.details)) { Text(stringResource(R.string.touch_short_next), style = OttoType.Note) }
     }
 }
+
+/** The API's fine.out: still out while the lot is open, lost once it is closed (the web says the same). */
+internal fun fineOutLabel(status: String): Int =
+    if (status == "closed") R.string.lot_fine_lost else R.string.lot_fine_out
 
 @Composable
 private fun Line(label: String, weight: String, strong: Boolean = false) {
