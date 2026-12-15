@@ -132,8 +132,10 @@ describe('money entries (e2e)', () => {
     expect(preview.net).toBe('₹6,460.00');
 
     await http.post('/v1/agent/run').set(auth).send({}).expect(201);
-    const drafts = (await http.get('/v1/agent/actions?status=pending').set(auth).expect(200)).body as { id: string; kind: string; partyId: string; body: string }[];
+    const drafts = (await http.get('/v1/agent/actions?status=pending').set(auth).expect(200)).body as { id: string; kind: string; partyId: string; title: string; body: string }[];
     const draft = drafts.find((a) => a.kind === 'settlement' && a.partyId === 'pty_demo_manoj')!;
+    // The title is what he is paid, not the labour before the advance came off.
+    expect(draft.title).toBe('Settlement for Manoj: ₹6,460.00 to pay (labour ₹11,460.00)');
     expect(draft.body).toContain('Advance');
     expect(draft.body).toContain('-₹5,000.00');
     expect(draft.body).toContain('waiting for his OK');
