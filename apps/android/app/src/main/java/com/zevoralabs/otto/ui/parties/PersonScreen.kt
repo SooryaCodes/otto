@@ -354,7 +354,8 @@ fun PersonScreen(partyId: String, onBack: () -> Unit) {
                     if (data.party.type != PartyType.SHOP) item { PersonPlannerSections(partyId, Modifier.padding(horizontal = ScreenPadding)) }
                     item { SettlementCard(data.preview, Modifier.padding(horizontal = ScreenPadding)) }
                     if (data.settlements.isNotEmpty()) item { SettlementsCard(vm, data.settlements, Modifier.padding(horizontal = ScreenPadding)) }
-                    item { GiveMoneyCard(vm, Modifier.padding(horizontal = ScreenPadding)) }
+                    // Advances and part payments are for the people who do the work: the API refuses them for a shop.
+                    if (data.party.type != PartyType.SHOP) item { GiveMoneyCard(vm, Modifier.padding(horizontal = ScreenPadding)) }
                     if (data.party.type != PartyType.SHOP) item { TermsCard(vm, data.party, Modifier.padding(horizontal = ScreenPadding)) }
                     item { MoneyGivenCard(data.money, Modifier.padding(horizontal = ScreenPadding)) }
                     item { UpdatedNote(s, Modifier.padding(horizontal = ScreenPadding)) }
