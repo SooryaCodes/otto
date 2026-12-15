@@ -313,6 +313,8 @@
     <string name="lot_fine_given_silver">കൊടുത്ത തനി വെള്ളി</string>
     <string name="lot_fine_back">തിരികെ വന്ന തനി</string>
     <string name="lot_fine_out">ഇനിയും പുറത്തുള്ള തനി</string>
+    <!-- Draft, needs native-speaker review. -->
+    <string name="lot_fine_lost">നഷ്ടമായ തനി</string>
     <string name="touch_check_line">കൊടുത്ത മാറ്റ് %1$s, തിരികെ %2$s. സമ്മതിച്ച വ്യത്യാസം %3$s.</string>
     <string name="touch_short">മാറ്റ് കുറവ്</string>
     <string name="touch_within">മാറ്റ് നിബന്ധനയ്ക്കുള്ളിൽ</string>

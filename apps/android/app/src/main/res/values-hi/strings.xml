@@ -313,6 +313,8 @@
     <string name="lot_fine_given_silver">दी शुद्ध चाँदी</string>
     <string name="lot_fine_back">वापस आया शुद्ध</string>
     <string name="lot_fine_out">अभी बाहर शुद्ध</string>
+    <!-- Draft, needs native-speaker review. -->
+    <string name="lot_fine_lost">घटा शुद्ध</string>
     <string name="touch_check_line">दिया टंच %1$s, वापस %2$s। तय फ़र्क %3$s।</string>
     <string name="touch_short">टंच कम</string>
     <string name="touch_within">टंच शर्तों के अंदर</string>
