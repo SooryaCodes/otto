@@ -8,7 +8,7 @@ import com.zevoralabs.otto.data.api.RetrofitOttoApi
 import com.zevoralabs.otto.data.model.ApiErrorBody
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import okhttp3.Interceptor
+import com.zevoralabs.otto.data.api.BearerAuth
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
@@ -89,12 +89,8 @@ class RetrofitPapersApi(private val service: PapersService, private val json: Js
         fun receiptPart(jpeg: ByteArray): MultipartBody.Part =
             MultipartBody.Part.createFormData("photo", "receipt.jpg", jpeg.toRequestBody(JPEG))
 
-        fun create(baseUrl: String, token: () -> String?, json: Json = OttoJson): RetrofitPapersApi {
-            val auth = Interceptor { chain ->
-                val bearer = token()
-                val request = chain.request()
-                chain.proceed(if (bearer.isNullOrBlank()) request else request.newBuilder().header("Authorization", "Bearer $bearer").build())
-            }
+        fun create(baseUrl: String, token: () -> String?, json: Json = OttoJson, onTokenRejected: (String) -> Unit = {}): RetrofitPapersApi {
+            val auth = BearerAuth(token, onTokenRejected)
             val client = OkHttpClient.Builder()
                 .addInterceptor(auth)
                 .connectTimeout(15, TimeUnit.SECONDS)

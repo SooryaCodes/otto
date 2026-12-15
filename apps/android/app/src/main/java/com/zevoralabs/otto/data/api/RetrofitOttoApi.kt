@@ -45,7 +45,6 @@ import com.zevoralabs.otto.data.model.Dispute
 import com.zevoralabs.otto.data.model.DisputeDetail
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -215,15 +214,9 @@ class RetrofitOttoApi(
             token: () -> String?,
             debugLogging: Boolean,
             json: Json = OttoJson,
+            onTokenRejected: (String) -> Unit = {},
         ): RetrofitOttoApi {
-            val auth = Interceptor { chain ->
-                val request = chain.request()
-                val bearer = token()
-                chain.proceed(
-                    if (bearer.isNullOrBlank()) request
-                    else request.newBuilder().header("Authorization", "Bearer $bearer").build(),
-                )
-            }
+            val auth = BearerAuth(token, onTokenRejected)
             val logging = HttpLoggingInterceptor { Log.d(TAG, it) }.apply {
                 // Headers only: never log photo bytes or tokens' payloads at body level.
                 level = if (debugLogging) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
