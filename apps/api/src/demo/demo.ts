@@ -189,7 +189,7 @@ export class DemoService {
       const id = `wgh_demo_${n}`;
       const text = formatWeight(mg);
       const photoKey = `${w}/photos/${id}.svg`;
-      await this.files.put(photoKey, samplePhoto(text), 'image/svg+xml');
+      await this.files.put(photoKey, samplePhoto(text), 'image/svg+xml', { replace: true });
       const photoHash = createHash('sha256').update(`${id}`).digest('hex');
       let slipKey: string | null = null;
       let slipHash: string | null = null;
@@ -197,7 +197,7 @@ export class DemoService {
         slipKey = `${w}/slips/${id}.svg`;
         const slip = sampleSlip(formatTouch(more.touchBp));
         slipHash = createHash('sha256').update(slip).digest('hex');
-        await this.files.put(slipKey, slip, 'image/svg+xml');
+        await this.files.put(slipKey, slip, 'image/svg+xml', { replace: true });
       }
       const findings = more.findings ?? [];
       await tx.insert(s.weighings).values({
@@ -335,7 +335,7 @@ export class DemoService {
       const receivedAt = t.hours == null ? null : new Date(sentAt.getTime() + t.hours * hour);
       const receipt = sampleReceipt(t.centre, t.pieces, sentAt);
       const key = `${w}/hallmarking/${id}.svg`;
-      await this.files.put(key, receipt, 'image/svg+xml');
+      await this.files.put(key, receipt, 'image/svg+xml', { replace: true });
       const hash = createHash('sha256').update(receipt).digest('hex');
       await tx.insert(s.hallmarkTrips).values({ id, workshopId: w, centre: t.centre, pieces: t.pieces, sentAt, receivedAt, receiptPhotoKey: key, receiptPhotoHash: hash, createdBy: ownerId });
       await this.events.append(tx, w, { type: 'hallmark.sent', data: { tripId: id, centre: t.centre, pieces: t.pieces, sentAt: sentAt.toISOString(), receiptPhotoSha256: hash, by: ownerId } });

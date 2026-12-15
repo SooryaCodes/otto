@@ -65,6 +65,7 @@ These are replies, sent only inside the 24-hour window as free-form text or butt
 - Verify token: any string; put the same in `WHATSAPP_VERIFY_TOKEN`.
 - Subscribe to `messages`.
 - The API checks `X-Hub-Signature-256` with `WHATSAPP_APP_SECRET`, and accepts a tap only from the person's own number.
+- Without `WHATSAPP_APP_SECRET` (simulated messaging) a production server refuses every webhook, since nothing proves who sent it. Tests and local runs accept them; a demo deployment stands in for replies with `POST /v1/demo/simulate-reply`.
 - Payloads say what the tap signs: `ok:<id>` and `problem:<id>`, where `wgh_` is a weighing, `mny_` a money entry and `num_` a number change. A number change counts only from the old number (still the one on file until he confirms); a tap from the new number is ignored.
 - Trust payloads: `notice:read:<partyId>`, `optin:yes:<partyId>`, `optin:no:<partyId>`, `guardian:ok:<partyId>`, `guardian:no:<partyId>`.
 - A tap from someone who has not read the current notice, or a minor whose guardian has not agreed, locks nothing; Otto replies with the reason and, for the notice, the notice itself.

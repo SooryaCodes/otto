@@ -133,6 +133,16 @@ export function parseConfirmPayload(payload: string): { decision: 'ok' | 'proble
 /** Only a weighing's messages are filed against the weighing. */
 const weighingOf = (subjectId: string) => (subjectId.startsWith('wgh_') ? subjectId : null);
 
+/**
+ * Whether an incoming WhatsApp webhook may be acted on. With an app secret, only a body Meta signed.
+ * Without one (simulated messaging) never in production, where anyone could post a forged OK;
+ * tests and local runs post freely.
+ */
+export function webhookTrusted(opts: { appSecret?: string; production: boolean }, rawBody: Buffer | undefined, header: string | undefined): boolean {
+  if (opts.appSecret) return !!rawBody && verifyMetaSignature(rawBody, header, opts.appSecret);
+  return !opts.production;
+}
+
 /** Meta signs webhook bodies with the app secret (X-Hub-Signature-256: sha256=<hex>). */
 export function verifyMetaSignature(rawBody: Buffer, header: string | undefined, appSecret: string): boolean {
   if (!header?.startsWith('sha256=')) return false;

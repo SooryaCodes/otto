@@ -144,7 +144,7 @@ export async function seedTrust(tx: Tx, d: Deps, w: string, workshopName: string
   const voice = sampleVoice();
   const sha256 = createHash('sha256').update(voice).digest('hex');
   const key = `${w}/voice/sample-ravi-l2.wav`;
-  await d.files.put(key, voice, 'audio/wav');
+  await d.files.put(key, voice, 'audio/wav', { replace: true });
   const heard = 'ശരി, 50.120 ശരിയാണ്';
   const inId = newId('msg');
   await tx.insert(s.messages).values({ id: inId, workshopId: w, partyId: 'pty_demo_ravi', weighingId: 'wgh_demo_2', lotId: 'lot_demo_2', direction: 'in', channel: 'simulated', body: heard, status: 'received', mediaKey: key, mediaSha256: sha256, mediaMime: 'audio/wav', mediaBytes: voice.length });

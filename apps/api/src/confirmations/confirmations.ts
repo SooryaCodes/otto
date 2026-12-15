@@ -11,12 +11,12 @@ import { AppError, notFound } from '../common/errors.js';
 import { DB, type Db } from '../db/db.module.js';
 import { lots, messages, moneyEntries, parties, weighings } from '../db/schema.js';
 import { LinksService } from '../links/links.js';
-import { parseConfirmPayload, verifyMetaSignature } from '../messaging/messenger.js';
+import { parseConfirmPayload, webhookTrusted } from '../messaging/messenger.js';
 import { purityLabel } from '../messaging/texts.js';
 import { lotTouchBp } from '../lots/ledger-read.js';
 import { weighingExtras } from '../touch/touch-views.js';
 import { newId } from '../common/ids.js';
-import { FILE_STORE, type FileStore } from '../storage/storage.js';
+import { FILE_STORE, type FileStore, putSame } from '../storage/storage.js';
 import { WeighingsModule } from '../weighings/weighings.js';
 import { ConfirmationsService } from './confirmations.service.js';
 import { NOTICE_VERSION, classifyMessage, formatRupees, sameNumber } from '@otto/domain';
@@ -266,11 +266,9 @@ export class ConfirmationsController {
   @Post('webhooks/whatsapp')
   @HttpCode(200)
   async webhook(@Req() req: Request & { rawBody?: Buffer }) {
-    if (this.env.WHATSAPP_APP_SECRET) {
-      if (!req.rawBody || !verifyMetaSignature(req.rawBody, req.header('x-hub-signature-256'), this.env.WHATSAPP_APP_SECRET)) {
-        this.log.warn('WhatsApp webhook with a bad signature was ignored');
-        return { ok: false };
-      }
+    if (!webhookTrusted({ appSecret: this.env.WHATSAPP_APP_SECRET, production: this.env.NODE_ENV === 'production' }, req.rawBody, req.header('x-hub-signature-256'))) {
+      this.log.warn(this.env.WHATSAPP_APP_SECRET ? 'WhatsApp webhook with a bad signature was ignored' : 'WhatsApp webhook ignored: no app secret, so its sender cannot be checked');
+      return { ok: false };
     }
     type Msg = { from: string; id: string; type: string; button?: { payload: string; text: string }; interactive?: { button_reply?: { id: string } }; text?: { body: string }; audio?: { id: string; mime_type?: string } };
     const body = req.body as { entry?: { changes?: { value?: { messages?: Msg[] } }[] }[] };
@@ -397,7 +395,7 @@ export class ConfirmationsController {
     const sha256 = createHash('sha256').update(media.body).digest('hex');
     const ext = media.mime.includes('ogg') ? 'ogg' : media.mime.includes('mp4') || media.mime.includes('m4a') ? 'm4a' : media.mime.includes('wav') ? 'wav' : media.mime.includes('mpeg') ? 'mp3' : 'bin';
     const key = `${party.workshopId}/voice/${m.id.replace(/[^A-Za-z0-9_.-]/g, '_')}-${party.id}.${ext}`;
-    await this.files.put(key, media.body, media.mime);
+    await putSame(this.files, key, media.body, media.mime);
     return this.db.transaction(async (tx) => {
       const id = await this.messageLog.record(
         { workshopId: party.workshopId, partyId: party.id, weighingId, lotId, direction: 'in', channel: 'whatsapp', body: text ?? '[voice note]', providerId: m.id, status: 'received', media: { key, sha256, mime: media.mime, bytes: media.body.length } },

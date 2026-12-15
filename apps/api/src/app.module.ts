@@ -4,6 +4,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { randomUUID } from 'node:crypto';
 import { ThrottlerBehindProxyGuard } from './common/throttle.js';
+import { hideLinkTokens } from './config/log-redact.js';
 import { LoggerModule } from 'nestjs-pino';
 import { AgentModule } from './agent/agent.js';
 import { PapersModule } from './papers/papers.js';
@@ -47,7 +48,13 @@ const env = loadEnv();
       pinoHttp: {
         level: env.LOG_LEVEL,
         transport: env.NODE_ENV === 'development' ? { target: 'pino-pretty', options: { singleLine: true } } : undefined,
-        redact: ['req.headers.authorization', 'req.headers["x-api-key"]'],
+        redact: ['req.headers.authorization', 'req.headers["x-api-key"]', 'req.headers.cookie', 'req.query.t'],
+        serializers: {
+          req: (req: { url?: string }) => {
+            if (req.url) req.url = hideLinkTokens(req.url);
+            return req;
+          },
+        },
         customProps: () => ({ service: 'otto-api' }),
         genReqId: (req, res) => {
           const id = (req.headers['x-request-id'] as string | undefined) ?? randomUUID();

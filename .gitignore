@@ -52,3 +52,4 @@ apps/api/var/
 # Android release signing (never commit)
 apps/android/keystore.properties
 apps/android/.kotlin/
+.vercel

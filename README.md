@@ -4,6 +4,8 @@ Gold given to karigars is tracked on trust: a slip in a notebook, wastage agreed
 
 ![The product on one page](assets/overview.png)
 
+**Try it:** [otto-zeta-brown.vercel.app](https://otto-zeta-brown.vercel.app) opens on a sample workshop. Every name and number in it is a placeholder.
+
 ## The moment
 
 It is 9 PM in a Thrissur workshop. Biswajit, a karigar from Bengal, has 124.300 g of a jeweller's gold on his bench and a bridal necklace due in ten days. The only record of that gold is a line in the jeweller's notebook. If the numbers ever disagree, it is his word against theirs, and he is the one with less power. *(Every name in this repo is a sample placeholder.)*
@@ -98,7 +100,7 @@ Drafted from signed entries, every number computed in code: [delivery challan](p
 
 ## Status
 
-Working prototype. It runs end to end on sample data with no keys.
+Working prototype. It runs end to end on sample data with no keys, and is live at [otto-zeta-brown.vercel.app](https://otto-zeta-brown.vercel.app) (website on Vercel, API on Railway, Postgres and file storage on Supabase). There, WhatsApp, the cloud reader, voice and Otto AI still run simulated; a karigar's reply is stood in for by a button on the sample workshop.
 
 **Weighing and proof**
 - A scale photo read on the phone and in the cloud; the Checker accepts it only when both readings agree.

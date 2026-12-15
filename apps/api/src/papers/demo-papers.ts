@@ -41,7 +41,7 @@ export async function seedPaperSamples(tx: Tx, events: EventsService, files: Fil
   const centre = 'City Hallmarking Centre';
   const receipt = sampleReceipt(DEMO_HUIDS);
   const receiptKey = `${workshopId}/huid-receipts/hui_demo_receipt.svg`;
-  await files.put(receiptKey, receipt, 'image/svg+xml');
+  await files.put(receiptKey, receipt, 'image/svg+xml', { replace: true });
   const sha256 = createHash('sha256').update(receipt).digest('hex');
   const sentAt = new Date(Date.now() - 3 * 3_600_000);
   const receivedAt = new Date(Date.now() - 3_600_000);

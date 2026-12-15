@@ -6,7 +6,8 @@ import { ENV, type Env } from '../config/env.js';
 
 /** Photos and PDFs. Keys are paths like `ws_x/photos/wgh_y.jpg`. */
 export interface FileStore {
-  put(key: string, body: Buffer, contentType: string): Promise<void>;
+  /** Evidence is written once: an existing key is refused unless `replace` is set (sample data only). */
+  put(key: string, body: Buffer, contentType: string, opts?: { replace?: boolean }): Promise<void>;
   get(key: string): Promise<Buffer>;
   /** A URL an app can load. Local: served by FilesController. Supabase: a signed URL. */
   url(key: string): Promise<string>;
@@ -28,10 +29,11 @@ export class LocalFileStore implements FileStore {
     return full;
   }
 
-  async put(key: string, body: Buffer): Promise<void> {
+  async put(key: string, body: Buffer, _contentType?: string, opts?: { replace?: boolean }): Promise<void> {
     const full = this.path(key);
     await mkdir(dirname(full), { recursive: true });
-    await writeFile(full, body);
+    // Same rule as Supabase (upsert off), so a second write to a key fails here too, not first in production.
+    await writeFile(full, body, { flag: opts?.replace ? 'w' : 'wx' });
   }
 
   async get(key: string): Promise<Buffer> {
@@ -40,6 +42,20 @@ export class LocalFileStore implements FileStore {
 
   async url(key: string): Promise<string> {
     return `${this.env.PUBLIC_API_URL}/v1/files/${key}`;
+  }
+}
+
+/**
+ * Write once, allowing for redelivery: if the key already holds these exact bytes (WhatsApp sent the
+ * same message again), that is not an error. Different bytes under the same key still are.
+ */
+export async function putSame(store: FileStore, key: string, body: Buffer, contentType: string): Promise<void> {
+  try {
+    await store.put(key, body, contentType);
+  } catch (error) {
+    const existing = await store.get(key).catch(() => null);
+    if (existing?.equals(body)) return;
+    throw error;
   }
 }
 
@@ -55,8 +71,8 @@ export class SupabaseFileStore implements FileStore {
     return this.client.storage.from(this.env.SUPABASE_BUCKET);
   }
 
-  async put(key: string, body: Buffer, contentType: string): Promise<void> {
-    const { error } = await this.bucket().upload(key, body, { contentType, upsert: false });
+  async put(key: string, body: Buffer, contentType: string, opts?: { replace?: boolean }): Promise<void> {
+    const { error } = await this.bucket().upload(key, body, { contentType, upsert: opts?.replace === true });
     if (error) throw new Error(`Storage upload failed: ${error.message}`);
   }
 
