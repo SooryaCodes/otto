@@ -1,6 +1,6 @@
 {
-  "_note": "Copied from eval/results/replies-holdout.json (pnpm -F @otto/eval replies:holdout). Counts only. Shown on the landing page; update it when the held-out test is run again.",
-  "generatedAt": "2026-12-01T14:23:00.262Z",
+  "_note": "Copied from eval/results/replies-holdout.json (pnpm -F @otto/eval replies:holdout). Counts and the replies it missed. Shown on the landing page; update it when the held-out test is run again.",
+  "generatedAt": "2026-12-02T17:35:02.586Z",
   "set": "labels-holdout.json",
   "report": {
     "en": {
@@ -28,5 +28,37 @@
       "accuracyPercent": 80,
       "falseOk": 0
     }
-  }
+  },
+  "misses": [
+    {
+      "lang": "en",
+      "text": "Okayy",
+      "expected": "ok",
+      "got": "unclear"
+    },
+    {
+      "lang": "ml",
+      "text": "kuravaanu",
+      "expected": "problem",
+      "got": "unclear"
+    },
+    {
+      "lang": "bn",
+      "text": "thik na",
+      "expected": "problem",
+      "got": "unclear"
+    },
+    {
+      "lang": "ta",
+      "text": "ஆமாம்",
+      "expected": "ok",
+      "got": "unclear"
+    },
+    {
+      "lang": "ta",
+      "text": "சரியில்லை",
+      "expected": "problem",
+      "got": "unclear"
+    }
+  ]
 }

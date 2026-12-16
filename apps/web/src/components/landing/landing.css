@@ -1,106 +1,102 @@
 /*
-  The landing page (src/app/page.tsx). Colour chapters: every section is a field of one colour from
-  Otto's single gold ramp, edge to edge, butted against the next with no line between them. One
-  typeface for headings and figures (Anek), Geist for reading. No grid backgrounds, no hairlines, no
+  The landing page (src/app/page.tsx). Type and nothing else on the first screen; the weight, his word
+  and the reply test are the pictures, with a few real photographs of the trade between them. Paper and
+  ink, one section inverted, one in the gold as a full field. No grid backgrounds, no hairlines, no
   outlined boxes, no gradients; nothing at rest floats.
 */
 
-/* In the components layer, so a Tailwind utility on the same element (a padding, a colour) still wins. */
 @layer components {
   .lp {
-    --lp-margin: clamp(20px, 4vw, 64px);
-    --lp-max: 1280px;
-    --lp-gold-field: #a8812a;
-    --lp-paper: #fffdf8;
+    --lp-margin: clamp(20px, 3.4vw, 48px);
+    --lp-max: 1600px;
+    --lp-gold: #a8812a;
+    --lp-on-ink: #f6f3ee;
+    --lp-on-ink-2: #bdb2a3;
+
+    /* Seven steps on the whole page. */
+    --t-giant: clamp(72px, 11vw, 168px);
+    --t-display: clamp(44px, 6.4vw, 104px);
+    --t-row: clamp(28px, 4.2vw, 64px);
+    --t-heading: clamp(26px, 2.3vw, 34px);
+    --t-lead: clamp(18px, 1.4vw, 20px);
+    --t-body: 17px;
+    --t-note: 15px;
+
     background: var(--ground);
     color: var(--ink);
+    overflow-x: clip;
   }
 
-  /* One frame for every chapter: the same max width and the same two margins. */
+  /* One frame: the same two margins everywhere. */
   .lp-frame {
     width: 100%;
     max-width: calc(var(--lp-max) + 2 * var(--lp-margin));
     margin-inline: auto;
     padding-inline: var(--lp-margin);
   }
-
-  /* For a field that runs to the screen's edge: its content still starts on the frame's edge. */
-  .lp-edge-l {
-    padding-left: max(var(--lp-margin), calc((100vw - var(--lp-max)) / 2));
-  }
-  .lp-edge-r {
-    padding-right: max(var(--lp-margin), calc((100vw - var(--lp-max)) / 2));
+  .lp-section {
+    padding-block: clamp(96px, 12vw, 200px);
+    scroll-margin-top: 24px;
   }
 
-  .lp-chapter {
-    position: relative;
-    padding-block: clamp(72px, 10vw, 144px);
-    scroll-margin-top: 64px;
-  }
-
-  @media (min-width: 1024px) {
-    .lp-chapter[data-tall] {
-      min-height: 90svh;
-      display: flex;
-      align-items: center;
-    }
-  }
-
-  /* Type: five steps on the whole page. */
-  .lp-h1 {
+  .lp-display {
     font-family: var(--font-display);
     font-weight: 600;
-    font-size: clamp(32px, 4.6vw, 68px);
-    line-height: 1.02;
-    letter-spacing: -0.025em;
+    font-size: var(--t-display);
+    line-height: 0.95;
+    letter-spacing: -0.04em;
   }
-  .lp-h2 {
+  .lp-heading {
     font-family: var(--font-display);
     font-weight: 600;
-    font-size: clamp(30px, 3.6vw, 52px);
-    line-height: 1.05;
+    font-size: var(--t-heading);
+    line-height: 1.1;
     letter-spacing: -0.02em;
-    text-wrap: balance;
   }
   .lp-lead {
-    font-size: clamp(18px, 1.45vw, 21px);
+    font-size: var(--t-lead);
     line-height: 1.5;
+  }
+  .lp-body {
+    font-size: var(--t-body);
+    line-height: 1.55;
   }
   .lp-note {
-    font-size: 15px;
+    font-size: var(--t-note);
     line-height: 1.5;
   }
-  .lp-soft {
-    color: var(--ink-2);
-  }
-  .lp-h1 :lang(ml),
-  .lp-h2:lang(ml),
-  .lp-h2 :lang(ml),
-  .lp-h2:lang(bn),
-  .lp-h2:lang(hi),
-  .lp-h2:lang(ta) {
-    line-height: 1.3;
+  :where(.lp) :lang(ml),
+  :where(.lp) :lang(bn),
+  :where(.lp) :lang(hi),
+  :where(.lp) :lang(ta) {
     letter-spacing: 0;
   }
 
-  /* Buttons: full round, decided once. One ink primary per screen. */
+  /* Buttons: full round, decided once. */
   .lp-btn {
     display: inline-flex;
-    min-height: 52px;
+    min-height: 56px;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 10px;
     border-radius: 999px;
-    padding: 0 26px;
+    padding: 0 28px;
     font-weight: 600;
-    font-size: 16px;
+    font-size: var(--t-body);
+    white-space: nowrap;
     transition:
       background-color 160ms ease,
-      transform 120ms ease;
-    white-space: nowrap;
+      color 160ms ease,
+      transform 140ms ease;
   }
   .lp-btn:active {
-    transform: translateY(1px) scale(0.99);
+    transform: scale(0.98);
+  }
+  .lp-btn svg {
+    transition: transform 180ms ease;
+  }
+  .lp-btn:hover svg {
+    transform: translateX(3px);
   }
   .lp-btn-ink {
     background: var(--ink);
@@ -116,129 +112,445 @@
   .lp-btn-soft:hover {
     background: var(--surface-3);
   }
+  .lp-btn-paper {
+    background: var(--ground);
+    color: var(--ink);
+  }
+  .lp-btn-paper:hover {
+    background: #fffdf8;
+  }
   .lp-link {
     display: inline-flex;
     min-height: 44px;
     align-items: center;
     gap: 6px;
     font-weight: 600;
-    color: var(--gold-deep);
-    text-underline-offset: 4px;
+    text-underline-offset: 5px;
+    text-decoration-thickness: 2px;
   }
   .lp-link:hover {
-    text-decoration: underline;
-  }
-  .lp-link svg {
-    transition: transform 160ms ease;
-  }
-  .lp-link:hover svg {
-    transform: translateX(3px);
+    text-decoration-line: underline;
   }
 
-  /* The bar takes the colours of the chapter under it (set by ChapterBar). */
-  .lp-bar {
-    position: fixed;
-    inset: 0 0 auto 0;
-    z-index: 40;
-    height: 64px;
-    background: var(--bar-ground, var(--ground));
-    color: var(--bar-ink, var(--ink));
-    transition:
-      background-color 300ms ease,
-      color 300ms ease;
-  }
-  /* Over the gold chapter a gold ring would vanish: the bar's focus ring takes the bar's ink. */
-  .lp-bar :focus-visible {
-    outline-color: var(--bar-ink, var(--gold));
-  }
-  .lp-bar a:not(.lp-btn):hover {
-    text-decoration: underline;
-    text-underline-offset: 4px;
-  }
-  .lp-bar .lp-btn {
-    min-height: 40px;
-    padding: 0 18px;
-    font-size: 15px;
-    background: var(--bar-ink, var(--ink));
-    color: var(--bar-ground, var(--ground));
-    transition:
-      background-color 300ms ease,
-      color 300ms ease,
-      transform 120ms ease;
-  }
-
-  /*
-    The hero. Phones: the words, then the page Manoj opens, with the painting tucked under its foot.
-    From 1024 px: the words on the left, centred on the scene; the scene on the right starts at the
-    bar's edge, so the workshop's hands reach in from above, and the card stands on the bench in front of
-    the scale. The painting is sized from the screen's height, so the card's buttons stay on the first
-    screen at 1440 by 900 and 1280 by 800.
-  */
+  /* 1. Hero: a composed void, then the statement hanging from the 42% axis. */
   .lp-hero {
-    padding-top: 96px;
+    display: grid;
+    min-height: max(600px, 78svh);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    padding-top: 28px;
+    padding-bottom: 40px;
   }
-  .lp-hero-scene {
+  .lp-top {
     display: flex;
-    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+  }
+  .lp-mark {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: max(26px, var(--t-heading));
+    letter-spacing: -0.02em;
+    min-height: 44px;
+    display: inline-flex;
     align-items: center;
   }
-  .lp-hero-caption {
-    order: 1;
-    margin-bottom: 12px;
-    text-align: center;
+  .lp-top-links {
+    display: flex;
+    gap: 28px;
+    font-size: var(--t-body);
   }
-  .lp-hero-card {
-    order: 2;
-    position: relative;
-    z-index: 1;
-    width: 100%;
-    max-width: 440px;
+  .lp-top-links a:not(.lp-btn) {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    text-underline-offset: 5px;
   }
-  .lp-hero-scene .otto-art.lp-hero-art {
-    order: 3;
-    width: min(100%, 520px);
-    /* The painting's top edge is a cut through a sleeve: it sits under the card's foot instead. */
-    margin-top: calc(min(100%, 520px) * -0.1);
-  }
-  .lp-proof-link {
-    text-underline-offset: 4px;
-  }
-  .lp-proof-link:hover {
+  .lp-top-links a:not(.lp-btn):hover {
     text-decoration: underline;
   }
+  .lp-top-axis {
+    display: none;
+  }
+  .lp-h1 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: min(12.5vw, 92px);
+    line-height: 0.95;
+    letter-spacing: -0.04em;
+  }
+  .lp-h1 .lp-line {
+    display: block;
+    overflow: hidden;
+    padding-bottom: 0.06em;
+    margin-bottom: -0.06em;
+  }
+  .lp-h1 .lp-line > span {
+    display: block;
+  }
+  .lp-hero-foot {
+    display: grid;
+    gap: 28px;
+  }
+  .lp-hero-copy {
+    display: grid;
+    gap: 24px;
+    justify-items: start;
+  }
+  .lp-hero-copy p {
+    max-width: 34ch;
+  }
+  .lp-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 24px;
+  }
+
   @media (min-width: 1024px) {
     .lp-hero {
-      padding-top: 64px;
-      padding-bottom: clamp(48px, 6vw, 88px);
+      padding-top: 44px;
+      padding-bottom: 72px;
+    }
+    .lp-top {
+      display: grid;
+      grid-template-columns: 42% 1fr auto;
+    }
+    .lp-top-axis {
+      display: flex;
+    }
+    .lp-top-links.lp-top-phone {
+      display: none;
+    }
+    .lp-hero-foot {
+      grid-template-columns: 42% 1fr;
+      align-items: end;
+      gap: 0;
     }
     .lp-hero-copy {
-      align-self: center;
-      padding-block: 32px;
+      padding-right: 48px;
     }
-    .lp-hero-scene {
-      --art-w: clamp(420px, calc((100svh - 560px) * 1.875), 100%);
-      align-self: start;
-      align-items: stretch;
+    .lp-h1 {
+      font-size: var(--t-display);
+      grid-column: 2;
+      grid-row: 1;
     }
-    .lp-hero-scene .otto-art.lp-hero-art {
-      order: 1;
-      width: var(--art-w);
-      margin-top: 0;
-    }
-    .lp-hero-card {
-      order: 2;
-      width: 420px;
-      margin-top: calc(var(--art-w) * -0.13);
-      margin-left: auto;
-    }
-    .lp-hero-caption {
-      order: 3;
-      width: 420px;
-      margin: 12px 0 0 auto;
+    .lp-hero-copy {
+      grid-column: 1;
+      grid-row: 1;
     }
   }
 
-  /* The live confirm card: a real piece of the product, at true size. */
+  /* 2. How a weight gets locked: the four stops as one bar, each as wide as it lasts. */
+  .lp-stages-bar {
+    display: flex;
+    gap: 6px;
+    height: max(180px, 24vh);
+    margin-top: 64px;
+  }
+  .lp-stage {
+    flex: var(--grow) 1 0;
+    min-width: 0;
+    border-radius: 20px;
+    padding: 20px;
+    background: var(--tone);
+    color: var(--on, var(--ink));
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: var(--t-heading);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+  }
+  .lp-stage-clauses {
+    display: flex;
+    gap: 6px;
+    margin-top: 20px;
+  }
+  .lp-stage-clauses p {
+    flex: var(--grow) 1 0;
+    min-width: 0;
+    max-width: 24ch;
+    padding-right: 12px;
+  }
+  .lp-stage-clauses p:last-child {
+    max-width: none;
+  }
+  .lp-stage-clauses p > span {
+    display: block;
+    max-width: 26ch;
+  }
+  @media (max-width: 1023px) {
+    .lp-stages-bar {
+      display: none;
+    }
+    .lp-stage-clauses {
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 40px;
+    }
+    .lp-stage-clauses p {
+      max-width: none;
+      min-height: calc(var(--grow) * 2.4px + 72px);
+      flex: none;
+      border-radius: 20px;
+      padding: 18px;
+      background: var(--tone);
+      color: var(--on, var(--ink));
+    }
+    .lp-stage-clauses p::before {
+      content: attr(data-when);
+      display: block;
+      margin-bottom: 6px;
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: var(--t-heading);
+      line-height: 1.1;
+    }
+  }
+
+  /* Photographs: full bleed or a pair, square corners, one warm treatment. */
+  .lp-photo {
+    position: relative;
+    overflow: hidden;
+    background: var(--surface-3);
+  }
+  .lp-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: var(--focus, 50% 50%);
+    filter: sepia(0.18) saturate(0.82);
+  }
+  .lp-photos {
+    display: grid;
+    gap: 6px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lp-photos .lp-photo {
+    aspect-ratio: 16 / 10;
+  }
+  @media (min-width: 768px) {
+    .lp-photos {
+      grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr);
+      height: min(78svh, 760px);
+    }
+    .lp-photos .lp-photo {
+      aspect-ratio: auto;
+    }
+  }
+  .lp-bleed {
+    height: min(86svh, 880px);
+  }
+  .lp-caption {
+    margin-top: 14px;
+    font-size: var(--t-note);
+    color: var(--ink-2);
+  }
+
+  /* 3. His word is the OK: two specimens, cut by the section's lower edge. */
+  .lp-words {
+    padding-bottom: clamp(96px, 12vw, 200px);
+  }
+  .lp-words-top {
+    display: grid;
+    gap: 20px;
+  }
+  @media (min-width: 1024px) {
+    .lp-words-top {
+      grid-template-columns: 50% 1fr;
+      align-items: start;
+      gap: 0;
+    }
+  }
+  .lp-specimens {
+    display: grid;
+    gap: 6px;
+    margin-top: 12vh;
+  }
+  .lp-specimen {
+    display: grid;
+    align-content: space-between;
+    gap: 12px;
+    min-width: 0;
+    border-radius: 20px;
+    padding: 28px 28px 24px;
+    background: var(--surface-2);
+  }
+  .lp-specimen + .lp-specimen {
+    background: var(--ink);
+    color: var(--lp-on-ink);
+  }
+  .lp-specimen-glyph {
+    display: block;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: min(34vw, 200px);
+    line-height: 1.15;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+  }
+  .lp-specimen + .lp-specimen .lp-specimen-glyph {
+    letter-spacing: -0.05em;
+  }
+  @media (min-width: 768px) {
+    .lp-specimens {
+      grid-template-columns: 1fr 1fr;
+    }
+    .lp-specimen-glyph {
+      font-size: clamp(120px, 15vw, 260px);
+    }
+  }
+
+  /* 4. The reply test: a table with no lines, every second row a step in tone. */
+  .lp-ink {
+    background: var(--ink);
+    color: var(--lp-on-ink);
+  }
+  .lp-proof-title .lp-indent {
+    display: block;
+  }
+  @media (min-width: 1024px) {
+    .lp-proof-title .lp-indent {
+      padding-left: 16.66%;
+    }
+  }
+  .lp-table {
+    width: 100%;
+    margin-top: 72px;
+    border-collapse: collapse;
+    font-size: var(--t-body);
+    font-variant-numeric: tabular-nums;
+  }
+  .lp-table th,
+  .lp-table td {
+    padding: 16px 20px;
+    text-align: right;
+    font-weight: 400;
+  }
+  .lp-table th:first-child,
+  .lp-table td:first-child {
+    text-align: left;
+  }
+  .lp-table thead th {
+    color: var(--lp-on-ink-2);
+    padding-bottom: 12px;
+  }
+  .lp-table tbody tr:nth-child(odd) {
+    background: #2a1f13;
+  }
+  .lp-table tbody tr:last-child {
+    font-weight: 600;
+    background: var(--lp-gold);
+    color: var(--ink);
+  }
+  .lp-table tbody tr:last-child th {
+    font-weight: 600;
+  }
+  .lp-table tbody tr > :first-child {
+    border-radius: 14px 0 0 14px;
+  }
+  .lp-table tbody tr > :last-child {
+    border-radius: 0 14px 14px 0;
+  }
+  .lp-table .lp-misses tr:last-child {
+    font-weight: 400;
+    color: inherit;
+    background: transparent;
+  }
+  .lp-table .lp-misses tr:nth-child(odd) {
+    background: #2a1f13;
+  }
+  .lp-table-paper thead th {
+    color: var(--ink-2);
+  }
+  .lp-table-paper tbody tr:nth-child(odd) {
+    background: var(--surface-2);
+  }
+  .lp-table-paper tbody tr:last-child {
+    font-weight: 400;
+    color: inherit;
+    background: transparent;
+  }
+  .lp-table-paper tbody tr:last-child:nth-child(odd) {
+    background: var(--surface-2);
+  }
+  .lp-script {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: var(--t-lead);
+  }
+  @media (max-width: 767px) {
+    .lp-table th,
+    .lp-table td {
+      padding: 12px 10px;
+    }
+    .lp-table .lp-hide-phone {
+      display: none;
+    }
+  }
+  @media (min-width: 768px) {
+    .lp-table .lp-phone-only {
+      display: none;
+    }
+  }
+
+  /* 5. Live: his confirm page, in the language you pick. */
+  .lp-live {
+    display: grid;
+    gap: 48px;
+  }
+  @media (min-width: 1024px) {
+    .lp-live {
+      grid-template-columns: 58% 1fr;
+      align-items: center;
+      gap: 0;
+    }
+  }
+  .lp-live-pick {
+    display: grid;
+    gap: 2px;
+    margin-top: 40px;
+  }
+  .lp-live-lang {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    width: fit-content;
+    min-height: 48px;
+    cursor: pointer;
+    color: var(--ink-3);
+    transition: color 160ms ease;
+  }
+  .lp-live-lang:hover,
+  .lp-live-lang[data-on] {
+    color: var(--ink);
+  }
+  .lp-live-lang:has(input:focus-visible) {
+    outline: 2px solid var(--gold);
+    outline-offset: 4px;
+    border-radius: 8px;
+  }
+  .lp-live-name {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: var(--t-row);
+    line-height: 1.25;
+  }
+  .lp-live-en {
+    font-size: var(--t-note);
+    color: var(--ink-2);
+  }
+  .lp-live-card {
+    width: 100%;
+    max-width: 460px;
+    justify-self: center;
+  }
+  @media (min-width: 1024px) {
+    .lp-live-card {
+      justify-self: end;
+    }
+  }
   .lp-card {
     border-radius: 24px;
     background: var(--surface);
@@ -246,277 +558,271 @@
   }
   @media (min-width: 640px) {
     .lp-card {
-      padding: 24px;
+      padding: 28px;
     }
   }
 
-  /* How it works: four stops. Radios drive it, so it works without script and with the arrow keys. */
-  .lp-stages .lp-stage {
-    display: none;
+  /* 6. What each side gets: the list is the section; the chosen row lies on the gold. */
+  .lp-sides {
+    margin-top: 56px;
   }
-  /* Every step's words share one cell, so the block is as tall as the longest and nothing below it jumps. */
-  .lp-clauses {
+  .lp-side {
     display: grid;
-  }
-  .lp-stages .lp-clause {
-    grid-area: 1 / 1;
-    visibility: hidden;
-  }
-  .lp-stages:has(#stage-1:checked) .lp-stage[data-stage="1"],
-  .lp-stages:has(#stage-2:checked) .lp-stage[data-stage="2"],
-  .lp-stages:has(#stage-3:checked) .lp-stage[data-stage="3"],
-  .lp-stages:has(#stage-4:checked) .lp-stage[data-stage="4"] {
-    display: block;
-    animation: lp-swap 220ms ease both;
-  }
-  .lp-stages:has(#stage-1:checked) .lp-clause[data-stage="1"],
-  .lp-stages:has(#stage-2:checked) .lp-clause[data-stage="2"],
-  .lp-stages:has(#stage-3:checked) .lp-clause[data-stage="3"],
-  .lp-stages:has(#stage-4:checked) .lp-clause[data-stage="4"] {
-    visibility: visible;
-    animation: lp-swap 220ms ease both;
-  }
-  /* Browsers without :has() show every stage, in order. */
-  @supports not selector(:has(*)) {
-    .lp-stages .lp-stage {
-      display: block;
-    }
-    .lp-clauses {
-      display: block;
-    }
-    .lp-stages .lp-clause {
-      visibility: visible;
-      margin-bottom: 16px;
-    }
-  }
-  .lp-stop {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    cursor: pointer;
-    padding-top: 4px;
-  }
-  .lp-stop-bar {
-    display: block;
-    height: 8px;
-    border-radius: 999px;
-    background: var(--surface-3);
-    transition: background-color 200ms ease;
-  }
-  .lp-stop-name {
-    font-size: 14px;
-    word-break: keep-all;
-    color: var(--ink-2);
-    transition: color 200ms ease;
-  }
-  @media (min-width: 640px) {
-    .lp-stop-name {
-      font-size: 16px;
-    }
-  }
-  .lp-stop:hover .lp-stop-name {
-    color: var(--ink);
-  }
-  /* Every stop up to the chosen one is filled: the track shows how far the weight has come. */
-  .lp-stages:has(#stage-1:checked) [data-upto~="1"] .lp-stop-bar,
-  .lp-stages:has(#stage-2:checked) [data-upto~="2"] .lp-stop-bar,
-  .lp-stages:has(#stage-3:checked) [data-upto~="3"] .lp-stop-bar,
-  .lp-stages:has(#stage-4:checked) [data-upto~="4"] .lp-stop-bar {
-    background: var(--ink);
-  }
-  .lp-stages:has(#stage-1:checked) label[for="stage-1"] .lp-stop-name,
-  .lp-stages:has(#stage-2:checked) label[for="stage-2"] .lp-stop-name,
-  .lp-stages:has(#stage-3:checked) label[for="stage-3"] .lp-stop-name,
-  .lp-stages:has(#stage-4:checked) label[for="stage-4"] .lp-stop-name {
-    color: var(--ink);
-    font-weight: 600;
-  }
-  .lp-stages:has(#stage-1:focus-visible) label[for="stage-1"],
-  .lp-stages:has(#stage-2:focus-visible) label[for="stage-2"],
-  .lp-stages:has(#stage-3:focus-visible) label[for="stage-3"],
-  .lp-stages:has(#stage-4:focus-visible) label[for="stage-4"] {
-    outline: 2px solid var(--gold);
-    outline-offset: 6px;
-    border-radius: 6px;
-  }
-
-  /* Five languages: one sheet open, the others folded into spines that show the language's name. */
-  .lp-langs {
-    display: flex;
-    gap: 8px;
-    min-height: 460px;
-  }
-  .lp-lang {
-    position: relative;
-    display: flex;
-    flex: 0 0 76px;
-    overflow: hidden;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 4px 24px;
+    padding: 10px 20px;
     border-radius: 20px;
-    background: var(--lp-tone);
-    transition: flex-basis 380ms cubic-bezier(0.22, 1, 0.36, 1);
+    text-align: left;
+    transition:
+      background-color 200ms ease,
+      color 200ms ease;
   }
-  .lp-lang-spine {
-    display: flex;
-    width: 76px;
-    flex: 0 0 76px;
-    cursor: pointer;
-    align-items: flex-start;
-    justify-content: center;
-    padding-top: 24px;
-  }
-  .lp-lang-spine span {
-    writing-mode: vertical-rl;
+  .lp-side-name {
     font-family: var(--font-display);
     font-weight: 600;
-    font-size: 26px;
-    line-height: 1;
-    white-space: nowrap;
+    font-size: var(--t-row);
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    color: var(--ink-3);
+    transition: color 200ms ease;
   }
-  .lp-lang-sheet {
-    min-width: 0;
-    flex: 1;
-    padding: 28px 32px 32px 0;
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity 200ms ease;
+  .lp-side-who {
+    font-size: var(--t-note);
+    color: var(--ink-2);
   }
-  .lp-lang:has(input:checked) {
-    flex: 1 1 auto;
-  }
-  .lp-lang:not(:has(input:checked)) .lp-lang-sheet {
+  .lp-side-text {
+    grid-column: 1 / -1;
     display: none;
+    max-width: 52ch;
+    font-size: var(--t-body);
+    line-height: 1.5;
   }
-  .lp-lang:has(input:checked) .lp-lang-sheet {
-    opacity: 1;
-    visibility: visible;
-    animation: lp-swap 320ms 120ms ease both;
+  .lp-side:hover .lp-side-name {
+    color: var(--ink);
   }
-  .lp-lang:has(input:focus-visible) {
-    outline: 2px solid var(--gold);
-    outline-offset: 3px;
+  .lp-side[aria-expanded="true"] {
+    background: var(--lp-gold);
+    padding-block: 18px 22px;
   }
-  @supports not selector(:has(*)) {
-    .lp-lang {
-      flex: 1 1 auto;
-    }
-    .lp-lang-sheet {
-      opacity: 1;
-      visibility: visible;
-    }
+  .lp-side[aria-expanded="true"] .lp-side-name,
+  .lp-side[aria-expanded="true"] .lp-side-who {
+    color: var(--ink);
   }
-  @media (max-width: 899px) {
-    .lp-langs {
-      flex-direction: column;
-      min-height: 0;
+  .lp-side[aria-expanded="true"] .lp-side-text {
+    display: block;
+    margin-top: 6px;
+  }
+  .lp-side:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  /* 7. The honest limits, as reading text. */
+  .lp-faq {
+    display: grid;
+    gap: 40px;
+  }
+  .lp-faq-text {
+    font-size: var(--t-body);
+    line-height: 1.55;
+  }
+  .lp-faq-text p {
+    break-inside: avoid;
+    margin-bottom: 20px;
+  }
+  .lp-faq-text b {
+    font-weight: 600;
+  }
+  .lp-faq-photo {
+    aspect-ratio: 4 / 5;
+    margin-top: 32px;
+    max-width: 360px;
+  }
+  @media (min-width: 1024px) {
+    .lp-faq {
+      grid-template-columns: 25% 1fr;
+      gap: 0 8%;
     }
-    .lp-lang {
-      flex: none;
-      flex-direction: column;
-    }
-    .lp-lang-spine {
-      width: auto;
-      flex: none;
-      justify-content: flex-start;
-      padding: 18px 20px;
-    }
-    .lp-lang-spine span {
-      writing-mode: horizontal-tb;
-      font-size: 22px;
-    }
-    .lp-lang-sheet {
-      display: none;
-      padding: 0 20px 22px;
-    }
-    .lp-lang:has(input:checked) .lp-lang-sheet {
-      display: block;
+    .lp-faq-text {
+      columns: 2;
+      column-gap: 56px;
     }
   }
 
-  /* The questions: filled tiles, one open at a time. */
-  .lp-faq details {
-    border-radius: 18px;
-    background: var(--surface-2);
-    transition: background-color 200ms ease;
+  /* 8. The closing question, at both edges of a gold field. */
+  .lp-ask {
+    display: grid;
+    min-height: min(100svh, 760px);
+    grid-template-rows: auto 1fr auto;
+    background: var(--lp-gold);
+    color: var(--ink);
+    text-align: center;
+    padding-block: 32px 24px;
   }
-  .lp-faq details[open] {
-    background: var(--gold-wash);
+  .lp-ask-line {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: min(17vw, 168px);
+    line-height: 1;
+    letter-spacing: -0.045em;
   }
-  .lp-faq summary {
-    display: flex;
-    min-height: 72px;
-    align-items: center;
-    justify-content: space-between;
+  .lp-ask-mid {
+    display: grid;
+    place-content: center;
     gap: 16px;
-    padding: 16px 24px;
-    font-size: clamp(18px, 1.45vw, 21px);
-    font-weight: 500;
-    line-height: 1.35;
+    padding-block: 40px;
   }
-  .lp-faq summary:hover {
-    color: var(--gold-deep);
+  @media (min-width: 768px) {
+    .lp-ask {
+      min-height: max(620px, 100svh);
+    }
   }
-  .lp-plus {
-    position: relative;
-    width: 16px;
-    height: 16px;
-    flex: none;
+  .lp-ask-row {
+    display: grid;
+    gap: 12px;
+    justify-items: center;
   }
-  .lp-plus::before,
-  .lp-plus::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 6.5px;
-    width: 16px;
-    height: 3px;
-    border-radius: 2px;
-    background: currentColor;
-    transition: transform 220ms ease;
+  .lp-ask-row .lp-btn {
+    min-width: 220px;
+    min-height: 60px;
   }
-  .lp-plus::after {
-    transform: rotate(90deg);
-  }
-  .lp-faq details[open] .lp-plus::after {
-    transform: rotate(0deg);
+  @media (min-width: 768px) {
+    .lp-ask-line {
+      font-size: var(--t-giant);
+    }
+    .lp-ask-row {
+      grid-template-columns: 1fr auto 1fr;
+      gap: 32px;
+      align-items: center;
+    }
+    .lp-ask-row > :first-child {
+      justify-self: end;
+    }
+    .lp-ask-row > :last-child {
+      justify-self: start;
+    }
   }
 
-  /* Entrances: parts rise into place once as their chapter arrives (Reveal). Nothing is hidden without script. */
+  /* 9. Footer: the columns above, the name across the full width below. */
+  .lp-foot {
+    display: grid;
+    min-height: min(100svh, 860px);
+    grid-template-rows: auto 1fr auto;
+    background: var(--ink);
+    color: var(--lp-on-ink);
+    padding-top: 48px;
+    padding-bottom: 20px;
+  }
+  .lp-foot-cols {
+    display: grid;
+    gap: 32px 24px;
+    grid-template-columns: 1fr 1fr;
+    font-size: var(--t-note);
+  }
+  @media (min-width: 1024px) {
+    .lp-foot-cols {
+      grid-template-columns: 2fr 1fr 1fr 2fr;
+    }
+  }
+  .lp-foot-cols a {
+    display: inline-flex;
+    min-height: 32px;
+    align-items: center;
+    color: var(--lp-on-ink-2);
+    text-underline-offset: 4px;
+  }
+  .lp-foot-cols a:hover {
+    color: var(--lp-on-ink);
+    text-decoration: underline;
+  }
+  .lp-foot-soft {
+    color: var(--lp-on-ink-2);
+  }
+  .lp-wordmark {
+    display: block;
+    width: 100%;
+    margin-top: 48px;
+    fill: var(--lp-on-ink);
+  }
+
+  .lp-photo-credit a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  /* Motion. The headline rises from behind its baseline on load; parts of each section rise once as it
+     arrives (Reveal); the stops grow into the bar; photographs settle as they scroll through. */
   @media (prefers-reduced-motion: no-preference) {
+    .lp-h1 .lp-line > span {
+      animation: lp-rise 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    .lp-h1 .lp-line + .lp-line > span {
+      animation-delay: 110ms;
+    }
+    .lp-hero-copy,
+    .lp-top {
+      animation: lp-fade 700ms ease 420ms both;
+    }
     .lp[data-motion] [data-reveal]:not([data-in]) {
       opacity: 0;
       transform: translateY(24px);
     }
     .lp[data-motion] [data-reveal] {
       transition:
-        opacity 560ms cubic-bezier(0.22, 1, 0.36, 1),
-        transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+        opacity 640ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 640ms cubic-bezier(0.22, 1, 0.36, 1);
       transition-delay: calc(var(--i, 0) * 80ms);
+    }
+    .lp[data-motion] .lp-stages-bar:not([data-in]) .lp-stage {
+      transform: scaleX(0.2);
+      opacity: 0;
+    }
+    .lp-stages-bar .lp-stage {
+      transform-origin: left center;
+      transition:
+        transform 900ms cubic-bezier(0.16, 1, 0.3, 1),
+        opacity 500ms ease;
+      transition-delay: calc(var(--i, 0) * 90ms);
     }
     .lp-lock-in {
       animation: lp-lock 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .lp-lang,
-    .lp-bar,
-    .lp-btn {
-      transition: none;
-    }
-    .lp-stages [data-stage] {
-      animation: none !important;
+    @supports (animation-timeline: view()) {
+      .lp-photo img {
+        animation: lp-settle linear both;
+        animation-timeline: view();
+        animation-range: entry 0% cover 60%;
+      }
     }
   }
 }
 
-@keyframes lp-swap {
+@keyframes lp-rise {
+  from {
+    transform: translateY(105%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes lp-fade {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
     transform: none;
+  }
+}
+@keyframes lp-settle {
+  from {
+    transform: scale(1.12);
+  }
+  to {
+    transform: scale(1);
   }
 }
 @keyframes lp-lock {

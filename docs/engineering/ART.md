@@ -10,15 +10,15 @@ Hand-painted gouache illustration with real gold-leaf accents, visible paper gra
 
 | Name | Shape | Subject | Meant for |
 |---|---|---|---|
-| hero-scale | 3:2 | Hands placing a gold chain on a jeweller's scale, a phone pointed at it | Landing hero, Android sign-in |
-| bench | 4:5 | A goldsmith's bench: blowpipe, ring mandrel, gold wire, touchstone, tweezers | Web sign-in |
+| hero-scale | 3:2 | Hands placing a gold chain on a jeweller's scale, a phone pointed at it | Android sign-in |
+| bench | 4:5 | A goldsmith's bench: blowpipe, ring mandrel, gold wire, touchstone, tweezers | Not in use (the web sign-in shows a photograph now) |
 | scale-rest | 1:1 | A balance scale at rest, empty pan, one brass weight | Nothing weighed yet (board, home) |
 | pouches | 1:1 | Four tied cloth pouches, one open with gold inside | No lots yet |
 | handover | 1:1 | Two hands passing a small packet of gold | Confirmed and locked, receipts |
 | slips | 1:1 | Blank slips under a brass paperweight, gold wax seal | Nothing to approve, papers |
 | stools | 1:1 | Two low stools at a bench, nobody there yet | No people yet |
 | chai | 1:1 | A glass of chai on the bench, tools laid down | All clear, nothing needs you |
-| bead | 1:1 | One gold bead alone | Not found, errors |
+| bead | 1:1 | One gold bead alone | A link that does not work |
 | touchstone | 1:1 | Touchstone with gold streaks, a ring, a testing needle | Touch and purity, evidence |
 
 ## Files

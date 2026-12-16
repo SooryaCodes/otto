@@ -74,7 +74,7 @@ Weights always show three decimals, then the unit after a narrow no-break space 
 - **Resolved items:** an alert or draft whose subject was decided elsewhere leaves the list on its own. It is never shown as a draft to approve; the web Otto AI page and Android Needs you keep them folded under "Resolved (n)", each with its reason in ink-2, and nothing to tap.
 - **Paid and left:** a settlement he approved shows two figures side by side on gold-wash, "Paid, he said OK" and "Left to pay", with what waits for his OK as one ink-2 line under them. A payment waiting for his OK is never counted as paid anywhere.
 - **Waiting for OK:** metal weighed but not yet OK'd by the other side is not in the ledger, so it never counts in a balance; it is shown as a note beside the balance ("35.000 g waits for OK") on the owner's side, and as "Waiting for you" with a "Check this weight" button at the top of the karigar's account.
-- **Selection and focus:** selected text on a pale gold (`#EAD9AD`), focus a 2 px gold ring; on the landing's bar the ring takes the bar's ink so it shows over the gold chapter.
+- **Selection and focus:** selected text on a pale gold (`#EAD9AD`), focus a 2 px gold ring; on the landing's gold field the ring takes the ink so it shows.
 - **Sample marker:** made-up data is marked with a gold dot and the word "Sample", never "simulated", "fixtures" or "placeholder".
 - **Form fields:** a 14px ink-2 label over a filled surface-2 field, 48px tall; buttons beside a field are 48px too, so a row of field and buttons lines up. No white fields inside grey panels.
 - **Empty state:** one sentence of what will appear here, and the action that makes it appear.
@@ -92,9 +92,9 @@ Weights always show three decimals, then the unit after a narrow no-break space 
 | Bench (tablet) | Who am I, and what is waiting for me? | Name tiles, then a PIN pad | The weighings waiting, each with OK |
 | Dispute (owner) | Where does this dispute stand, and what do I do next? | The weight as read, beside its photo | What each side said; the steps with the current one marked; the one next move. Closed: the agreed weighing on gold-wash with its status |
 | Record (lender) | Can I trust this karigar? | Gold handled and on-time share | Wastage against terms, disputes, consent end date |
-| Landing | What is Otto? | A named karigar in one moment, and the live confirm page beside it | Proof (the held-out reply test), the four steps as stops, five languages, what each side gets, the honest limits, one action: the sample workshop |
+| Landing | What is Otto? | The two-line statement "Every gram, signed by both." and one sentence | Photographs of the trade, the four stops as one bar sized by how long each lasts, his word against Otto's reading, the reply test as a table, his confirm page in the language you pick, what each side gets, the honest limits, a closing question with two doors into the sample |
 
-**Landing hero.** One scene. From 1024 px: the words on the left (two-line headline, one sentence, the sample button, a quiet proof line), centred on the scene; the scene on the right starts at the bar's lower edge, so the workshop's hands in the hero painting reach in from above, and the live confirm card stands on the bench in front of the scale, overlapping the painting's foot by 13% of its width. The painting's width comes from the screen's height (420 to 620 px), so OK and Problem stay on the first screen at 1440 by 900 and 1280 by 800. Phones and tablets: the words, the caption, the card, then the painting tucked under the card's foot (its top edge, a cut through a sleeve, sits behind the card). The sample buttons post straight into the sample.
+**Landing.** Type first, and real photographs of goldsmiths at work (Wikimedia Commons, credited in the footer) instead of the painted series. The first screen is words only: the statement hangs from a 42% axis under a deliberate empty band, with the sentence and the sample button in the left columns; the photographs start at the fold. One section is ink (the reply test), one is the gold as a full field (the closing question), the footer is ink with the name across its full width. The live confirm card is the page's one interactive piece: pick his language and tap OK or Problem. The sign-in, 404, error and How we test pages use the same top row and type. Styles live in `apps/web/src/components/landing/landing.css`.
 
 ## Illustrations
 
@@ -105,7 +105,7 @@ Ten painted pieces in one series: gouache and gold leaf, one gold hue and ink br
 - Done: the moment a weighing locks (the confirm page after OK, the Weigh result once the other side says OK, the sample workshop after Reply OK).
 - All clear: nothing needs you.
 - Sign-in: one piece to open on.
-- Errors and missing pages: the bead.
+- A link that does not work: the bead.
 
 **When not to**
 - Never next to a weight a person is checking: not on the confirm page before OK, not on the Weigh result while it waits, not beside the Checker.
@@ -120,24 +120,21 @@ Ten painted pieces in one series: gouache and gold leaf, one gold hue and ink br
 |---|---|---|---|---|
 | spot | 80 px | 96 px | 72 dp | beside one line: an all-clear row, the evidence card, the lender record |
 | empty | 168 px | 208 px | 160 dp | empty states, the confirm page after OK, the Weigh result once locked |
-| moment | 224 px | 288 px | 220 dp | not found, errors |
-| hero | full width, up to 520 px, under the live card | the right half from 1024 px, 420 to 620 px wide by the screen's height | 82% of the width, up to 300 dp | landing hero, Android sign-in |
-
-The web sign-in bench is 128 px on phones and 200 px from 640 px.
+| moment | 224 px | 288 px | 220 dp | Android errors |
+| hero | full width, up to 520 px, under the live card | the right half from 1024 px, 420 to 620 px wide by the screen's height | 82% of the width, up to 300 dp | Android sign-in |
 
 **Which piece**
 
 | Piece | Where |
 |---|---|
-| hero-scale | Landing hero, Android sign-in |
-| bench | Web sign-in |
+| hero-scale | Android sign-in |
 | scale-rest | Board with no karigars yet, Android home with no weighings yet |
 | pouches | No lots (web and Android) |
 | slips | Otto AI with nothing to approve (web) |
 | chai | Nothing needs you (board), Needs you all clear (Android), bench and a karigar's account with nothing waiting |
 | stools | People with no one yet (Android) |
 | handover | Confirm page after OK, Weigh result once locked (Android) |
-| bead | Not found, errors, a link that does not work |
+| bead | A link that does not work |
 | touchstone | Lot evidence download, the lender's record |
 
 **Motion.** Fade in and rise 10 px over 280 ms, ease out. Off for prefers-reduced-motion on the web, and when the phone has animations off on Android. Art never loops or moves after it lands.

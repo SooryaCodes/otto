@@ -53,3 +53,4 @@ apps/api/var/
 apps/android/keystore.properties
 apps/android/.kotlin/
 .vercel
+.taste-skill/

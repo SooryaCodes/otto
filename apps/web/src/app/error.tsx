@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Art } from "@/components/otto/art";
+import { SiteTop } from "@/components/landing/site-top";
+import "@/components/landing/landing.css";
 import { isLocale, type Locale } from "@/i18n/locales";
 import type en from "@/messages/en.json";
 
@@ -22,7 +23,7 @@ function chooseLocale(): Locale {
 }
 
 /**
- * When a page breaks: the gold bead, one plain line, and a way to try again.
+ * When a page breaks: one plain line, set large, and a way to try again.
  * Error boundaries run in the browser, so the words load on demand for the
  * one language needed; no page carries all five for a moment that rarely comes.
  */
@@ -41,26 +42,22 @@ export default function ErrorPage({ retry }: { error: unknown; retry: () => void
   }, []);
 
   return (
-    <main lang={text?.locale} className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center px-5 py-16 text-center">
-      <Art name="bead" size="moment" preload />
-      <div aria-live="polite" className="flex min-h-48 flex-col items-center">
+    <div lang={text?.locale} className="lp flex min-h-dvh flex-col">
+      <SiteTop />
+      <main aria-live="polite" className="lp-frame flex flex-1 flex-col items-center justify-center py-16 text-center">
         {text ? (
           <>
-            <h1 className="title mt-2">{text.t.errorTitle}</h1>
-            <p className="mt-3 text-ink-2">{text.t.errorBody}</p>
-            <button
-              type="button"
-              onClick={() => retry()}
-              className="mt-8 inline-flex min-h-12 items-center justify-center rounded-full bg-ink px-7 font-semibold text-ground active:translate-y-px"
-            >
+            <h1 className="lp-display max-w-[12ch]">{text.t.errorTitle}</h1>
+            <p className="lp-lead mt-6">{text.t.errorBody}</p>
+            <button type="button" onClick={() => retry()} className="lp-btn lp-btn-ink mt-10">
               {text.t.retry}
             </button>
-            <Link href="/" className="mt-2 inline-flex min-h-12 items-center font-medium text-gold-deep hover:underline hover:underline-offset-4">
+            <Link href="/" className="lp-link mt-3">
               {text.t.home}
             </Link>
           </>
         ) : null}
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }

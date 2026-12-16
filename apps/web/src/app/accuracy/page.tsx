@@ -1,106 +1,236 @@
+import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Disclosure } from "@/components/otto/disclosure";
-import { Logo } from "@/components/otto/logo";
-import { Simulated } from "@/components/otto/simulated";
+import { startDemo } from "@/app/actions";
+import { Reveal } from "@/components/landing/reveal";
+import { SiteTop } from "@/components/landing/site-top";
+import "@/components/landing/landing.css";
 import { accuracyReport } from "@/lib/accuracy";
 import { formatDate } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { replyMisses, replyRows, replyTestDate, replyTotal } from "@/lib/reply-test";
 
-export const metadata: Metadata = { title: "Reading accuracy" };
+export const metadata: Metadata = {
+  title: "How we test",
+  description: "What Otto has been tested on, the numbers, the replies it got wrong, and what is not tested yet.",
+  alternates: { canonical: "/accuracy" },
+};
 
 // Read the env (fixtures or not) per request, not at build time.
 export const dynamic = "force-dynamic";
+
+const CODE = "https://github.com/SooryaCodes/otto/tree/main/eval";
+const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 
 function share(part: number, whole: number): string {
   return whole === 0 ? "" : `${Math.round((part / whole) * 100)}%`;
 }
 
-const COLS = "grid grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_minmax(0,1.3fr)] items-center gap-4";
-
 export default function AccuracyPage() {
   const report = accuracyReport();
-  const columns = [
-    { key: "phoneRight", label: "Phone right" },
-    { key: "cloudRight", label: "Cloud right" },
-    { key: "bothAgree", label: "Both agree" },
-  ] as const;
   const photos = report.rows.reduce((sum, r) => sum + r.photos, 0);
   const wrong = report.rows.reduce((sum, r) => sum + r.wrongAccepted, 0);
+  const i = (n: number) => ({ "--i": n }) as React.CSSProperties;
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-5 pb-16">
-      <div className="flex h-16 items-center">
-        <Logo />
-      </div>
+    <div id="accuracy" className="lp">
+      <Reveal rootId="accuracy" />
+      <SiteTop>
+        <Link href="/login">Sign in</Link>
+      </SiteTop>
 
-      <header className="mt-8">
-        <h1 className="title">Reading accuracy</h1>
-        <p className="mt-2 max-w-2xl text-ink-2">A weight goes forward only when the phone and a cloud model read the same digits.</p>
+      <header className="lp-frame pt-[clamp(72px,10vw,160px)] pb-[clamp(72px,8vw,128px)]">
+        <h1 className="lp-display">How we test Otto</h1>
+        <p className="lp-lead mt-8 max-w-[52ch]">
+          Two things decide whether a weight is right: how the scale is read, and what the karigar replies. Here is what we have tested, the replies we
+          got wrong, and what is not tested yet.
+        </p>
       </header>
 
-      {report.rows.length === 0 ? (
-        <p className="mt-8 rounded-[20px] bg-surface p-6 text-ink-2">No run is published yet. Results appear here once a real set of scale photos has been read.</p>
-      ) : (
-        <>
-          <section aria-label="Wrong weights accepted" className="mt-8 rounded-[20px] bg-surface p-5 sm:p-8">
-            <p className="text-ink-2">Wrong weights accepted</p>
-            <p className={cn("figure num mt-3", wrong > 0 && "text-bad")}>{wrong}</p>
-            <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-2">
-              <span>
-                Out of <span className="num">{photos}</span> photos
-              </span>
-              {report.sample ? <Simulated>Sample numbers, not a real run</Simulated> : report.runAt ? <span>Run of {formatDate(report.runAt)}</span> : null}
-            </p>
-          </section>
-
-          <section aria-labelledby="by-source" className="mt-6 rounded-[20px] bg-surface p-2 sm:p-3">
-            <h2 id="by-source" className="px-3 pt-3 pb-2 text-lg font-semibold">
-              By kind of photo
+      <main>
+        {/* The reply test: the number, how it was made, and every miss. */}
+        <section aria-labelledby="replies-title" className="lp-section lp-ink">
+          <div className="lp-frame">
+            <h2 id="replies-title" className="lp-display lp-proof-title" data-reveal>
+              <span className="block">Zero false OKs</span>
+              <span className="lp-indent">in {replyTotal.replies} replies</span>
             </h2>
-            <div className="overflow-x-auto">
-              <div className="min-w-[640px]">
-                <div className={cn(COLS, "px-3 pt-1 pb-1 text-sm text-ink-2")}>
-                  <span>Photos taken</span>
-                  <span className="text-right">Photos</span>
-                  {columns.map((col) => (
-                    <span key={col.key} className="text-right">
-                      {col.label}
-                    </span>
-                  ))}
-                  <span className="text-right whitespace-nowrap">Wrong accepted</span>
-                </div>
-                <ul>
-                  {report.rows.map((row) => (
-                    <li key={row.source} className={cn(COLS, "min-h-14 rounded-[14px] px-3 py-2 hover:bg-surface-2")}>
-                      <span className="font-medium">{row.source}</span>
-                      <span className="num text-right">{row.photos}</span>
-                      {columns.map((col) => (
-                        <span key={col.key} className="text-right">
-                          <span className="num">{row[col.key]}</span>{" "}
-                          <span className="num text-sm text-ink-2">{share(row[col.key], row.photos)}</span>
-                        </span>
-                      ))}
-                      <span className={cn("num text-right font-semibold", row.wrongAccepted > 0 && "text-bad")}>{row.wrongAccepted}</span>
-                    </li>
-                  ))}
-                </ul>
+            <div className="mt-16 grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-[8%]">
+              <div className="lp-body grid content-start gap-5" data-reveal style={i(1)}>
+                <p>
+                  We wrote {replyTotal.replies} short replies the way karigars answer, ten in each language, some typed and some spoken. They were written
+                  after Otto&apos;s word lists were set, and were never used to change them. They are invented: no real messages and no real people.
+                </p>
+                <p>
+                  A reply counts as right only when Otto reads it the way it was meant. The number that must stay at zero is a reply taken as an OK when it
+                  was not one, because an OK locks the weight.
+                </p>
+                <p className="text-[var(--lp-on-ink-2)]">
+                  Last run {replyTestDate}.{" "}
+                  <a href={`${CODE}/replies`} className="font-semibold text-[var(--lp-on-ink)] underline underline-offset-4">
+                    The test and its replies are in the public code
+                  </a>
+                  .
+                </p>
               </div>
+              <table className="lp-table !mt-0" data-reveal style={i(2)}>
+                <caption className="sr-only">The reply test, by language</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Language</th>
+                    <th scope="col">Replies</th>
+                    <th scope="col">Read right</th>
+                    <th scope="col">
+                      <span className="lp-hide-phone">Taken as OK by mistake</span>
+                      <span className="lp-phone-only">False OK</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {replyRows.map((r) => (
+                    <tr key={r.code}>
+                      <th scope="row">
+                        <span lang={r.code} className="lp-script">
+                          {r.name}
+                        </span>
+                      </th>
+                      <td>{r.replies}</td>
+                      <td>{r.right}</td>
+                      <td>{r.falseOk}</td>
+                    </tr>
+                  ))}
+                  <tr>
+                    <th scope="row">All five</th>
+                    <td>{replyTotal.replies}</td>
+                    <td>{replyTotal.right}</td>
+                    <td>{replyTotal.falseOk}</td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
-          </section>
-        </>
-      )}
 
-      <Disclosure label="Why?" className="mt-6">
-        The phone reads the scale display. A cloud model reads the same photo on its own. Plain code compares them, and when they disagree nothing is
-        guessed: the owner retakes the photo. Photos used for these tests stay out of the public repo; only the counts are published.
-      </Disclosure>
+            <h3 className="lp-heading mt-[clamp(96px,10vw,160px)]" data-reveal>
+              The {WORDS[replyMisses.length] ?? replyMisses.length} replies it got wrong
+            </h3>
+            <p className="lp-body mt-4 max-w-[56ch] text-[var(--lp-on-ink-2)]" data-reveal style={i(1)}>
+              Each one was read as unclear, so Otto asked the karigar again instead of guessing. None was locked.
+            </p>
+            <table className="lp-table !mt-10" data-reveal style={i(2)}>
+              <caption className="sr-only">Replies the test got wrong</caption>
+              <thead>
+                <tr>
+                  <th scope="col">His reply</th>
+                  <th scope="col" className="lp-hide-phone">
+                    Language
+                  </th>
+                  <th scope="col">He meant</th>
+                  <th scope="col">Otto read</th>
+                </tr>
+              </thead>
+              <tbody className="lp-misses">
+                {replyMisses.map((m) => (
+                  <tr key={`${m.lang}-${m.text}`}>
+                    <th scope="row">
+                      <span lang={m.lang} className="lp-script">
+                        {m.text}
+                      </span>
+                    </th>
+                    <td className="lp-hide-phone">{m.language}</td>
+                    <td>{m.meant}</td>
+                    <td>{m.readAs}, asked again</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
 
-      <p className="mt-10">
-        <Link href="/" className="font-medium text-gold-deep hover:underline hover:underline-offset-4">
+        {/* Reading the scale: the rule, and the honest state of the numbers. */}
+        <section aria-labelledby="scale-title" className="lp-section lp-frame">
+          <div className="grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-[8%]">
+            <div>
+              <h2 id="scale-title" className="lp-display" data-reveal>
+                Reading the scale
+              </h2>
+              <p className="lp-lead mt-8" data-reveal style={i(1)}>
+                A weight goes forward only when the phone and a cloud model read the same digits. Plain code compares the two; when they disagree nothing is
+                guessed, and the owner takes the photo again.
+              </p>
+            </div>
+            {report.rows.length === 0 ? (
+              <div className="lp-body grid content-start gap-5 lg:pt-4" data-reveal style={i(2)}>
+                <p className="lp-heading">Not tested on real workshop photos yet.</p>
+                <p>
+                  The next run uses real weighings from a workshop, with each weight confirmed by both sides, and counts each kind of photo on its own:
+                  open photo sets of scale displays, our own photos in hard light, and the workshop&apos;s.
+                </p>
+                <p>
+                  The figure we will publish first is the one that must be zero: wrong weights accepted. The photos stay private; only the counts are shown
+                  here.
+                </p>
+              </div>
+            ) : (
+              <div data-reveal style={i(2)}>
+                <p className="lp-heading">
+                  {wrong} wrong {wrong === 1 ? "weight" : "weights"} accepted, out of {photos} photos
+                </p>
+                <p className="lp-note mt-2 text-ink-2">
+                  {report.sample ? "Sample numbers, not a real run." : report.runAt ? `Run of ${formatDate(report.runAt)}.` : null}
+                </p>
+                <table className="lp-table lp-table-paper !mt-8">
+                  <caption className="sr-only">Scale reading, by kind of photo</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Photos taken</th>
+                      <th scope="col">Photos</th>
+                      <th scope="col" className="lp-hide-phone">
+                        Phone right
+                      </th>
+                      <th scope="col" className="lp-hide-phone">
+                        Cloud right
+                      </th>
+                      <th scope="col">Both agree</th>
+                      <th scope="col">Wrong accepted</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.rows.map((row) => (
+                      <tr key={row.source}>
+                        <th scope="row">{row.source}</th>
+                        <td>{row.photos}</td>
+                        <td className="lp-hide-phone">{share(row.phoneRight, row.photos)}</td>
+                        <td className="lp-hide-phone">{share(row.cloudRight, row.photos)}</td>
+                        <td>{share(row.bothAgree, row.photos)}</td>
+                        <td>{row.wrongAccepted}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section aria-labelledby="try-title" className="lp-section !pt-0 lp-frame text-center">
+          <h2 id="try-title" className="lp-display" data-reveal>
+            See it for yourself
+          </h2>
+          <p className="lp-lead mx-auto mt-6 max-w-[44ch]" data-reveal style={i(1)}>
+            The sample workshop runs the same reading and the same reply check, on made-up names.
+          </p>
+          <form action={startDemo} className="mt-10" data-reveal style={i(2)}>
+            <button type="submit" className="lp-btn lp-btn-ink">
+              Open the sample workshop <ArrowRight aria-hidden className="size-[18px]" />
+            </button>
+          </form>
+        </section>
+      </main>
+
+      <footer className="lp-frame flex flex-wrap items-center justify-between gap-4 pb-10">
+        <Link href="/" className="lp-link">
           Back to Otto
         </Link>
-      </p>
-    </main>
+        <p className="lp-note text-ink-2">© 2026 Zevora Labs</p>
+      </footer>
+    </div>
   );
 }
