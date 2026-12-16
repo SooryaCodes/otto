@@ -51,11 +51,11 @@ A release build talks only to the real API (no sample data), and allows plain HT
 A small build anyone can install to try Otto on a phone:
 
 ```sh
-./gradlew :app:assembleDemo         # app/build/outputs/apk/demo/app-demo.apk, about 24 MB
+./gradlew :app:assembleDemo         # app/build/outputs/apk/demo/app-demo.apk, about 28 MB
 ```
 
 - Optimised by R8 like release, from the same keep rules.
-- Opens on the sample workshop (`DEFAULT_USE_FAKE`), with the sample controls of a debug build (`ALLOW_SAMPLE`).
+- Talks to the live API (`DEFAULT_BASE_URL`): **Use the sample workshop** signs in to the same sample workshop as [otto.zevora.io/demo](https://otto.zevora.io/demo), so a weighing made on the phone shows on the board. The offline sample and the other controls of a debug build stay one switch away (`ALLOW_SAMPLE`).
 - Native code for arm64 and armv7 only.
 - Installs next to the real app as `com.zevoralabs.otto.demo` (version name ends in `-demo`).
 - Signed with the debug key, so it is for sharing and testing, never for the Play Store.

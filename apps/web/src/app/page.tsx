@@ -523,6 +523,7 @@ export default async function Home() {
             <Link href={sampleLinks.account}>A karigar&apos;s page</Link>
             <Link href="/login">Sign in</Link>
             <a href="#try">Try his OK</a>
+            <a href="https://github.com/SooryaCodes/otto/releases/latest">Android app</a>
           </nav>
           <nav aria-label="Read" className="flex flex-col items-start">
             <p className="mb-1 font-semibold">Read</p>

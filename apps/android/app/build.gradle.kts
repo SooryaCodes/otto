@@ -72,11 +72,13 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
         }
-        // A small build anyone can install to try Otto: optimised like release, opens on the sample
-        // workshop, signed with the debug key, and installs next to the real app.
+        // A small build anyone can install to try Otto: optimised like release, talks to the live API
+        // (the sample workshop there is the one on otto.zevora.io/demo), keeps the offline sample one
+        // switch away, is signed with the debug key, and installs next to the real app.
         create("demo") {
             initWith(getByName("release"))
-            buildConfigField("boolean", "DEFAULT_USE_FAKE", "true")
+            buildConfigField("String", "DEFAULT_BASE_URL", "\"https://api-production-b43a060e.up.railway.app/v1\"")
+            buildConfigField("boolean", "DEFAULT_USE_FAKE", "false")
             buildConfigField("boolean", "ALLOW_SAMPLE", "true")
             applicationIdSuffix = ".demo"
             versionNameSuffix = "-demo"

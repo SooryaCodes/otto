@@ -100,7 +100,7 @@ Drafted from signed entries, every number computed in code: [delivery challan](p
 
 ## Status
 
-Working prototype. It runs end to end on sample data with no keys, and is live at [otto.zevora.io](https://otto.zevora.io) (website on Vercel, API on Railway, Postgres and file storage on Supabase). There, the cloud reader (OpenAI) and voice (Sarvam speech to text and spoken receipts) are switched on. WhatsApp and Otto AI still run simulated, so a karigar's reply is stood in for by a button on the sample workshop.
+Working prototype. It runs end to end on sample data with no keys, and is live at [otto.zevora.io](https://otto.zevora.io) (website on Vercel, API on Railway, Postgres and file storage on Supabase). There, the cloud reader (OpenAI) and voice (Sarvam speech to text and spoken receipts) are switched on. WhatsApp and Otto AI still run simulated, so a karigar's reply is stood in for by a button on the sample workshop. The Android app is a [download from Releases](https://github.com/SooryaCodes/otto/releases/latest): tap **Use the sample workshop** and it works on the same sample as the website.
 
 **Weighing and proof**
 - A scale photo read on the phone and in the cloud; the Checker accepts it only when both readings agree.
@@ -129,7 +129,7 @@ Working prototype. It runs end to end on sample data with no keys, and is live a
 
 **Apps**
 - Web: the owner's pages, the karigar's account, the confirm, bench, guardian and lender pages, and the landing page.
-- Android: the owner's app, with an offline queue and an on-device reading. A demo build (`./gradlew :app:assembleDemo`, about 24 MB) opens on the sample workshop and installs next to the real app.
+- Android: the owner's app, with an offline queue and an on-device reading. A demo build ([download](https://github.com/SooryaCodes/otto/releases/latest), or `./gradlew :app:assembleDemo`, about 28 MB) signs in to the live sample workshop and installs next to the real app.
 - One design for both ([DESIGN.md](docs/engineering/DESIGN.md)), audited screen by screen ([web](docs/engineering/DESIGN-AUDIT.md), [Android](docs/engineering/DESIGN-AUDIT-ANDROID.md)), with ten painted illustrations ([ART.md](docs/engineering/ART.md)).
 
 Simulated and labelled: WhatsApp sending, the cloud reading, speech to text and text to speech when no keys are set, the bank feed, the GST, e-way and IRN portals, and the lender connection. The WhatsApp templates are not registered with Meta yet. Translations are drafts until native speakers from the trade check them; legal texts are drafts until a lawyer checks them.
