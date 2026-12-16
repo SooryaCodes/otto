@@ -23,7 +23,7 @@ export function LiveConfirm({ intro, languages, weight, initial }: { intro: Reac
     <div className="lp-live">
       <div>
         {intro}
-        <div className="lp-live-pick" role="radiogroup" aria-label="His language" data-reveal style={{ "--i": 2 } as React.CSSProperties}>
+        <div className="lp-live-pick" role="radiogroup" aria-label="His language">
           {languages.map((l) => (
             <label key={l.code} className="lp-live-lang" data-on={l.code === current.code ? "" : undefined}>
               <input type="radio" name="live-lang" value={l.code} checked={l.code === current.code} onChange={() => setCode(l.code)} className="sr-only" />
@@ -34,9 +34,7 @@ export function LiveConfirm({ intro, languages, weight, initial }: { intro: Reac
           ))}
         </div>
       </div>
-      <div className="lp-live-card" data-reveal style={{ "--i": 1 } as React.CSSProperties}>
-        <ConfirmCard key={current.code} words={current.words} weight={weight} />
-      </div>
+      <ConfirmCard key={current.code} words={current.words} weight={weight} />
     </div>
   );
 }

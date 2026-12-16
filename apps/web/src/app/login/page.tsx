@@ -5,7 +5,7 @@ import { SiteTop } from "@/components/landing/site-top";
 import "@/components/landing/landing.css";
 import { Simulated } from "@/components/otto/simulated";
 import { isFakeApi } from "@/lib/api";
-import handsEngraving from "../../../public/photos/hands-engraving-goa.jpg";
+import karigar from "../../../public/landing/karigar.jpg";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Sign in", alternates: { canonical: "/login" } };
@@ -35,7 +35,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           </Link>
         </div>
         <figure className="lp-photo hidden h-[min(78svh,760px)] lg:block">
-          <Image src={handsEngraving} alt="An old goldsmith's hands engraving a gold ring at a wooden bench" sizes="50vw" placeholder="blur" priority />
+          <Image src={karigar} alt="A goldsmith at his bench, reading his phone" sizes="50vw" placeholder="blur" priority className="object-[50%_30%]" />
         </figure>
       </main>
     </div>

@@ -1,33 +1,34 @@
 /*
-  The landing page (src/app/page.tsx). Type and nothing else on the first screen; the weight, his word
-  and the reply test are the pictures, with a few real photographs of the trade between them. Paper and
-  ink, one section inverted, one in the gold as a full field. No grid backgrounds, no hairlines, no
-  outlined boxes, no gradients; nothing at rest floats.
+  The public pages: the landing (src/app/page.tsx), How we test, sign-in, 404 and error.
+  Otto's ground and one gold, Anek for headings and figures, Geist for reading. The landing is a set of
+  bento tiles: white or tone-stepped surfaces on the ground, no borders, the real app in phone frames,
+  and pictures made for this page.
 */
 
 @layer components {
   .lp {
-    --lp-margin: clamp(20px, 3.4vw, 48px);
-    --lp-max: 1600px;
+    --lp-margin: clamp(16px, 3vw, 40px);
+    --lp-max: 1240px;
     --lp-gold: #a8812a;
     --lp-on-ink: #f6f3ee;
     --lp-on-ink-2: #bdb2a3;
+    --lp-radius: 28px;
+    --lp-gap: 12px;
+    --lp-pad: clamp(24px, 2.6vw, 36px);
 
-    /* Seven steps on the whole page. */
-    --t-giant: clamp(72px, 11vw, 168px);
-    --t-display: clamp(44px, 6.4vw, 104px);
-    --t-row: clamp(28px, 4.2vw, 64px);
-    --t-heading: clamp(26px, 2.3vw, 34px);
+    --t-display: clamp(42px, 6.4vw, 92px);
+    --t-h2: clamp(34px, 4.2vw, 60px);
+    --t-heading: clamp(22px, 1.9vw, 28px);
     --t-lead: clamp(18px, 1.4vw, 20px);
-    --t-body: 17px;
-    --t-note: 15px;
+    --t-figure: clamp(56px, 6vw, 88px);
+    --t-body: 16px;
+    --t-note: 14px;
 
     background: var(--ground);
     color: var(--ink);
     overflow-x: clip;
   }
 
-  /* One frame: the same two margins everywhere. */
   .lp-frame {
     width: 100%;
     max-width: calc(var(--lp-max) + 2 * var(--lp-margin));
@@ -35,23 +36,36 @@
     padding-inline: var(--lp-margin);
   }
   .lp-section {
-    padding-block: clamp(96px, 12vw, 200px);
+    padding-block: clamp(72px, 9vw, 136px);
     scroll-margin-top: 24px;
+  }
+  #landing .lp-section + .lp-section {
+    padding-top: 0;
   }
 
   .lp-display {
     font-family: var(--font-display);
     font-weight: 600;
     font-size: var(--t-display);
-    line-height: 0.95;
-    letter-spacing: -0.04em;
+    line-height: 0.98;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+  .lp-h2 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: var(--t-h2);
+    line-height: 1.02;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
   }
   .lp-heading {
     font-family: var(--font-display);
     font-weight: 600;
     font-size: var(--t-heading);
-    line-height: 1.1;
-    letter-spacing: -0.02em;
+    line-height: 1.12;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
   }
   .lp-lead {
     font-size: var(--t-lead);
@@ -65,6 +79,13 @@
     font-size: var(--t-note);
     line-height: 1.5;
   }
+  .lp-figure {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+    line-height: 1;
+  }
   :where(.lp) :lang(ml),
   :where(.lp) :lang(bn),
   :where(.lp) :lang(hi),
@@ -72,21 +93,20 @@
     letter-spacing: 0;
   }
 
-  /* Buttons: full round, decided once. */
+  /* Buttons: full round, one ink primary. */
   .lp-btn {
     display: inline-flex;
-    min-height: 56px;
+    min-height: 52px;
     align-items: center;
     justify-content: center;
     gap: 10px;
     border-radius: 999px;
-    padding: 0 28px;
+    padding: 0 26px;
     font-weight: 600;
     font-size: var(--t-body);
     white-space: nowrap;
     transition:
       background-color 160ms ease,
-      color 160ms ease,
       transform 140ms ease;
   }
   .lp-btn:active {
@@ -112,12 +132,17 @@
   .lp-btn-soft:hover {
     background: var(--surface-3);
   }
-  .lp-btn-paper {
-    background: var(--ground);
+  .lp-btn-white {
+    background: var(--surface);
     color: var(--ink);
   }
-  .lp-btn-paper:hover {
-    background: #fffdf8;
+  .lp-btn-white:hover {
+    background: var(--surface-3);
+  }
+  .lp-btn-sm {
+    min-height: 44px;
+    padding: 0 20px;
+    font-size: 15px;
   }
   .lp-link {
     display: inline-flex;
@@ -132,25 +157,11 @@
     text-decoration-line: underline;
   }
 
-  /* 1. Hero: a composed void, then the statement hanging from the 42% axis. */
-  .lp-hero {
-    display: grid;
-    min-height: max(600px, 78svh);
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto 1fr auto;
-    padding-top: 28px;
-    padding-bottom: 40px;
-  }
-  .lp-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 24px;
-  }
+  /* The top row on every public page. */
   .lp-mark {
     font-family: var(--font-display);
     font-weight: 600;
-    font-size: max(26px, var(--t-heading));
+    font-size: 26px;
     letter-spacing: -0.02em;
     min-height: 44px;
     display: inline-flex;
@@ -158,6 +169,7 @@
   }
   .lp-top-links {
     display: flex;
+    align-items: center;
     gap: 28px;
     font-size: var(--t-body);
   }
@@ -170,239 +182,543 @@
   .lp-top-links a:not(.lp-btn):hover {
     text-decoration: underline;
   }
-  .lp-top-axis {
+  .lp-nav {
+    display: flex;
+    min-height: 76px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding-top: 12px;
+  }
+  .lp-nav-mid {
     display: none;
   }
-  .lp-h1 {
-    font-family: var(--font-display);
-    font-weight: 600;
-    font-size: min(12.5vw, 92px);
-    line-height: 0.95;
-    letter-spacing: -0.04em;
+  @media (min-width: 900px) {
+    .lp-nav-mid {
+      display: flex;
+    }
   }
-  .lp-h1 .lp-line {
-    display: block;
-    overflow: hidden;
-    padding-bottom: 0.06em;
-    margin-bottom: -0.06em;
+
+  /* Hero: centred words, then the bench with the app standing on it. */
+  .lp-hero {
+    padding-top: clamp(40px, 6vw, 88px);
+    text-align: center;
   }
-  .lp-h1 .lp-line > span {
-    display: block;
+  .lp-hero .lp-display {
+    max-width: 15ch;
+    margin-inline: auto;
   }
-  .lp-hero-foot {
-    display: grid;
-    gap: 28px;
-  }
-  .lp-hero-copy {
-    display: grid;
-    gap: 24px;
-    justify-items: start;
-  }
-  .lp-hero-copy p {
-    max-width: 34ch;
+  .lp-hero .lp-lead {
+    max-width: 50ch;
+    margin: 24px auto 0;
   }
   .lp-hero-actions {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 24px;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 32px;
   }
-
-  @media (min-width: 1024px) {
-    .lp-hero {
-      padding-top: 44px;
-      padding-bottom: 72px;
-    }
-    .lp-top {
-      display: grid;
-      grid-template-columns: 42% 1fr auto;
-    }
-    .lp-top-axis {
-      display: flex;
-    }
-    .lp-top-links.lp-top-phone {
-      display: none;
-    }
-    .lp-hero-foot {
-      grid-template-columns: 42% 1fr;
-      align-items: end;
-      gap: 0;
-    }
-    .lp-hero-copy {
-      padding-right: 48px;
-    }
-    .lp-h1 {
-      font-size: var(--t-display);
-      grid-column: 2;
-      grid-row: 1;
-    }
-    .lp-hero-copy {
-      grid-column: 1;
-      grid-row: 1;
-    }
-  }
-
-  /* 2. How a weight gets locked: the four stops as one bar, each as wide as it lasts. */
-  .lp-stages-bar {
-    display: flex;
-    gap: 6px;
-    height: max(180px, 24vh);
-    margin-top: 64px;
-  }
-  .lp-stage {
-    flex: var(--grow) 1 0;
-    min-width: 0;
-    border-radius: 20px;
-    padding: 20px;
-    background: var(--tone);
-    color: var(--on, var(--ink));
-    font-family: var(--font-display);
-    font-weight: 600;
-    font-size: var(--t-heading);
-    line-height: 1.05;
-    letter-spacing: -0.02em;
-  }
-  .lp-stage-clauses {
-    display: flex;
-    gap: 6px;
-    margin-top: 20px;
-  }
-  .lp-stage-clauses p {
-    flex: var(--grow) 1 0;
-    min-width: 0;
-    max-width: 24ch;
-    padding-right: 12px;
-  }
-  .lp-stage-clauses p:last-child {
-    max-width: none;
-  }
-  .lp-stage-clauses p > span {
-    display: block;
-    max-width: 26ch;
-  }
-  @media (max-width: 1023px) {
-    .lp-stages-bar {
-      display: none;
-    }
-    .lp-stage-clauses {
-      flex-direction: column;
-      gap: 6px;
-      margin-top: 40px;
-    }
-    .lp-stage-clauses p {
-      max-width: none;
-      min-height: calc(var(--grow) * 2.4px + 72px);
-      flex: none;
-      border-radius: 20px;
-      padding: 18px;
-      background: var(--tone);
-      color: var(--on, var(--ink));
-    }
-    .lp-stage-clauses p::before {
-      content: attr(data-when);
-      display: block;
-      margin-bottom: 6px;
-      font-family: var(--font-display);
-      font-weight: 600;
-      font-size: var(--t-heading);
-      line-height: 1.1;
-    }
-  }
-
-  /* Photographs: full bleed or a pair, square corners, one warm treatment. */
-  .lp-photo {
-    position: relative;
-    overflow: hidden;
-    background: var(--surface-3);
-  }
-  .lp-photo img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: var(--focus, 50% 50%);
-    filter: sepia(0.18) saturate(0.82);
-  }
-  .lp-photos {
-    display: grid;
-    gap: 6px;
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .lp-photos .lp-photo {
-    aspect-ratio: 16 / 10;
-  }
-  @media (min-width: 768px) {
-    .lp-photos {
-      grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr);
-      height: min(78svh, 760px);
-    }
-    .lp-photos .lp-photo {
-      aspect-ratio: auto;
-    }
-  }
-  .lp-bleed {
-    height: min(86svh, 880px);
-  }
-  .lp-caption {
-    margin-top: 14px;
+  .lp-hero-facts {
+    margin-top: 18px;
     font-size: var(--t-note);
     color: var(--ink-2);
   }
-
-  /* 3. His word is the OK: two specimens, cut by the section's lower edge. */
-  .lp-words {
-    padding-bottom: clamp(96px, 12vw, 200px);
+  .lp-stage {
+    position: relative;
+    margin-top: clamp(44px, 5vw, 72px);
+    border-radius: 36px;
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+    background: var(--surface-3);
   }
-  .lp-words-top {
-    display: grid;
-    gap: 20px;
+  .lp-stage > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
   }
-  @media (min-width: 1024px) {
-    .lp-words-top {
-      grid-template-columns: 50% 1fr;
-      align-items: start;
-      gap: 0;
+  .lp-stage-phones {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: clamp(14px, 4vw, 56px);
+    padding-top: 7%;
+  }
+  .lp-stage-phones .lp-phone {
+    width: clamp(140px, 23%, 290px);
+  }
+  .lp-stage-phones .lp-phone + .lp-phone {
+    margin-top: 5%;
+  }
+  .lp-stage-note {
+    position: absolute;
+    left: 50%;
+    bottom: 6%;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    transform: translateX(-50%);
+    border-radius: 20px;
+    background: var(--surface);
+    padding: 8px 20px 8px 8px;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .lp-stage-note img {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+  }
+  @media (max-width: 699px) {
+    .lp-stage {
+      aspect-ratio: 4 / 5;
+      border-radius: 28px;
+    }
+    .lp-stage > img {
+      object-position: 42% 50%;
+    }
+    .lp-stage-phones {
+      padding-top: 9%;
+    }
+    .lp-stage-phones .lp-phone {
+      width: 43%;
+    }
+    .lp-stage-note {
+      bottom: 4%;
+      font-size: 14px;
     }
   }
-  .lp-specimens {
-    display: grid;
-    gap: 6px;
-    margin-top: 12vh;
+
+  /* A phone: an ink body, the real screen inside, a punch-hole camera. No device chrome beyond that. */
+  .lp-phone {
+    position: relative;
+    flex: none;
+    aspect-ratio: 780 / 1688;
+    border-radius: 14% / 6.6%;
+    background: #15100a;
+    padding: clamp(5px, 0.6vw, 8px);
   }
-  .lp-specimen {
+  .lp-phone::after {
+    content: "";
+    position: absolute;
+    top: 2.4%;
+    left: 50%;
+    width: 3.4%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #000;
+    transform: translateX(-50%);
+  }
+  .lp-phone > img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+    border-radius: 11.5% / 5.4%;
+    background: var(--ground);
+  }
+
+  /* Section openers: a centred heading and one sentence. */
+  .lp-head {
+    max-width: 780px;
+    margin-inline: auto;
+    text-align: center;
+  }
+  .lp-head .lp-lead {
+    max-width: 52ch;
+    margin: 20px auto 0;
+    color: var(--ink-2);
+  }
+
+  /* The bento: tiles on a 12-column grid, separated only by the ground. */
+  .lp-bento {
     display: grid;
-    align-content: space-between;
-    gap: 12px;
+    gap: var(--lp-gap);
+    margin-top: clamp(40px, 5vw, 64px);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lp-tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
     min-width: 0;
-    border-radius: 20px;
-    padding: 28px 28px 24px;
+    overflow: hidden;
+    border-radius: var(--lp-radius);
+    background: var(--surface);
+    padding: var(--lp-pad);
+  }
+  .lp-tile-2 {
     background: var(--surface-2);
   }
-  .lp-specimen + .lp-specimen {
+  .lp-tile-wash {
+    background: var(--gold-wash);
+  }
+  .lp-tile-ink {
     background: var(--ink);
     color: var(--lp-on-ink);
   }
-  .lp-specimen-glyph {
+  .lp-tile-gold {
+    background: var(--lp-gold);
+    color: var(--ink);
+  }
+  .lp-tile > .lp-body {
+    margin-top: 10px;
+    max-width: 44ch;
+  }
+  .lp-tile-ink > .lp-body,
+  .lp-tile-ink .lp-src {
+    color: var(--lp-on-ink-2);
+  }
+  .lp-src {
+    margin-top: 14px;
+    font-size: var(--t-note);
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .lp-big {
+    margin-top: auto;
+    padding-top: 28px;
+    font-size: var(--t-figure);
+  }
+  .lp-big small {
+    margin-left: 0.1em;
+    font-size: var(--t-heading);
+    letter-spacing: 0;
+  }
+  .lp-big + .lp-heading {
+    margin-top: 14px;
+  }
+
+  /* A photograph filling its tile, with its words on a card at the foot. */
+  .lp-tile-photo {
+    padding: 12px;
+    min-height: 440px;
+    justify-content: flex-end;
+    background: var(--surface-3);
+  }
+  .lp-tile-photo > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .lp-tile-cap {
+    position: relative;
+    max-width: 460px;
+    border-radius: 20px;
+    background: var(--surface);
+    padding: 20px 22px;
+  }
+  .lp-tile-cap .lp-body {
+    margin-top: 6px;
+  }
+
+  /* A phone standing in a tile, cut by the tile's lower edge. */
+  .lp-tile-phone {
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+    margin: auto calc(-1 * var(--lp-pad)) calc(-1 * var(--lp-pad));
+    padding-top: 28px;
+  }
+  .lp-tile-phone .lp-phone {
+    width: min(70%, 270px);
+    height: clamp(300px, 26vw, 360px);
+    aspect-ratio: auto;
+    padding-bottom: 0;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  .lp-tile-phone .lp-phone > img {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  .lp-tile-phone-2 .lp-phone {
+    width: min(42%, 230px);
+  }
+  .lp-obj {
     display: block;
-    font-family: var(--font-display);
-    font-weight: 600;
-    font-size: min(34vw, 200px);
-    line-height: 1.15;
-    letter-spacing: -0.03em;
-    white-space: nowrap;
+    width: clamp(170px, 62%, 280px);
+    height: auto;
+    aspect-ratio: 1;
+    margin: auto auto 0;
+    padding-top: 12px;
   }
-  .lp-specimen + .lp-specimen .lp-specimen-glyph {
-    letter-spacing: -0.05em;
-  }
+
   @media (min-width: 768px) {
-    .lp-specimens {
-      grid-template-columns: 1fr 1fr;
+    .lp-bento {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
     }
-    .lp-specimen-glyph {
-      font-size: clamp(120px, 15vw, 260px);
+    .lp-c4,
+    .lp-c5,
+    .lp-c6,
+    .lp-c7 {
+      grid-column: span 6;
+    }
+    .lp-c12,
+    .lp-c-wide {
+      grid-column: span 12;
+    }
+  }
+  @media (min-width: 1100px) {
+    .lp-c4 {
+      grid-column: span 4;
+    }
+    .lp-c5 {
+      grid-column: span 5;
+    }
+    .lp-c7 {
+      grid-column: span 7;
+    }
+    .lp-c-wide {
+      grid-column: span 7;
+    }
+    .lp-r2 {
+      grid-row: span 2;
     }
   }
 
-  /* 4. The reply test: a table with no lines, every second row a step in tone. */
+  /* The three steps: one tile each, its real screen at the foot. */
+  .lp-steps {
+    display: grid;
+    gap: var(--lp-gap);
+    margin-top: clamp(40px, 5vw, 64px);
+  }
+  @media (min-width: 900px) {
+    .lp-steps {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  /* The pure-gold sum inside a tile. */
+  .lp-sum {
+    display: grid;
+    gap: 2px;
+    padding-top: 20px;
+    font-variant-numeric: tabular-nums;
+  }
+  .lp-sum-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    border-radius: 14px;
+    padding: 12px 16px;
+  }
+  .lp-sum-row:nth-child(odd) {
+    background: var(--ground);
+  }
+  .lp-sum-row:last-child {
+    background: var(--gold-wash);
+    font-weight: 600;
+  }
+
+  /* Dispute steps inside a tile. */
+  .lp-flow {
+    display: grid;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 24px;
+  }
+  .lp-flow li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-radius: 14px;
+    background: var(--ground);
+    padding: 14px 16px;
+    font-size: var(--t-body);
+  }
+  .lp-flow li::before {
+    content: "";
+    width: 10px;
+    height: 10px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--gold);
+  }
+  .lp-flow li[data-done]::before {
+    background: var(--good);
+  }
+
+  /* The live tile: his confirm page in the language you pick. */
+  .lp-live {
+    display: grid;
+    gap: 32px;
+    align-items: center;
+  }
+  @media (min-width: 1000px) {
+    .lp-live {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+      gap: 56px;
+    }
+  }
+  .lp-live-pick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 28px;
+  }
+  .lp-live-lang {
+    display: inline-flex;
+    min-height: 48px;
+    align-items: center;
+    cursor: pointer;
+    border-radius: 999px;
+    background: var(--surface);
+    padding: 0 20px;
+    transition:
+      background-color 160ms ease,
+      color 160ms ease,
+      transform 140ms ease;
+  }
+  .lp-live-lang:hover {
+    background: var(--surface-3);
+  }
+  .lp-live-lang:active {
+    transform: scale(0.97);
+  }
+  .lp-live-lang[data-on] {
+    background: var(--ink);
+    color: var(--ground);
+  }
+  .lp-live-lang:has(input:focus-visible) {
+    outline: 2px solid var(--gold);
+    outline-offset: 3px;
+  }
+  .lp-live-name {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: var(--t-lead);
+  }
+  .lp-card {
+    border-radius: 24px;
+    background: var(--surface);
+    padding: 20px;
+  }
+  @media (min-width: 640px) {
+    .lp-card {
+      padding: 28px;
+    }
+  }
+
+  /* Proof: three figures from the reply test, on ink. */
+  .lp-proof {
+    display: grid;
+    gap: 28px;
+    margin-top: 40px;
+  }
+  @media (min-width: 768px) {
+    .lp-proof {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  .lp-proof .lp-figure {
+    font-size: var(--t-figure);
+  }
+  .lp-proof p + p {
+    margin-top: 8px;
+    color: var(--lp-on-ink-2);
+  }
+
+  /* Questions: plain answers in two columns of one tile. */
+  .lp-faq {
+    display: grid;
+    gap: 36px 64px;
+    margin-top: clamp(40px, 5vw, 64px);
+    border-radius: 36px;
+    background: var(--surface);
+    padding: clamp(28px, 5vw, 64px);
+  }
+  @media (min-width: 900px) {
+    .lp-faq {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .lp-faq h3 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: var(--t-lead);
+    line-height: 1.3;
+  }
+  .lp-faq p {
+    max-width: 60ch;
+    margin-top: 8px;
+    font-size: var(--t-body);
+    line-height: 1.55;
+  }
+
+  /* The last tile: one action. */
+  .lp-cta {
+    display: grid;
+    gap: 24px;
+    align-items: center;
+    overflow: hidden;
+    border-radius: 36px;
+    background: var(--gold-wash);
+    padding: clamp(32px, 5vw, 72px);
+  }
+  @media (min-width: 900px) {
+    .lp-cta {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    }
+  }
+  .lp-cta .lp-lead {
+    margin-top: 18px;
+    max-width: 42ch;
+  }
+  .lp-cta img {
+    width: 100%;
+    max-width: 400px;
+    height: auto;
+    justify-self: center;
+  }
+
+  .lp-foot {
+    padding-block: 24px 32px;
+  }
+  .lp-foot-cols {
+    display: grid;
+    gap: 28px 24px;
+    grid-template-columns: 1fr 1fr;
+    border-radius: 36px;
+    background: var(--surface);
+    padding: clamp(28px, 4vw, 48px);
+    font-size: var(--t-body);
+  }
+  @media (min-width: 900px) {
+    .lp-foot-cols {
+      grid-template-columns: 2fr 1fr 1fr;
+    }
+  }
+  .lp-foot-cols > :first-child {
+    grid-column: 1 / -1;
+  }
+  @media (min-width: 900px) {
+    .lp-foot-cols > :first-child {
+      grid-column: auto;
+    }
+  }
+  .lp-foot-cols a {
+    display: inline-flex;
+    min-height: 36px;
+    align-items: center;
+    text-underline-offset: 4px;
+  }
+  .lp-foot-cols a:hover {
+    text-decoration: underline;
+  }
+  .lp-foot-soft {
+    color: var(--ink-2);
+  }
+
+  /* Tables and the ink band, used on How we test. */
   .lp-ink {
     background: var(--ink);
     color: var(--lp-on-ink);
@@ -495,275 +811,46 @@
     }
   }
 
-  /* 5. Live: his confirm page, in the language you pick. */
-  .lp-live {
-    display: grid;
-    gap: 48px;
+  /* A photo block (sign-in page). */
+  .lp-photo {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--lp-radius);
+    background: var(--surface-3);
   }
-  @media (min-width: 1024px) {
-    .lp-live {
-      grid-template-columns: 58% 1fr;
-      align-items: center;
-      gap: 0;
-    }
-  }
-  .lp-live-pick {
-    display: grid;
-    gap: 2px;
-    margin-top: 40px;
-  }
-  .lp-live-lang {
-    display: flex;
-    align-items: baseline;
-    gap: 16px;
-    width: fit-content;
-    min-height: 48px;
-    cursor: pointer;
-    color: var(--ink-3);
-    transition: color 160ms ease;
-  }
-  .lp-live-lang:hover,
-  .lp-live-lang[data-on] {
-    color: var(--ink);
-  }
-  .lp-live-lang:has(input:focus-visible) {
-    outline: 2px solid var(--gold);
-    outline-offset: 4px;
-    border-radius: 8px;
-  }
-  .lp-live-name {
-    font-family: var(--font-display);
-    font-weight: 600;
-    font-size: var(--t-row);
-    line-height: 1.25;
-  }
-  .lp-live-en {
-    font-size: var(--t-note);
-    color: var(--ink-2);
-  }
-  .lp-live-card {
+  .lp-photo img {
     width: 100%;
-    max-width: 460px;
-    justify-self: center;
-  }
-  @media (min-width: 1024px) {
-    .lp-live-card {
-      justify-self: end;
-    }
-  }
-  .lp-card {
-    border-radius: 24px;
-    background: var(--surface);
-    padding: 20px;
-  }
-  @media (min-width: 640px) {
-    .lp-card {
-      padding: 28px;
-    }
+    height: 100%;
+    object-fit: cover;
   }
 
-  /* 6. What each side gets: the list is the section; the chosen row lies on the gold. */
-  .lp-sides {
-    margin-top: 56px;
-  }
-  .lp-side {
-    display: grid;
-    width: 100%;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: baseline;
-    gap: 4px 24px;
-    padding: 10px 20px;
-    border-radius: 20px;
-    text-align: left;
-    transition:
-      background-color 200ms ease,
-      color 200ms ease;
-  }
-  .lp-side-name {
-    font-family: var(--font-display);
-    font-weight: 600;
-    font-size: var(--t-row);
-    line-height: 1.1;
-    letter-spacing: -0.03em;
-    color: var(--ink-3);
-    transition: color 200ms ease;
-  }
-  .lp-side-who {
-    font-size: var(--t-note);
-    color: var(--ink-2);
-  }
-  .lp-side-text {
-    grid-column: 1 / -1;
-    display: none;
-    max-width: 52ch;
-    font-size: var(--t-body);
-    line-height: 1.5;
-  }
-  .lp-side:hover .lp-side-name {
-    color: var(--ink);
-  }
-  .lp-side[aria-expanded="true"] {
-    background: var(--lp-gold);
-    padding-block: 18px 22px;
-  }
-  .lp-side[aria-expanded="true"] .lp-side-name,
-  .lp-side[aria-expanded="true"] .lp-side-who {
-    color: var(--ink);
-  }
-  .lp-side[aria-expanded="true"] .lp-side-text {
-    display: block;
-    margin-top: 6px;
-  }
-  .lp-side:focus-visible {
-    outline: 2px solid var(--ink);
-    outline-offset: 2px;
-  }
-
-  /* 7. The honest limits, as reading text. */
-  .lp-faq {
-    display: grid;
-    gap: 40px;
-  }
-  .lp-faq-text {
-    font-size: var(--t-body);
-    line-height: 1.55;
-  }
-  .lp-faq-text p {
-    break-inside: avoid;
-    margin-bottom: 20px;
-  }
-  .lp-faq-text b {
-    font-weight: 600;
-  }
-  .lp-faq-photo {
-    aspect-ratio: 4 / 5;
-    margin-top: 32px;
-    max-width: 360px;
-  }
-  @media (min-width: 1024px) {
-    .lp-faq {
-      grid-template-columns: 25% 1fr;
-      gap: 0 8%;
-    }
-    .lp-faq-text {
-      columns: 2;
-      column-gap: 56px;
-    }
-  }
-
-  /* 8. The closing question, at both edges of a gold field. */
-  .lp-ask {
-    display: grid;
-    min-height: min(100svh, 760px);
-    grid-template-rows: auto 1fr auto;
-    background: var(--lp-gold);
-    color: var(--ink);
-    text-align: center;
-    padding-block: 32px 24px;
-  }
-  .lp-ask-line {
-    font-family: var(--font-display);
-    font-weight: 600;
-    font-size: min(17vw, 168px);
-    line-height: 1;
-    letter-spacing: -0.045em;
-  }
-  .lp-ask-mid {
-    display: grid;
-    place-content: center;
-    gap: 16px;
-    padding-block: 40px;
-  }
-  @media (min-width: 768px) {
-    .lp-ask {
-      min-height: max(620px, 100svh);
-    }
-  }
-  .lp-ask-row {
-    display: grid;
-    gap: 12px;
-    justify-items: center;
-  }
-  .lp-ask-row .lp-btn {
-    min-width: 220px;
-    min-height: 60px;
-  }
-  @media (min-width: 768px) {
-    .lp-ask-line {
-      font-size: var(--t-giant);
-    }
-    .lp-ask-row {
-      grid-template-columns: 1fr auto 1fr;
-      gap: 32px;
-      align-items: center;
-    }
-    .lp-ask-row > :first-child {
-      justify-self: end;
-    }
-    .lp-ask-row > :last-child {
-      justify-self: start;
-    }
-  }
-
-  /* 9. Footer: the columns above, the name across the full width below. */
-  .lp-foot {
-    display: grid;
-    min-height: min(100svh, 860px);
-    grid-template-rows: auto 1fr auto;
-    background: var(--ink);
-    color: var(--lp-on-ink);
-    padding-top: 48px;
-    padding-bottom: 20px;
-  }
-  .lp-foot-cols {
-    display: grid;
-    gap: 32px 24px;
-    grid-template-columns: 1fr 1fr;
-    font-size: var(--t-note);
-  }
-  @media (min-width: 1024px) {
-    .lp-foot-cols {
-      grid-template-columns: 2fr 1fr 1fr 2fr;
-    }
-  }
-  .lp-foot-cols a {
-    display: inline-flex;
-    min-height: 32px;
-    align-items: center;
-    color: var(--lp-on-ink-2);
-    text-underline-offset: 4px;
-  }
-  .lp-foot-cols a:hover {
-    color: var(--lp-on-ink);
-    text-decoration: underline;
-  }
-  .lp-foot-soft {
-    color: var(--lp-on-ink-2);
-  }
-  .lp-wordmark {
-    display: block;
-    width: 100%;
-    margin-top: 48px;
-    fill: var(--lp-on-ink);
-  }
-
-  .lp-photo-credit a {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-
-  /* Motion. The headline rises from behind its baseline on load; parts of each section rise once as it
-     arrives (Reveal); the stops grow into the bar; photographs settle as they scroll through. */
+  /* Motion: the hero rises on load and the phones settle onto the bench; tiles rise once as their
+     section arrives (Reveal); phones lift and objects turn under the pointer; photographs ease in with
+     the scroll. Reduced motion keeps everything in place. */
   @media (prefers-reduced-motion: no-preference) {
-    .lp-h1 .lp-line > span {
-      animation: lp-rise 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    .lp-hero .lp-display,
+    .lp-hero .lp-lead,
+    .lp-hero-actions,
+    .lp-hero-facts {
+      animation: lp-rise 800ms cubic-bezier(0.16, 1, 0.3, 1) both;
     }
-    .lp-h1 .lp-line + .lp-line > span {
-      animation-delay: 110ms;
+    .lp-hero .lp-lead {
+      animation-delay: 80ms;
     }
-    .lp-hero-copy,
-    .lp-top {
-      animation: lp-fade 700ms ease 420ms both;
+    .lp-hero-actions {
+      animation-delay: 160ms;
+    }
+    .lp-hero-facts {
+      animation-delay: 220ms;
+    }
+    .lp-stage-phones .lp-phone {
+      animation: lp-settle 1100ms cubic-bezier(0.16, 1, 0.3, 1) 260ms both;
+    }
+    .lp-stage-phones .lp-phone + .lp-phone {
+      animation-delay: 400ms;
+    }
+    .lp-stage-note {
+      animation: lp-note 700ms cubic-bezier(0.16, 1, 0.3, 1) 1000ms both;
     }
     .lp[data-motion] [data-reveal]:not([data-in]) {
       opacity: 0;
@@ -773,25 +860,28 @@
       transition:
         opacity 640ms cubic-bezier(0.22, 1, 0.36, 1),
         transform 640ms cubic-bezier(0.22, 1, 0.36, 1);
-      transition-delay: calc(var(--i, 0) * 80ms);
+      transition-delay: calc(var(--i, 0) * 70ms);
     }
-    .lp[data-motion] .lp-stages-bar:not([data-in]) .lp-stage {
-      transform: scaleX(0.2);
-      opacity: 0;
+    .lp-tile-phone .lp-phone,
+    .lp-obj {
+      transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .lp-stages-bar .lp-stage {
-      transform-origin: left center;
-      transition:
-        transform 900ms cubic-bezier(0.16, 1, 0.3, 1),
-        opacity 500ms ease;
-      transition-delay: calc(var(--i, 0) * 90ms);
+    .lp-tile:hover .lp-tile-phone .lp-phone {
+      transform: translateY(-10px);
+    }
+    .lp-tile:hover .lp-tile-phone .lp-phone + .lp-phone {
+      transform: translateY(-16px);
+    }
+    .lp-tile:hover .lp-obj {
+      transform: scale(1.05) rotate(-3deg);
     }
     .lp-lock-in {
       animation: lp-lock 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     @supports (animation-timeline: view()) {
-      .lp-photo img {
-        animation: lp-settle linear both;
+      .lp-stage > img,
+      .lp-tile-photo > img {
+        animation: lp-zoom linear both;
         animation-timeline: view();
         animation-range: entry 0% cover 60%;
       }
@@ -801,16 +891,8 @@
 
 @keyframes lp-rise {
   from {
-    transform: translateY(105%);
-  }
-  to {
-    transform: none;
-  }
-}
-@keyframes lp-fade {
-  from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(18px);
   }
   to {
     opacity: 1;
@@ -819,7 +901,27 @@
 }
 @keyframes lp-settle {
   from {
-    transform: scale(1.12);
+    opacity: 0;
+    transform: translateY(64px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes lp-note {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 16px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+@keyframes lp-zoom {
+  from {
+    transform: scale(1.08);
   }
   to {
     transform: scale(1);

@@ -1,25 +1,35 @@
 import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
+import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import { startDemo } from "@/app/actions";
-import Image from "next/image";
 import type { ConfirmWords } from "@/components/landing/confirm-card";
 import { LiveConfirm, type LiveLanguage } from "@/components/landing/live-confirm";
 import { Reveal } from "@/components/landing/reveal";
-import { SideList, type SideRow } from "@/components/landing/side-list";
 import "@/components/landing/landing.css";
-import goldsmithKollam from "../../public/photos/goldsmith-kollam.jpg";
-import handsEngraving from "../../public/photos/hands-engraving-goa.jpg";
-import ringMandrel from "../../public/photos/ring-mandrel-goa.jpg";
-import toolsDrawer from "../../public/photos/tools-drawer-goa.jpg";
 import { getSampleLinks } from "@/lib/demo";
+import { replyTestDate, replyTotal } from "@/lib/reply-test";
 import { siteDescription, siteName, siteTitle } from "@/lib/site";
 import bn from "@/messages/bn.json";
 import en from "@/messages/en.json";
 import hi from "@/messages/hi.json";
 import ml from "@/messages/ml.json";
 import ta from "@/messages/ta.json";
-import { replyRows, replyTestDate, replyTotal } from "@/lib/reply-test";
+import accountHi from "../../public/landing/app/account-hi.jpg";
+import accountMl from "../../public/landing/app/account-ml.jpg";
+import confirmBn from "../../public/landing/app/confirm-bn.jpg";
+import confirmMl from "../../public/landing/app/confirm-ml.jpg";
+import lockedScreen from "../../public/landing/app/locked.jpg";
+import needsYou from "../../public/landing/app/needs-you.jpg";
+import payments from "../../public/landing/app/payments.jpg";
+import today from "../../public/landing/app/today.jpg";
+import weigh from "../../public/landing/app/weigh.jpg";
+import bangles from "../../public/landing/bangles.png";
+import bench from "../../public/landing/bench.jpg";
+import karigar from "../../public/landing/karigar.jpg";
+import notebook from "../../public/landing/notebook.jpg";
+import padlock from "../../public/landing/padlock.png";
+import papers from "../../public/landing/papers.png";
 
 export const metadata: Metadata = {
   title: { absolute: siteTitle },
@@ -31,9 +41,9 @@ export const metadata: Metadata = {
 
 type Messages = typeof en;
 
-/** The sample's one weighing, used the whole way down: Manoj's 22K bangles, lot L-0024, in the fixtures. */
+/** The sample's one weighing for the live card: Manoj's 22K bangles, lot L-0024, in the fixtures. */
 const WEIGHT = "124.300";
-const LOT = "L-0024 · 22K bangles, set\u00A0of\u00A02";
+const LOT = "L-0024 · 22K bangles, set of 2";
 
 function confirmWords(m: Messages, lang: string): ConfirmWords {
   return {
@@ -63,41 +73,20 @@ const languages: LiveLanguage[] = [
   { code: "en", name: "English", english: "English", words: confirmWords(en, "en") },
 ];
 
-const testRows = replyRows;
-const testTotal = replyTotal;
-const testDate = replyTestDate;
-
-/** The four stops of one weighing, each as wide as it lasts: the lock is the longest, because it is for good. */
-const STOPS = [
-  { when: "A few seconds", grow: 12, tone: "#E9DDC3", text: "First, the workshop photographs the scale." },
-  { when: "Two seconds", grow: 12, tone: "#D9C190", text: "Then the phone and a cloud model read the same digits. Only a match is kept." },
-  { when: "When he is free", grow: 26, tone: "#A8812A", text: "Then the karigar gets it on WhatsApp, in his language, and taps OK or Problem." },
-  { when: "For good", grow: 50, tone: "#1C140B", on: "#F6F3EE", text: "Last, the weight is locked. Neither side can change it alone." },
-];
-
-const SIDES: SideRow[] = [
-  { name: "Every karigar on one board", side: "Workshop", text: "Gold out in pure weight, dates at risk and money owed, for every karigar at once." },
-  { name: "Weigh by photo", side: "Workshop", text: "Out and back, at the scale or on the bench tablet. The photo is kept with the weight." },
-  { name: "Otto AI drafts, you approve", side: "Workshop", text: "Reminders, new plans, bills and settlements. Nothing goes out without you." },
-  { name: "Papers for your CA", side: "Workshop", text: "The e-way check, HUIDs and the files your CA asks for, from signed entries only." },
-  { name: "His own account", side: "Karigar", text: "In his language, from a WhatsApp link. No app, no password." },
-  { name: "OK or Problem on every weight", side: "Karigar", text: "Typed, tapped or spoken. A problem goes to a dispute with its own steps, never to an argument." },
-  { name: "What he holds and is owed", side: "Karigar", text: "Any time. He approves or questions each settlement before it is paid." },
-  { name: "His record, his to share", side: "Karigar", text: "With a bank, until a date he sets. Otto never asks for Aadhaar." },
-];
+const asked = replyTotal.replies - replyTotal.right;
 
 const limits = [
   {
     q: "What is real today, and what is a sample?",
-    a: "Weighing, the check of both readings, OK and Problem, the locked chain, settlements and the bill arithmetic all run in the sample workshop, on made-up names and numbers. In the sample you answer for the karigar yourself. Banks, and the GST and e-way portals, are not connected yet.",
+    a: "Weighing, the check of both readings, OK and Problem, the locked record, settlements and the bill arithmetic all run in the sample workshop, on made-up names and numbers. In the sample you answer for the karigar yourself. Banks, and the GST and e-way portals, are not connected yet.",
   },
   {
     q: "How sure is the reading of the scale?",
-    a: "A weight is accepted only when the phone and a cloud model read the same digits. If they differ, nothing is saved and the giver weighs again. We have not yet published accuracy on real workshop photos; that comes next.",
+    a: "A weight is accepted only when the phone and a cloud model read the same digits. If they differ, nothing is saved and you weigh again. Accuracy on real workshop photos is not published yet; that comes next.",
   },
   {
-    q: "What if a reply is unclear?",
-    a: `Otto asks again. In the reply test, ${testTotal.replies - testTotal.right} of ${testTotal.replies} replies were marked unclear and asked again, and none was taken as an OK.`,
+    q: "What if his reply is unclear?",
+    a: `Otto asks him again. In the reply test, ${asked} of ${replyTotal.replies} replies were marked unclear and asked again, and none was taken as an OK.`,
   },
   {
     q: "Does a karigar need an app?",
@@ -109,7 +98,7 @@ const limits = [
   },
   {
     q: "What does the workshop need?",
-    a: "An Android phone at the scale for weighing, and any browser for the board. The scale it already has is enough.",
+    a: "An Android phone at the scale for weighing, and any browser for the board. The scale you already have is enough.",
   },
   {
     q: "Who can see a karigar's record?",
@@ -121,13 +110,24 @@ const limits = [
   },
 ];
 
-/** The photographs on this page: real pictures of the trade, credited in the footer. None is of a workshop that uses Otto. */
-const PHOTO_CREDITS = [
-  { what: "Goldsmith at work, Kollam", who: "Fotokannan", licence: "CC BY-SA 4.0", href: "https://commons.wikimedia.org/w/index.php?curid=97334663" },
-  { what: "Engraving a ring, Goa", who: "SerChevalerie", licence: "CC0", href: "https://commons.wikimedia.org/w/index.php?curid=162959344" },
-  { what: "Ring mandrel, Goa", who: "SerChevalerie", licence: "CC0", href: "https://commons.wikimedia.org/w/index.php?curid=162959392" },
-  { what: "Goldsmith's tools, Goa", who: "SerChevalerie", licence: "CC0", href: "https://commons.wikimedia.org/w/index.php?curid=162959350" },
-];
+/** A phone with a real screen of the app in it. */
+function Phone({ src, alt, sizes = "290px", priority }: { src: StaticImageData; alt: string; sizes?: string; priority?: boolean }) {
+  return (
+    <div className="lp-phone">
+      <Image src={src} alt={alt} sizes={sizes} priority={priority} placeholder="blur" />
+    </div>
+  );
+}
+
+function SampleButton({ label = "Open the sample workshop", small }: { label?: string; small?: boolean }) {
+  return (
+    <form action={startDemo}>
+      <button type="submit" className={`lp-btn lp-btn-ink${small ? " lp-btn-sm" : ""}`}>
+        {label} <ArrowRight aria-hidden className="size-[18px]" />
+      </button>
+    </form>
+  );
+}
 
 export default async function Home() {
   const sampleLinks = await getSampleLinks();
@@ -154,265 +154,375 @@ export default async function Home() {
         Skip to content
       </a>
 
-      {/* 1. Words only: what Otto is, hanging from the 42% axis under a composed void. */}
-      <header className="lp-frame lp-hero">
-        <nav aria-label="Main" className="lp-top">
+      <header className="lp-frame">
+        <nav aria-label="Main" className="lp-nav">
           <Link href="/" className="lp-mark">
             Otto
           </Link>
-          <div className="lp-top-links lp-top-axis">
+          <div className="lp-top-links lp-nav-mid">
             <a href="#how">How it works</a>
+            <a href="#karigar">For karigars</a>
             <a href="#questions">Questions</a>
           </div>
           <div className="lp-top-links">
             <Link href="/login">Sign in</Link>
           </div>
         </nav>
-        <div aria-hidden />
-        <div id="main" className="lp-hero-foot">
-          <h1 className="lp-h1">
-            <span className="lp-line">
-              <span>Every gram,</span>
-            </span>
-            <span className="lp-line">
-              <span>signed by both.</span>
-            </span>
-          </h1>
-          <div className="lp-hero-copy">
-            <p className="lp-lead">
-              Otto is the gold ledger for job-work workshops. The karigar checks every weight on WhatsApp, in his own language, and his OK locks it.
-            </p>
-            <div className="lp-hero-actions">
-              <form action={startDemo}>
-                <button type="submit" className="lp-btn lp-btn-ink">
-                  Open the sample workshop <ArrowRight aria-hidden className="size-[18px]" />
-                </button>
-              </form>
-              <Link href={sampleLinks.account} className="lp-link">
-                See a karigar&apos;s account
-              </Link>
+
+        <div id="main" className="lp-hero">
+          <h1 className="lp-display">Know where all your gold is.</h1>
+          <p className="lp-lead">
+            Otto is the gold ledger for job-work workshops. Photograph the scale, your karigar says OK on WhatsApp in his own language, and that
+            weight is locked for both of you.
+          </p>
+          <div className="lp-hero-actions">
+            <SampleButton />
+            <Link href={sampleLinks.account} className="lp-btn lp-btn-soft">
+              See a karigar&apos;s page
+            </Link>
+          </div>
+          <p className="lp-hero-facts">Android app for the workshop. Nothing to install for the karigar.</p>
+
+          <div className="lp-stage">
+            <Image src={bench} alt="A goldsmith's bench with a pair of gold bangles on a pocket scale" sizes="(max-width: 1320px) 100vw, 1240px" priority placeholder="blur" />
+            <div className="lp-stage-phones">
+              <Phone src={today} alt="The workshop's Today screen: 192.230 g of pure gold out with three karigars" sizes="(max-width: 700px) 43vw, 290px" priority />
+              <Phone src={confirmMl} alt="The karigar's page in Malayalam, asking him to check a weight" sizes="(max-width: 700px) 43vw, 290px" priority />
             </div>
+            <p className="lp-stage-note">
+              <Image src={padlock} alt="" width={48} height={48} />
+              <span className="font-semibold">His OK locks the weight.</span>
+            </p>
           </div>
         </div>
       </header>
 
       <main>
-        {/* The trade it is for: real hands at a real bench. */}
-        <figure className="lp-photos" aria-label="A goldsmith's bench">
-          <div className="lp-photo">
-            <Image src={handsEngraving} alt="An old goldsmith's hands engraving a gold ring at a wooden bench" sizes="(min-width: 768px) 72vw, 100vw" placeholder="blur" />
-          </div>
-          <div className="lp-photo">
-            <Image src={ringMandrel} alt="A ring mandrel and an engraving tool on a worn bench" sizes="(min-width: 768px) 28vw, 100vw" placeholder="blur" />
-          </div>
-        </figure>
-
-        {/* 2. The four stops of one weighing, each as wide as it lasts. */}
-        <section id="how" aria-labelledby="how-title" className="lp-section lp-frame">
-          <h2 id="how-title" className="lp-display" data-reveal>
-            How a weight gets locked
-          </h2>
-          <div className="lp-stages-bar" aria-hidden data-reveal>
-            {STOPS.map((s, n) => (
-              <div key={s.when} className="lp-stage" style={{ "--grow": s.grow, "--tone": s.tone, "--on": s.on, "--i": n } as React.CSSProperties}>
-                {s.when}
-              </div>
-            ))}
-          </div>
-          <div className="lp-stage-clauses">
-            {STOPS.map((s, n) => (
-              <p
-                key={s.when}
-                data-when={s.when}
-                className="lp-body"
-                data-reveal
-                style={{ "--grow": s.grow, "--tone": s.tone, "--on": s.on, "--i": n + 1 } as React.CSSProperties}
-              >
-                <span className="sr-only">{s.when}: </span>
-                <span>{s.text}</span>
-              </p>
-            ))}
-          </div>
-        </section>
-
-        {/* 3. His word is the OK. */}
-        <section id="words" aria-labelledby="words-title" className="lp-frame lp-words">
-          <div className="lp-words-top">
-            <h2 id="words-title" className="lp-heading" data-reveal>
-              His word is the OK
+        {/* The problem, from the owner's side of the scale. */}
+        <section id="problem" aria-labelledby="problem-title" className="lp-section lp-frame">
+          <div className="lp-head">
+            <h2 id="problem-title" className="lp-h2" data-reveal>
+              A notebook can&apos;t settle an argument.
             </h2>
             <p className="lp-lead" data-reveal style={i(1)}>
-              A karigar answers the way he talks: <span lang="ml">ശരി</span> in Malayalam, <span lang="bn">ঠিক আছে</span> in Bengali,{" "}
-              <span lang="hi">ठीक है</span> in Hindi, <span lang="ta">சரி</span> in Tamil, or a voice note. Otto reads the reply, and only a clear yes locks the
-              weight. Anything unclear is asked again.
+              Gold goes out to the bench every morning on trust. It comes back days later, a little lighter, and the two sides never wrote down
+              the same number.
             </p>
           </div>
-          <div className="lp-specimens" aria-hidden>
-            <div className="lp-specimen" data-reveal style={i(1)}>
-              <span lang="ml" className="lp-specimen-glyph">
-                ശരി
-              </span>
-              <p className="lp-note">He writes, in Malayalam</p>
-            </div>
-            <div className="lp-specimen" data-reveal style={i(2)}>
-              <span className="lp-specimen-glyph">OK</span>
-              <p className="lp-note">Otto reads it as</p>
-            </div>
-          </div>
-        </section>
 
-        {/* 4. Proof: the held-out reply test. */}
-        <section id="proof" aria-labelledby="proof-title" className="lp-section lp-ink">
-          <div className="lp-frame">
-            <h2 id="proof-title" className="lp-display lp-proof-title" data-reveal>
-              <span className="block">Zero false OKs</span>
-              <span className="lp-indent">in {testTotal.replies} replies</span>
-            </h2>
-            <table className="lp-table" data-reveal style={i(1)}>
-              <caption className="lp-note mt-6 text-left text-[var(--lp-on-ink-2)] [caption-side:bottom]">
-                Tested {testDate} on replies the word lists were never tuned on.{" "}
-                <Link href="/accuracy" className="font-semibold text-[var(--lp-on-ink)] underline underline-offset-4">
-                  How we test
-                </Link>
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Language</th>
-                  <th scope="col">Replies</th>
-                  <th scope="col">Read right</th>
-                  <th scope="col" className="lp-hide-phone">
-                    Asked again
-                  </th>
-                  <th scope="col">
-                    <span className="lp-hide-phone">Taken as OK by mistake</span>
-                    <span className="lp-phone-only">False OK</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {testRows.map((r) => (
-                  <tr key={r.code}>
-                    <th scope="row">
-                      <span lang={r.code} className="lp-script">
-                        {r.name}
-                      </span>
-                      {r.name !== r.english ? <span className="lp-hide-phone ml-3 text-[var(--lp-on-ink-2)]">{r.english}</span> : null}
-                    </th>
-                    <td>{r.replies}</td>
-                    <td>{r.right}</td>
-                    <td className="lp-hide-phone">{r.replies - r.right}</td>
-                    <td>{r.falseOk}</td>
-                  </tr>
-                ))}
-                <tr>
-                  <th scope="row">All five</th>
-                  <td>{testTotal.replies}</td>
-                  <td>{testTotal.right}</td>
-                  <td className="lp-hide-phone">{testTotal.replies - testTotal.right}</td>
-                  <td>{testTotal.falseOk}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        {/* 5. Live: the page he opens, in the language you pick. */}
-        <section id="try" aria-labelledby="try-title" className="lp-section lp-frame">
-          <LiveConfirm
-            weight={WEIGHT}
-            initial="ml"
-            languages={languages}
-            intro={
-              <>
-                <h2 id="try-title" className="lp-display" data-reveal>
-                  Answer as he would
-                </h2>
-                <p className="lp-lead mt-6 max-w-[40ch]" data-reveal style={i(1)}>
-                  This is the page Manoj opens from WhatsApp. Pick his language (Malayalam, Bengali, Hindi, Tamil or English), check the weight, and tap OK or Problem.
+          <div className="lp-bento">
+            <div className="lp-tile lp-tile-photo lp-c7 lp-r2" data-reveal>
+              <Image src={notebook} alt="An old account notebook with handwritten gram weights, several crossed out" fill sizes="(max-width: 1100px) 100vw, 720px" placeholder="blur" />
+              <div className="lp-tile-cap">
+                <h3 className="lp-heading">One side writes it down.</h3>
+                <p className="lp-body">
+                  Weights live in the owner&apos;s notebook and the karigar&apos;s memory. When a number is crossed out, nobody can show whose
+                  number was right.
                 </p>
-              </>
-            }
-          />
-        </section>
-
-        {/* A karigar at work: the people the record is for. */}
-        <figure className="lp-photo lp-bleed" style={{ "--focus": "50% 30%" } as React.CSSProperties}>
-          <Image src={goldsmithKollam} alt="A goldsmith in a blue shirt working over a small flame at his bench in Kollam, Kerala" sizes="100vw" placeholder="blur" />
-        </figure>
-
-        {/* 6. What each side gets. */}
-        <section id="sides" aria-labelledby="sides-title" className="lp-section lp-frame">
-          <h2 id="sides-title" className="lp-display" data-reveal>
-            What each side gets
-          </h2>
-          <p className="lp-lead mt-6 max-w-[44ch]" data-reveal style={i(1)}>
-            One record of every gram. The workshop and the karigar each hold it, and neither can change it alone.
-          </p>
-          <div data-reveal style={i(2)}>
-            <SideList rows={SIDES} />
-          </div>
-        </section>
-
-        {/* 7. The honest limits, after the evidence. */}
-        <section id="questions" aria-labelledby="questions-title" className="lp-section lp-frame">
-          <div className="lp-faq">
-            <div>
-              <h2 id="questions-title" className="lp-heading" data-reveal>
-                The honest limits
-              </h2>
-              <div className="lp-photo lp-faq-photo" data-reveal style={i(1)}>
-                <Image src={toolsDrawer} alt="A drawer of a goldsmith's tools: gravers, punches and a brush" sizes="(min-width: 1024px) 22vw, 90vw" placeholder="blur" />
               </div>
             </div>
-            <div className="lp-faq-text" data-reveal style={i(1)}>
-              {limits.map((f) => (
-                <p key={f.q}>
-                  <b>{f.q}</b> {f.a}
-                </p>
-              ))}
+
+            <div className="lp-tile lp-c5" data-reveal style={i(1)}>
+              <h3 className="lp-heading">Two scales never agree.</h3>
+              <p className="lp-body">
+                A steady gap between your scale and his is calibration, not theft. Without a record you both signed, it still turns into a fight.
+              </p>
+              <p className="lp-figure lp-big">
+                0.2 to 0.3<small>g</small>
+              </p>
+              <p className="lp-src">The usual gap, from the job-work unit Otto is built in.</p>
+            </div>
+
+            <div className="lp-tile lp-tile-ink lp-c5" data-reveal style={i(2)}>
+              <h3 className="lp-heading">Sometimes the gold just goes.</h3>
+              <p className="lp-body">In eight reported cases around Mumbai, karigars left with the workshop&apos;s gold. Not one report mentions a written record.</p>
+              <p className="lp-figure lp-big">
+                8.1<small>kg</small>
+              </p>
+              <p className="lp-src">Free Press Journal reports, Jan 2024 to Jan 2026.</p>
+            </div>
+
+            <div className="lp-tile lp-tile-wash lp-c6" data-reveal>
+              <h3 className="lp-heading">Every lot loses a little in the making.</h3>
+              <p className="lp-body">
+                The karigar&apos;s allowance is about 1.3 g in every 100 g. Past that, it is somebody&apos;s loss, and the notebook can&apos;t say
+                whose.
+              </p>
+              <p className="lp-figure lp-big">
+                1.3<small>g per 100 g</small>
+              </p>
+              <p className="lp-src">IIMA and XLRI, 2023: 123 karigars in seven hubs.</p>
+            </div>
+
+            <div className="lp-tile lp-c6" data-reveal style={i(1)}>
+              <h3 className="lp-heading">The man holding the gold never sees the number.</h3>
+              <p className="lp-body">
+                Tally, Marg and the jewellery billing apps keep the owner&apos;s books. Not one lets the karigar see his own balance or agree to a
+                weight, so he never signs anything.
+              </p>
+              <p className="lp-figure lp-big">0 apps</p>
+              <p className="lp-src">Tally, Marg, SwarnApp, Online Munim and JewelAcc, checked Nov 2026.</p>
             </div>
           </div>
         </section>
 
-        {/* 8. One question, two doors into the sample. */}
-        <section aria-labelledby="ask-title" className="lp-ask">
-          <h2 id="ask-title" className="sr-only">
-            Which side are you on?
-          </h2>
-          <p aria-hidden className="lp-ask-line">
-            Which side
-          </p>
-          <div className="lp-ask-mid">
-            <div className="lp-ask-row">
-              <form action={startDemo}>
-                <button type="submit" className="lp-btn lp-btn-ink">
-                  The workshop
-                </button>
-              </form>
-              <span className="lp-body">or</span>
-              <Link href={sampleLinks.account} className="lp-btn lp-btn-paper">
-                The karigar
-              </Link>
-            </div>
-            <p className="lp-body">Both open the sample workshop: made-up names, nothing sent to anyone.</p>
+        {/* How one weighing works, on the real screens. */}
+        <section id="how" aria-labelledby="how-title" className="lp-section lp-frame">
+          <div className="lp-head">
+            <h2 id="how-title" className="lp-h2" data-reveal>
+              Weigh it. He says OK. It locks.
+            </h2>
+            <p className="lp-lead" data-reveal style={i(1)}>
+              Every handover of gold, out to the bench or back from it, goes through the same three steps. It takes less time than writing it in
+              the book.
+            </p>
           </div>
-          <p aria-hidden className="lp-ask-line">
-            are you on?
-          </p>
+
+          <ol className="lp-steps">
+            <li className="lp-tile lp-tile-2" data-reveal>
+              <h3 className="lp-heading">You photograph the scale.</h3>
+              <p className="lp-body">Pick the lot and the karigar, point the phone at the display. Otto reads the digits and keeps the photo with the weight.</p>
+              <div className="lp-tile-phone">
+                <Phone src={weigh} alt="The Weigh screen: what you are weighing and which lot" />
+              </div>
+            </li>
+            <li className="lp-tile lp-tile-wash" data-reveal style={i(1)}>
+              <h3 className="lp-heading">He checks it in his language.</h3>
+              <p className="lp-body">A WhatsApp link opens the weight and the photo. One tap for OK, one for Problem. No app, no password.</p>
+              <div className="lp-tile-phone">
+                <Phone src={confirmBn} alt="The karigar's page in Bengali, with OK and Problem" />
+              </div>
+            </li>
+            <li className="lp-tile lp-tile-2" data-reveal style={i(2)}>
+              <h3 className="lp-heading">The weight is locked.</h3>
+              <p className="lp-body">His OK seals it into the lot&apos;s record. Nobody can quietly change it later, you included.</p>
+              <div className="lp-tile-phone">
+                <Phone src={lockedScreen} alt="An accepted weighing: 62.000 g, both said OK, locked" />
+              </div>
+            </li>
+          </ol>
+        </section>
+
+        {/* What the owner gets: the workshop on one phone. */}
+        <section id="workshop" aria-labelledby="workshop-title" className="lp-section lp-frame">
+          <div className="lp-head">
+            <h2 id="workshop-title" className="lp-h2" data-reveal>
+              The whole workshop on one phone.
+            </h2>
+            <p className="lp-lead" data-reveal style={i(1)}>
+              Lots, karigars, purity, papers and labour, kept the way job work really runs: gold given per karigar, delivered in parts, paid by the
+              gram.
+            </p>
+          </div>
+
+          <div className="lp-bento">
+            <div className="lp-tile lp-tile-wash lp-c7" data-reveal>
+              <h3 className="lp-heading">See who holds your gold, right now.</h3>
+              <p className="lp-body">Pure gold out with each karigar, biggest first. Lots running late are flagged before the due date, not after.</p>
+              <div className="lp-tile-phone">
+                <Phone src={today} alt="The Today screen: gold out per karigar and what needs you" />
+              </div>
+            </div>
+
+            <div className="lp-tile lp-c5" data-reveal style={i(1)}>
+              <h3 className="lp-heading">Pure gold, not just weight.</h3>
+              <p className="lp-body">22K at 91.6 touch is a different number from the one on the scale. Every account is kept in pure gold, so it adds up.</p>
+              <p className="lp-figure lp-big">
+                45.910<small>g pure</small>
+              </p>
+              <p className="lp-src">The pure gold in a 50.120 g lot of 22K given to Ravi.</p>
+              <div className="lp-sum" aria-label="Lot 19: 50.120 g given at 91.6 touch is 45.910 g of pure gold">
+                <p className="lp-sum-row">
+                  <span>Given to Ravi</span>
+                  <span>50.120 g</span>
+                </p>
+                <p className="lp-sum-row">
+                  <span>Touch</span>
+                  <span>91.60</span>
+                </p>
+                <p className="lp-sum-row">
+                  <span>Pure gold given</span>
+                  <span>45.910 g</span>
+                </p>
+              </div>
+            </div>
+
+            <div className="lp-tile lp-tile-2 lp-c4" data-reveal>
+              <h3 className="lp-heading">Otto AI drafts. You send.</h3>
+              <p className="lp-body">Reminders for late lots, labour bills and challans are written for you. Nothing leaves until you tap Approve.</p>
+              <div className="lp-tile-phone">
+                <Phone src={needsYou} alt="Needs you: a reminder drafted by Otto AI, waiting for Approve and send" />
+              </div>
+            </div>
+
+            <div className="lp-tile lp-c4" data-reveal style={i(1)}>
+              <h3 className="lp-heading">A record that checks itself.</h3>
+              <p className="lp-body">Each entry is chained to the one before it. Change any old entry and the check fails, so anyone can see the record is whole.</p>
+              <Image src={padlock} alt="" className="lp-obj" sizes="230px" />
+            </div>
+
+            <div className="lp-tile lp-c4" data-reveal style={i(2)}>
+              <h3 className="lp-heading">When he says Problem.</h3>
+              <p className="lp-body">He says what is wrong, typed or by voice. It becomes a dispute with its own steps, not an argument at the bench.</p>
+              <ul className="lp-flow">
+                <li data-done="">He taps Problem and says why</li>
+                <li data-done="">You see it, with the photo</li>
+                <li>You weigh again, together</li>
+                <li>Both say OK to the new weight</li>
+              </ul>
+            </div>
+
+            <div className="lp-tile lp-tile-2 lp-c7" data-reveal>
+              <h3 className="lp-heading">Labour paid, and agreed.</h3>
+              <p className="lp-body">
+                Advances, part payments and TDS come to one figure he has seen. Each payment waits for his OK too, so settlement day is short.
+              </p>
+              <div className="lp-tile-phone">
+                <Phone src={payments} alt="A karigar's settlement: labour, advances, and payments he said OK to" />
+              </div>
+            </div>
+
+            <div className="lp-tile lp-c5" data-reveal style={i(1)}>
+              <h3 className="lp-heading">Papers for the shop and your CA.</h3>
+              <p className="lp-body">
+                Delivery challan and labour bill, or a sale bill when you hallmark, with HSN or SAC, GST and TDS filled in from signed weights only.
+              </p>
+              <Image src={papers} alt="" className="lp-obj" sizes="230px" />
+            </div>
+          </div>
+        </section>
+
+        {/* The karigar's side of the scale. */}
+        <section id="karigar" aria-labelledby="karigar-title" className="lp-section lp-frame">
+          <div className="lp-head">
+            <h2 id="karigar-title" className="lp-h2" data-reveal>
+              The karigar sees it too.
+            </h2>
+            <p className="lp-lead" data-reveal style={i(1)}>
+              The man at the bench sees what he holds, from a link on WhatsApp. When both sides see the same number, there is nothing left to argue
+              about.
+            </p>
+          </div>
+
+          <div className="lp-bento">
+            <div className="lp-tile lp-tile-photo lp-c5" data-reveal>
+              <Image src={karigar} alt="A goldsmith at his bench, reading his phone" fill sizes="(max-width: 1100px) 100vw, 520px" className="object-[50%_30%]" placeholder="blur" />
+              <div className="lp-tile-cap">
+                <h3 className="lp-heading">Nothing to install.</h3>
+                <p className="lp-body">No app, no password. If he has no smartphone, he signs on the bench tablet with his own PIN.</p>
+              </div>
+            </div>
+
+            <div className="lp-tile lp-tile-wash lp-c7" data-reveal style={i(1)}>
+              <h3 className="lp-heading">What he holds, in pure gold.</h3>
+              <p className="lp-body">
+                Malayalam, Hindi, Bengali, Tamil or English, each person picks his own. The words change. The numbers never do.
+              </p>
+              <div className="lp-tile-phone lp-tile-phone-2">
+                <Phone src={accountMl} alt="A karigar's account in Malayalam: 4.562 g of pure gold with him" sizes="230px" />
+                <Phone src={accountHi} alt="The same account in Hindi, with the same 4.562 g" sizes="230px" />
+              </div>
+            </div>
+
+            <div id="try" className="lp-tile lp-tile-2 lp-c12" data-reveal>
+              <LiveConfirm
+                initial="ml"
+                weight={WEIGHT}
+                languages={languages}
+                intro={
+                  <>
+                    <h3 className="lp-h2">Try his OK.</h3>
+                    <p className="lp-lead mt-4 max-w-[40ch]">
+                      This is the page he opens from WhatsApp. Pick his language, then tap OK or Problem. Nothing is sent anywhere.
+                    </p>
+                  </>
+                }
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* The proof, then what is not done yet. */}
+        <section id="proof" aria-labelledby="proof-title" className="lp-section lp-frame">
+          <div className="lp-tile lp-tile-ink" style={{ padding: "clamp(32px, 5vw, 72px)" }} data-reveal>
+            <h2 id="proof-title" className="lp-h2 max-w-[18ch]">
+              {replyTotal.falseOk === 0 ? "Zero" : replyTotal.falseOk} false OKs in {replyTotal.replies} replies.
+            </h2>
+            <p className="lp-lead mt-5 max-w-[56ch] text-[var(--lp-on-ink-2)]">
+              A wrong OK would lock a wrong weight, so the reply reader is tested on replies it never saw while it was built: ten in each of five
+              languages, on {replyTestDate}. The replies were written by us, not yet by working karigars.
+            </p>
+            <div className="lp-proof">
+              <div>
+                <p className="lp-figure">{replyTotal.falseOk}</p>
+                <p>replies wrongly taken as an OK</p>
+              </div>
+              <div>
+                <p className="lp-figure">{replyTotal.right}</p>
+                <p>of {replyTotal.replies} read right the first time</p>
+              </div>
+              <div>
+                <p className="lp-figure">{asked}</p>
+                <p>marked unclear and asked again</p>
+              </div>
+            </div>
+            <Link href="/accuracy" className="lp-btn lp-btn-white mt-10 self-start">
+              How we test <ArrowRight aria-hidden className="size-[18px]" />
+            </Link>
+          </div>
+        </section>
+
+        <section id="questions" aria-labelledby="questions-title" className="lp-section lp-frame">
+          <div className="lp-head">
+            <h2 id="questions-title" className="lp-h2" data-reveal>
+              What is real, and what is not yet.
+            </h2>
+            <p className="lp-lead" data-reveal style={i(1)}>
+              Straight answers to what workshop owners ask first.
+            </p>
+          </div>
+          <div className="lp-faq">
+            {limits.map((l, n) => (
+              <div key={l.q} data-reveal style={i(n % 2)}>
+                <h3>{l.q}</h3>
+                <p>{l.a}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section aria-labelledby="start-title" className="lp-section lp-frame">
+          <div className="lp-cta" data-reveal>
+            <div>
+              <h2 id="start-title" className="lp-h2">
+                See it in a sample workshop.
+              </h2>
+              <p className="lp-lead">Three karigars, open lots, papers and payments, all on made-up data. No sign-up and nothing to install.</p>
+              <div className="lp-hero-actions !justify-start">
+                <SampleButton />
+                <Link href="/login" className="lp-btn lp-btn-white">
+                  Sign in
+                </Link>
+              </div>
+            </div>
+            <Image src={bangles} alt="A pair of gold bangles on a pocket scale reading 50.120" sizes="400px" />
+          </div>
         </section>
       </main>
 
-      <footer className="lp-foot">
-        <div className="lp-frame lp-foot-cols">
+      <footer className="lp-foot lp-frame">
+        <div className="lp-foot-cols">
           <div>
-            <p className="font-semibold">Every gram of gold, signed by both sides.</p>
-            <p className="lp-foot-soft mt-2 max-w-[40ch]">Built by Zevora Labs in Kerala. Our family runs a gold job-work unit, so Otto is built from inside the trade.</p>
+            <p className="lp-mark">Otto</p>
+            <p className="lp-foot-soft mt-2 max-w-[44ch]">
+              The gold ledger for job-work workshops. Built by Zevora Labs in Kerala, from inside a family gold job-work unit.
+            </p>
           </div>
           <nav aria-label="Try it" className="flex flex-col items-start">
             <p className="mb-1 font-semibold">Try it</p>
-            <Link href="/demo">Sample workshop</Link>
-            <Link href={sampleLinks.account}>A karigar&apos;s account</Link>
+            <Link href={sampleLinks.account}>A karigar&apos;s page</Link>
             <Link href="/login">Sign in</Link>
+            <a href="#try">Try his OK</a>
           </nav>
           <nav aria-label="Read" className="flex flex-col items-start">
             <p className="mb-1 font-semibold">Read</p>
@@ -420,31 +530,8 @@ export default async function Home() {
             <Link href="/n">Privacy notice</Link>
             <a href="https://github.com/SooryaCodes/otto">Code on GitHub</a>
           </nav>
-          <div className="lp-photo-credit">
-            <p className="mb-1 font-semibold">Photographs</p>
-            <p className="lp-foot-soft">
-              {PHOTO_CREDITS.map((c, n) => (
-                <span key={c.href}>
-                  {c.what} by{" "}
-                  <a href={c.href} className="!inline !min-h-0">
-                    {c.who}
-                  </a>
-                  , {c.licence}
-                  {n < PHOTO_CREDITS.length - 1 ? ". " : ", via Wikimedia Commons."}
-                </span>
-              ))}
-            </p>
-          </div>
         </div>
-        <div aria-hidden />
-        <div className="lp-frame">
-          <svg className="lp-wordmark" viewBox="0 0 1000 392" role="img" aria-label="Otto">
-            <text x="0" y="380" textLength="1000" lengthAdjust="spacing" fontSize="560" fontWeight="600" style={{ fontFamily: "var(--font-display)" }}>
-              Otto
-            </text>
-          </svg>
-          <p className="lp-note lp-foot-soft mt-5">© 2026 Zevora Labs. Names and weights on this page come from the sample workshop.</p>
-        </div>
+        <p className="lp-note lp-foot-soft mt-5 px-2">© 2026 Zevora Labs. Names and weights on this page come from the sample workshop.</p>
       </footer>
     </div>
   );

@@ -12,6 +12,6 @@ export function siteUrl(): URL {
 }
 
 export const siteName = "Otto";
-export const siteTitle = "Otto · Every gram of gold, signed by both sides";
+export const siteTitle = "Otto · The gold ledger for job-work workshops";
 export const siteDescription =
   "Gold moves on trust. Otto makes it signed: every gram handed between a jeweller, a workshop and a karigar is photographed on the scale, checked by code and confirmed by both sides in their own language.";
