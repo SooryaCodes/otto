@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 600" width="1280" height="600" font-family="Geist, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <style>
+    .t { font-family: 'Anek Latin', Geist, 'Segoe UI', Helvetica, Arial, sans-serif; font-weight: 600; font-size: 25px; fill: #1C140B; }
+    .n { font-family: 'Anek Latin', Geist, 'Segoe UI', Helvetica, Arial, sans-serif; font-weight: 600; font-size: 25px; fill: #A8812A; }
+    .b { font-size: 15.5px; fill: #5F574D; }
+    .k { font-size: 15.5px; fill: #1C140B; }
+    .ln { stroke: #948B7F; stroke-width: 2; fill: none; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#948B7F"/></marker>
+  </defs>
+  <rect width="1280" height="600" fill="#F6F3EE"/>
+
+  <rect x="32" y="60" width="204" height="250" rx="20" fill="#FFFFFF"/>
+  <text x="54" y="104" class="n">1</text><text x="76" y="104" class="t">Photo</text>
+  <text x="54" y="140" class="b">The owner photographs</text>
+  <text x="54" y="162" class="b">the scale on his phone.</text>
+  <text x="54" y="194" class="b">The phone hashes the</text>
+  <text x="54" y="216" class="b">photo and notes the</text>
+  <text x="54" y="238" class="b">time it was taken.</text>
+  <path d="M236 185 H276" class="ln" marker-end="url(#a)"/>
+
+  <rect x="284" y="60" width="216" height="250" rx="20" fill="#FFFFFF"/>
+  <text x="306" y="104" class="n">2</text><text x="328" y="104" class="t">Two readings</text>
+  <rect x="300" y="126" width="184" height="78" rx="14" fill="#EFEAE2"/>
+  <text x="316" y="154" class="k">On the phone</text>
+  <text x="316" y="178" class="b">ML Kit, on the device</text>
+  <rect x="300" y="216" width="184" height="78" rx="14" fill="#EFEAE2"/>
+  <text x="316" y="244" class="k">In the cloud</text>
+  <text x="316" y="268" class="b">OpenAI gpt-4.1-mini</text>
+  <path d="M500 185 H540" class="ln" marker-end="url(#a)"/>
+
+  <rect x="548" y="60" width="216" height="250" rx="20" fill="#F3EAD6"/>
+  <text x="570" y="104" class="n">3</text><text x="592" y="104" class="t">Checker</text>
+  <text x="570" y="140" class="k">Plain code. No model</text>
+  <text x="570" y="162" class="k">can override it.</text>
+  <text x="570" y="194" class="b">Both readings agree to</text>
+  <text x="570" y="216" class="b">the last digit, the photo</text>
+  <text x="570" y="238" class="b">is fresh and not reused,</text>
+  <text x="570" y="260" class="b">the steps are in order.</text>
+  <path d="M764 185 H804" class="ln" marker-end="url(#a)"/>
+
+  <rect x="812" y="60" width="204" height="250" rx="20" fill="#FFFFFF"/>
+  <text x="834" y="104" class="n">4</text><text x="856" y="104" class="t">His OK</text>
+  <text x="834" y="140" class="b">The karigar sees the</text>
+  <text x="834" y="162" class="b">weight and the photo in</text>
+  <text x="834" y="184" class="b">his language. He taps</text>
+  <text x="834" y="206" class="b">OK on WhatsApp, his</text>
+  <text x="834" y="228" class="b">link or a bench PIN. A</text>
+  <text x="834" y="250" class="b">voice reply is read back,</text>
+  <text x="834" y="272" class="b">and only a tap locks.</text>
+  <path d="M1016 185 H1056" class="ln" marker-end="url(#a)"/>
+
+  <rect x="1064" y="60" width="184" height="250" rx="20" fill="#1C140B"/>
+  <text x="1086" y="104" class="n" fill="#D9B45F" style="fill:#D9B45F">5</text><text x="1108" y="104" class="t" style="fill:#F6F3EE">Locked</text>
+  <text x="1086" y="140" font-size="15.5" fill="#E6DFD3">Its hash covers the</text>
+  <text x="1086" y="162" font-size="15.5" fill="#E6DFD3">entry and the hash</text>
+  <text x="1086" y="184" font-size="15.5" fill="#E6DFD3">before it. Database</text>
+  <text x="1086" y="206" font-size="15.5" fill="#E6DFD3">triggers refuse any</text>
+  <text x="1086" y="228" font-size="15.5" fill="#E6DFD3">change. Balances</text>
+  <text x="1086" y="250" font-size="15.5" fill="#E6DFD3">update from locked</text>
+  <text x="1086" y="272" font-size="15.5" fill="#E6DFD3">entries only.</text>
+
+  <path d="M656 310 V392" class="ln" marker-end="url(#a)"/>
+  <rect x="548" y="400" width="216" height="150" rx="20" fill="#FFFFFF"/>
+  <circle cx="574" cy="438" r="6" fill="#B4412F"/><text x="590" y="444" class="t" font-size="22">Blocked</text>
+  <text x="570" y="476" class="b">The app says why and</text>
+  <text x="570" y="498" class="b">asks for a retake.</text>
+  <text x="570" y="520" class="b">Nothing is sent.</text>
+
+  <path d="M914 310 V392" class="ln" marker-end="url(#a)"/>
+  <rect x="812" y="400" width="436" height="150" rx="20" fill="#FFFFFF"/>
+  <circle cx="838" cy="438" r="6" fill="#B07A12"/><text x="854" y="444" class="t" font-size="22">Problem</text>
+  <text x="834" y="476" class="b">A dispute opens: the usual gap between two scales first,</text>
+  <text x="834" y="498" class="b">then a third scale both named, then a neutral person.</text>
+  <text x="834" y="520" class="b">Every weighing is kept. What both agree is a new entry.</text>
+
+  <text x="32" y="420" class="t" font-size="22">Models propose.</text>
+  <text x="32" y="450" class="t" font-size="22">Code decides.</text>
+  <text x="32" y="480" class="t" font-size="22">People approve.</text>
+  <text x="32" y="516" class="b">A weight goes to the karigar</text>
+  <text x="32" y="538" class="b">only once the Checker passes it.</text>
+</svg>
