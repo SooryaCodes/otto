@@ -100,7 +100,7 @@ Drafted from signed entries, every number computed in code: [delivery challan](p
 
 ## Status
 
-Working prototype. It runs end to end on sample data with no keys, and is live at [otto.zevora.io](https://otto.zevora.io) (website on Vercel, API on Railway, Postgres and file storage on Supabase). There, WhatsApp, the cloud reader, voice and Otto AI still run simulated; a karigar's reply is stood in for by a button on the sample workshop.
+Working prototype. It runs end to end on sample data with no keys, and is live at [otto.zevora.io](https://otto.zevora.io) (website on Vercel, API on Railway, Postgres and file storage on Supabase). There, the cloud reader (OpenAI) and voice (Sarvam speech to text and spoken receipts) are switched on. WhatsApp and Otto AI still run simulated, so a karigar's reply is stood in for by a button on the sample workshop.
 
 **Weighing and proof**
 - A scale photo read on the phone and in the cloud; the Checker accepts it only when both readings agree.

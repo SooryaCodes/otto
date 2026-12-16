@@ -32,7 +32,7 @@ Each driver is independent (`apps/api/.env`):
 
 | Service | Set | Docs |
 |---|---|---|
-| Cloud scale reading | `VISION_DRIVER=openai`, `OPENAI_API_KEY`, `OPENAI_VISION_MODEL` | |
+| Cloud scale reading | `VISION_DRIVER=openai`, `OPENAI_API_KEY`, `OPENAI_VISION_MODEL` (the live API uses `gpt-4.1-mini`; it also drafts spoken orders) | |
 | WhatsApp | `MESSAGING_DRIVER=whatsapp` and the `WHATSAPP_*` values | `WHATSAPP.md` |
 | Otto AI on Lyzr | `AGENT_DRIVER=lyzr`, `LYZR_API_KEY`, `LYZR_AGENT_ID` | `OTTO-AI.md` |
 | Files on Supabase | `STORAGE_DRIVER=supabase`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` | |

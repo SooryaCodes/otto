@@ -32,6 +32,13 @@ const SCHEMA = {
   additionalProperties: false,
 } as const;
 
+/** "Wednesday, 2026-12-16": with the weekday, "next Friday" lands on a Friday. Dates are IST calendar days. */
+export function todayWithWeekday(now = new Date()): string {
+  const day = new Date(now.getTime() + 5.5 * 3600_000).toISOString().slice(0, 10);
+  const weekday = new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+  return `${weekday}, ${day}`;
+}
+
 /**
  * The owner speaks an order in Malayalam (or any of the five languages). Speech becomes text (Sarvam),
  * text becomes a draft order (a model with a strict schema), and the owner checks it before it is created.
@@ -57,7 +64,7 @@ export class VoiceOrderService {
     const client = new OpenAI({ apiKey: this.env.OPENAI_API_KEY });
     const model = this.env.OPENAI_VISION_MODEL!;
     const started = Date.now();
-    const prompt = `Turn this jewellery job-work order, spoken by a workshop owner, into structured data. Known shops: ${shops.map((s) => s.name).join(', ') || 'none'}. Today is ${new Date().toISOString().slice(0, 10)}. Never invent weights, quantities or dates that were not said; list anything unclear.\n\n"${transcript.text}"`;
+    const prompt = `Turn this jewellery job-work order, spoken by a workshop owner, into structured data. Known shops: ${shops.map((s) => s.name).join(', ') || 'none'}. Today is ${todayWithWeekday()} (India). Never invent weights, quantities or dates that were not said; list anything unclear.\n\n"${transcript.text}"`;
     const response = await client.responses.create({ model, input: prompt, text: { format: { type: 'json_schema', name: 'order', strict: true, schema: SCHEMA } } });
     const parsed = JSON.parse(response.output_text) as { shopName: string | null; ref: string | null; occasionDate: string | null; lines: { item: string; qty: number; unit: string; targetWeight: string | null }[]; unclear: string[] };
     await this.calls.record({ workshopId: user.workshopId, purpose: 'voice_order', provider: 'openai', model, input: { transcript: transcript.text }, output: parsed, latencyMs: Date.now() - started, ok: true });
