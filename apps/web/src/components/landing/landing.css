@@ -139,6 +139,13 @@
   .lp-btn-white:hover {
     background: var(--surface-3);
   }
+  .lp-btn-gold {
+    background: var(--lp-gold);
+    color: var(--ink);
+  }
+  .lp-btn-gold:hover {
+    background: #c9a13f;
+  }
   .lp-btn-sm {
     min-height: 44px;
     padding: 0 20px;

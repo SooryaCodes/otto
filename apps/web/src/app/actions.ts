@@ -160,7 +160,7 @@ export async function login(_prev: LoginState, form: FormData): Promise<LoginSta
     (await cookies()).delete(DEMO_COOKIE);
   } catch (error) {
     if (error instanceof ApiError && error.code === "NETWORK") return { error: "Otto cannot be reached right now. Check the internet and try again." };
-    return { error: "That phone number and password did not match." };
+    return { error: "That phone number and password did not match. To try Otto without an account, open the sample workshop above." };
   }
   redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/board");
 }

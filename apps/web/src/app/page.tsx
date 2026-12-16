@@ -1,4 +1,4 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Download } from "lucide-react";
 import type { Metadata } from "next";
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
@@ -75,7 +75,22 @@ const languages: LiveLanguage[] = [
 
 const asked = replyTotal.replies - replyTotal.right;
 
+/** The Android demo build: it opens on the same live sample workshop as this site. */
+const APK_URL = "https://github.com/SooryaCodes/otto/releases/latest";
+
+function AndroidButton({ tone = "soft" }: { tone?: "soft" | "white" | "gold" }) {
+  return (
+    <a href={APK_URL} className={`lp-btn lp-btn-${tone}`}>
+      <Download aria-hidden className="size-[18px]" /> Get the Android app
+    </a>
+  );
+}
+
 const limits = [
+  {
+    q: "Is there an Android app?",
+    a: "Yes. The workshop's app runs on Android 8 or newer. Download the demo build from GitHub, tap Use the sample workshop, and it opens on the same live sample as this site.",
+  },
   {
     q: "What is real today, and what is a sample?",
     a: "Weighing, the check of both readings, OK and Problem, the locked record, settlements and the bill arithmetic all run in the sample workshop, on made-up names and numbers. In the sample you answer for the karigar yourself. Banks, and the GST and e-way portals, are not connected yet.",
@@ -164,8 +179,9 @@ export default async function Home() {
             <a href="#karigar">For karigars</a>
             <a href="#questions">Questions</a>
           </div>
-          <div className="lp-top-links">
+          <div className="lp-top-links flex items-center gap-5">
             <Link href="/login">Sign in</Link>
+            <SampleButton label="Try it now" small />
           </div>
         </nav>
 
@@ -177,11 +193,14 @@ export default async function Home() {
           </p>
           <div className="lp-hero-actions">
             <SampleButton />
-            <Link href={sampleLinks.account} className="lp-btn lp-btn-soft">
+            <AndroidButton />
+          </div>
+          <p className="lp-hero-facts">
+            Android app for the workshop, web board for any browser. Nothing to install for the karigar.{" "}
+            <Link href={sampleLinks.account} className="underline underline-offset-4">
               See a karigar&apos;s page
             </Link>
-          </div>
-          <p className="lp-hero-facts">Android app for the workshop. Nothing to install for the karigar.</p>
+          </p>
 
           <div className="lp-stage">
             <Image src={bench} alt="A goldsmith's bench with a pair of gold bangles on a pocket scale" sizes="(max-width: 1320px) 100vw, 1240px" priority placeholder="blur" />
@@ -392,6 +411,66 @@ export default async function Home() {
           </div>
         </section>
 
+        {/* Every way in: the app at the scale, the board in a browser, a link for the karigar. */}
+        <section id="get" aria-labelledby="get-title" className="lp-section lp-frame">
+          <div className="lp-head">
+            <h2 id="get-title" className="lp-h2" data-reveal>
+              One ledger, on every screen.
+            </h2>
+            <p className="lp-lead" data-reveal style={i(1)}>
+              The owner weighs on Android, runs the workshop from any browser, and the karigar signs from a link. All of it on the same live
+              record.
+            </p>
+          </div>
+
+          <div className="lp-bento">
+            <div className="lp-tile lp-tile-ink lp-c7 lp-r2" data-reveal>
+              <h3 className="lp-heading">The Android app, at the scale.</h3>
+              <p className="lp-body">
+                Weigh in one tap. The phone reads the display, a cloud model reads it again, and nothing is saved unless both agree. Photos wait
+                offline and sync later.
+              </p>
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <AndroidButton tone="gold" />
+                <span className="lp-src !mt-0">Android 8 or newer. Opens on the live sample workshop.</span>
+              </div>
+              <div className="lp-tile-phone lp-tile-phone-2">
+                <Phone src={today} alt="The Android app's Today screen: gold out with each karigar" sizes="230px" />
+                <Phone src={weigh} alt="The Android app's Weigh screen" sizes="230px" />
+              </div>
+            </div>
+
+            <div className="lp-tile lp-tile-wash lp-c5" data-reveal style={i(1)}>
+              <h3 className="lp-heading">The board, in any browser.</h3>
+              <p className="lp-body">Every karigar, lot, dispute, payment and paper, on a laptop at the counter. No sign-up to try it.</p>
+              <div className="mt-auto pt-6">
+                <SampleButton small />
+              </div>
+            </div>
+
+            <div className="lp-tile lp-c5" data-reveal style={i(2)}>
+              <h3 className="lp-heading">For the karigar, a link.</h3>
+              <p className="lp-body">It opens from WhatsApp in his language, with his weight and the photo. No app and no password.</p>
+              <Link href={sampleLinks.account} className="lp-btn lp-btn-soft lp-btn-sm mt-auto self-start">
+                See a karigar&apos;s page <ArrowRight aria-hidden className="size-[16px]" />
+              </Link>
+            </div>
+
+            <div className="lp-tile lp-tile-2 lp-c6" data-reveal>
+              <h3 className="lp-heading">At the bench, a PIN.</h3>
+              <p className="lp-body">A karigar without a smartphone signs on the workshop&apos;s shared tablet with his own PIN.</p>
+            </div>
+
+            <div className="lp-tile lp-c6" data-reveal style={i(1)}>
+              <h3 className="lp-heading">Open, and checkable.</h3>
+              <p className="lp-body">Every line of Otto is on GitHub, and every locked record carries a hash anyone can check.</p>
+              <a href="https://github.com/SooryaCodes/otto" className="lp-btn lp-btn-soft lp-btn-sm mt-6 self-start">
+                Code on GitHub <ArrowRight aria-hidden className="size-[16px]" />
+              </a>
+            </div>
+          </div>
+        </section>
+
         {/* The karigar's side of the scale. */}
         <section id="karigar" aria-labelledby="karigar-title" className="lp-section lp-frame">
           <div className="lp-head">
@@ -475,10 +554,10 @@ export default async function Home() {
         <section id="questions" aria-labelledby="questions-title" className="lp-section lp-frame">
           <div className="lp-head">
             <h2 id="questions-title" className="lp-h2" data-reveal>
-              What is real, and what is not yet.
+              Questions owners ask first.
             </h2>
             <p className="lp-lead" data-reveal style={i(1)}>
-              Straight answers to what workshop owners ask first.
+              Straight answers, before you try it.
             </p>
           </div>
           <div className="lp-faq">
@@ -497,12 +576,10 @@ export default async function Home() {
               <h2 id="start-title" className="lp-h2">
                 See it in a sample workshop.
               </h2>
-              <p className="lp-lead">Three karigars, open lots, papers and payments, all on made-up data. No sign-up and nothing to install.</p>
+              <p className="lp-lead">Three karigars, open lots, papers and payments, all on made-up data. No sign-up. Or get the Android app, which opens on the same sample.</p>
               <div className="lp-hero-actions !justify-start">
                 <SampleButton />
-                <Link href="/login" className="lp-btn lp-btn-white">
-                  Sign in
-                </Link>
+                <AndroidButton tone="white" />
               </div>
             </div>
             <Image src={bangles} alt="A pair of gold bangles on a pocket scale reading 50.120" sizes="400px" />
