@@ -11,14 +11,17 @@ export interface Transcript {
   simulated: boolean;
 }
 
-/** Voice notes from karigars, in their own language. */
+/**
+ * Voice notes from karigars, in their own language. 'auto' lets the model find the language: an owner's
+ * app language says nothing about the language he speaks an order in.
+ */
 export interface SpeechToText {
-  transcribe(audio: Buffer, mime: string, lang: Lang, workshopId: string): Promise<Transcript>;
+  transcribe(audio: Buffer, mime: string, lang: Lang | 'auto', workshopId: string): Promise<Transcript>;
 }
 
 export const SPEECH = Symbol('SPEECH');
 
-const LANG_CODE: Record<Lang, string> = { en: 'en-IN', ml: 'ml-IN', hi: 'hi-IN', bn: 'bn-IN', ta: 'ta-IN' };
+const LANG_CODE: Record<Lang | 'auto', string> = { en: 'en-IN', ml: 'ml-IN', hi: 'hi-IN', bn: 'bn-IN', ta: 'ta-IN', auto: 'unknown' };
 
 /** Sarvam speech to text (REST, clips up to 30 seconds), built for Indian languages and mixed speech. */
 @Injectable()
@@ -28,7 +31,7 @@ export class SarvamSpeech implements SpeechToText {
     private readonly calls: AiCallsService,
   ) {}
 
-  async transcribe(audio: Buffer, mime: string, lang: Lang, workshopId: string): Promise<Transcript> {
+  async transcribe(audio: Buffer, mime: string, lang: Lang | 'auto', workshopId: string): Promise<Transcript> {
     const model = this.env.SARVAM_STT_MODEL;
     const started = Date.now();
     const form = new FormData();
@@ -42,7 +45,7 @@ export class SarvamSpeech implements SpeechToText {
       const json = (await res.json()) as { transcript?: string; language_code?: string; error?: unknown };
       if (!res.ok) throw new Error(`Sarvam ${res.status}: ${JSON.stringify(json.error ?? json)}`);
       await this.calls.record({ workshopId, purpose: 'voice_reply', provider: 'sarvam', model, input: { bytes: audio.length, mime, lang }, output: json, latencyMs: Date.now() - started, ok: true });
-      return { text: json.transcript ?? null, language: json.language_code ?? LANG_CODE[lang], provider: 'sarvam', model, simulated: false };
+      return { text: json.transcript ?? null, language: json.language_code ?? (lang === 'auto' ? null : LANG_CODE[lang]), provider: 'sarvam', model, simulated: false };
     } catch (error) {
       await this.calls.record({ workshopId, purpose: 'voice_reply', provider: 'sarvam', model, input: { bytes: audio.length, mime, lang }, latencyMs: Date.now() - started, ok: false, error: error instanceof Error ? error.message : String(error) });
       return { text: null, language: null, provider: 'sarvam', model, simulated: false };

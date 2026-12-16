@@ -8,7 +8,6 @@ import { AppError } from '../common/errors.js';
 import { ENV, type Env } from '../config/env.js';
 import { DB, type Db } from '../db/db.module.js';
 import { parties } from '../db/schema.js';
-import type { Lang } from '../messaging/texts.js';
 import { SPEECH, type SpeechToText } from '../speech/speech.js';
 
 const SCHEMA = {
@@ -54,8 +53,8 @@ export class VoiceOrderService {
   ) {}
 
   async draft(user: AuthUser, audio: { buffer: Buffer; mimetype: string }) {
-    const lang = (['en', 'ml', 'hi', 'bn', 'ta'].includes(user.language) ? user.language : 'ml') as Lang;
-    const transcript = await this.speech.transcribe(audio.buffer, audio.mimetype, lang, user.workshopId);
+    // Heard in whatever language he speaks: Sarvam finds it, and writes it in that language's own script.
+    const transcript = await this.speech.transcribe(audio.buffer, audio.mimetype, 'auto', user.workshopId);
     if (transcript.simulated || this.env.VISION_DRIVER !== 'openai') {
       return { simulated: true, transcript: transcript.text, draft: null, note: 'Speech or the order reader is simulated. Set SPEECH_DRIVER=sarvam and VISION_DRIVER=openai.' };
     }
